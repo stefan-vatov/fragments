@@ -72,7 +72,7 @@ describe("view state", () => {
     );
     await act(async () => {
       view.contentEl
-        .querySelector<HTMLButtonElement>('button[aria-label="Preview fragment"]')
+        .querySelector<HTMLButtonElement>('button[aria-label^="Preview fragment"]')
         ?.click();
       await tick();
     });
@@ -102,7 +102,7 @@ describe("view state", () => {
     ).toBe("al");
     expect(
       second.contentEl
-        .querySelector<HTMLButtonElement>('button[aria-label="Preview fragment"]')
+        .querySelector<HTMLButtonElement>('button[aria-label^="Preview fragment"]')
         ?.getAttribute("aria-pressed"),
     ).toBe("true");
     await act(async () => {

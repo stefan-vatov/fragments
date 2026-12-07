@@ -52,7 +52,7 @@ describe("a markdown preview that fails to render", () => {
       throw new Error("post-processor exploded");
     };
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Preview fragment"]')?.click();
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label^="Preview fragment"]')?.click();
       await tick(120);
     });
 

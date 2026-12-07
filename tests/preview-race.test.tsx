@@ -77,7 +77,7 @@ describe("preview render races", () => {
       await settle();
 
       const preview = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Preview fragment"]',
+        'button[aria-label^="Preview fragment"]',
       );
       expect(preview).not.toBeNull();
       await act(async () => {

@@ -46,7 +46,7 @@ describe("markdown preview", () => {
     });
 
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Preview fragment"]')?.click();
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label^="Preview fragment"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(render).toHaveBeenCalled();

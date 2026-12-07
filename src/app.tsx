@@ -16,7 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
-import { Component, MarkdownRenderer, Notice, Platform, TFile, type App } from "obsidian";
+import { Component, ItemView, MarkdownRenderer, Notice, Platform, TFile, type App } from "obsidian";
 import {
   ArrowUpDown,
   Blocks,
@@ -73,6 +73,7 @@ import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-emp
 import { normaliseTags, tagCommitNote, tagDraftFor } from "./tags";
 import { countCharacters, countWords, formatAge, plural, renameNote } from "./format";
 import { errorText, plainError } from "./errors";
+import { viewShortcut } from "./shortcuts";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -103,6 +104,7 @@ const labelScope = (scope: SearchScope): string => {
 // A coarse clock for everything rendered from Date.now(): relative ages and the
 // Recent cutoff would otherwise freeze until an unrelated library event.
 const SHORTCUT = Platform.isMacOS ? "⌘K" : "Ctrl K";
+const MODE_SHORTCUT = Platform.isMacOS ? "⌘E" : "Ctrl E";
 
 const useNow = (interval = 60_000): number => {
   const [now, setNow] = useState(() => Date.now());
@@ -300,18 +302,55 @@ function InViewToast({ placement }: { placement: "editor" | "app" }) {
   );
 }
 
+// A key belongs to Fragments when it is aimed at the view, or at the document
+// body while the view is Obsidian's active view: a click on text that cannot
+// take focus (the preview) leaves focus on the body of the view's window.
+const keyForView = (view: FragmentsView, target: EventTarget | null): boolean => {
+  if (!isNode(target)) return true;
+  if (view.containerEl.contains(target)) return true;
+  const doc = view.containerEl.ownerDocument;
+  if (target !== doc.body && target !== doc) return false;
+  const workspace = (view as Partial<Pick<FragmentsView, "app">>).app?.workspace;
+  return workspace?.getActiveViewOfType(ItemView) === view;
+};
+
+// Shortcuts the view acts on only while it can: each reports whether it took
+// the key.
+interface ViewKeys {
+  toggleMode: () => boolean;
+}
+
 function useKeyboard(
   view: FragmentsView,
   save: () => Promise<void>,
   setDialog: Dispatch<SetStateAction<Dialog>>,
+  viewKeys: ViewKeys,
 ): void {
+  // The listener stays attached across renders; it reads the latest handlers.
+  const keys = useRef(viewKeys);
+  keys.current = viewKeys;
   useEffect(() => {
     const doc = view.containerEl.ownerDocument;
     const onKey = (event: KeyboardEvent): void => {
       // The listener sits on the window document so it survives focus moves,
       // but only keys aimed at the Fragments view belong to Fragments.
       const target = event.target;
-      if (isNode(target) && !view.containerEl.contains(target)) return;
+      if (!keyForView(view, target)) return;
+      Option.match(viewShortcut(event), {
+        onNone: () => undefined,
+        onSome: (shortcut) =>
+          Match.value(shortcut).pipe(
+            Match.when("toggle-mode", () => {
+              if (!keys.current.toggleMode()) return;
+              // Obsidian's keymap already ran its own Mod+E at window capture
+              // (toggling a Markdown note's mode needs a Markdown view, so it
+              // did nothing here); keep the key from reaching anything else.
+              event.preventDefault();
+              event.stopPropagation();
+            }),
+            Match.exhaustive,
+          ),
+      });
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         // Obsidian's own keymap listens on the bubble phase; claiming the key
@@ -348,7 +387,7 @@ function useKeyboard(
     }
     doc.addEventListener("keydown", listener, true);
     return () => doc.removeEventListener("keydown", listener, true);
-  }, [save, setDialog, view]);
+  }, [save, setDialog, view, keys]);
 }
 
 interface DraftOwner {
@@ -1717,6 +1756,39 @@ function useListData(
   return { tags, scopeTags, searchIndex, filtered };
 }
 
+// Ctrl/Cmd+E acts on the fragment on screen. A key that unmounts the focused
+// control (the text, when Preview replaces it) hands focus to the new mode's
+// own target: the text in Edit, the pressed Preview button.
+function useModeToggle(
+  view: FragmentsView,
+  mode: "edit" | "preview",
+  setMode: (mode: "edit" | "preview") => void,
+  state: { open: boolean; editorShown: boolean },
+): () => boolean {
+  return (): boolean => {
+    if (state.open || !state.editorShown) return false;
+    const container = view.containerEl;
+    const doc = container.ownerDocument;
+    const active = doc.activeElement;
+    const followed = Boolean(
+      active?.matches("textarea.fragments-editor") || active?.closest(".fragments-mode-switch"),
+    );
+    const next = mode === "edit" ? "preview" : "edit";
+    flushSync(() => setMode(next));
+    const pressed = (): HTMLElement | null =>
+      container.querySelector<HTMLElement>(".fragments-mode-switch [aria-pressed='true']");
+    if (followed || focusLost(doc))
+      focusFirst(
+        () =>
+          next === "edit"
+            ? container.querySelector<HTMLElement>("textarea.fragments-editor")
+            : pressed(),
+        pressed,
+      );
+    return true;
+  };
+}
+
 function useController({ plugin, view, handle }: Props) {
   const library = plugin.library;
   const { entries, now } = useEntries(library);
@@ -1732,15 +1804,8 @@ function useController({ plugin, view, handle }: Props) {
   const [tagFilter, setTagFilter] = useState(restored?.tagFilter ?? "");
   const [sort, setSort] = useState<"recent" | "name">(restored?.sort ?? "recent");
   const [mode, setMode] = useState<"edit" | "preview">(restored?.mode ?? "edit");
-  // A new collection becomes the scope. The pane stays put: in the single-pane
-  // layout the navigation, which holds its row, stays on screen.
-  const openCollection = useCallback((name: string): void => {
-    setScope({ kind: "collection", value: name });
-    setTagFilter("");
-    setQuery("");
-  }, []);
   const { dialog, setDialog, dialogReturn, newCollection, setNewCollection, ...collectionForm } =
-    useDialogState(library, openCollection);
+    useDialogState(library, setScope, setTagFilter, setQuery);
   const [mobilePane, setMobilePane] = useState<MobilePane>(restored?.mobilePane ?? "list");
   const narrow = useNarrowLayout(view);
   // Keep the serialised state current so a workspace restore sees the last view.
@@ -1831,7 +1896,11 @@ function useController({ plugin, view, handle }: Props) {
     return () => handle(null);
   }, [createFragment, handle, save]);
 
-  useKeyboard(view, save, setDialog);
+  const toggleMode = useModeToggle(view, mode, setMode, {
+    open: Boolean(dialog),
+    editorShown: Boolean(selectedItem) && !showCreating && (!narrow || mobilePane === "editor"),
+  });
+  useKeyboard(view, save, setDialog, { toggleMode });
 
   // Keep the query and tag, drop the scope: "search all snippets".
   const searchAllScopes = (): void => setScope({ kind: "all" });
@@ -1847,12 +1916,10 @@ function useController({ plugin, view, handle }: Props) {
     setSelected(path);
     setMobilePane("editor");
   };
-  const chooseGlobal = (path: string): void => {
-    // The auto-select effect keeps a selection when the filter did not change,
-    // so a pick from a global picker no longer needs to discard the list's
-    // scope, tag filter or query.
-    choose(path);
-  };
+  // The auto-select effect keeps a selection when the filter did not change,
+  // so a pick from a global picker no longer needs to discard the list's
+  // scope, tag filter or query.
+  const chooseGlobal = choose;
   const copyText = useCopyText(view, announce);
   // Nothing has loaded yet: writing now would replace the clipboard with "".
   const copy = (): Promise<boolean> => (draftReady ? copyText(draft) : Promise.resolve(false));
@@ -2089,7 +2156,22 @@ function useDialogStateReset(
   }, [dialog, resetCollectionError, setNewCollection, setPaletteIndex, setPaletteQuery]);
 }
 
-function useDialogState(library: FragmentLibrary, openCollection: (name: string) => void) {
+function useDialogState(
+  library: FragmentLibrary,
+  setScope: (scope: SearchScope) => void,
+  setTagFilter: (tag: string) => void,
+  setQuery: (query: string) => void,
+) {
+  // A new collection becomes the scope. The pane stays put: in the single-pane
+  // layout the navigation, which holds its row, stays on screen.
+  const openCollection = useCallback(
+    (name: string): void => {
+      setScope({ kind: "collection", value: name });
+      setTagFilter("");
+      setQuery("");
+    },
+    [setScope, setTagFilter, setQuery],
+  );
   const [dialog, setDialog] = useState<Dialog>(null);
   // Where focus goes when the open dialog closes; null returns it to the opener.
   const dialogReturn = useRef<DialogReturn>(null);
@@ -3503,7 +3585,8 @@ function EditorToolbar({
           <div className="fragments-mode-switch" role="group" aria-labelledby={labelId("mode")}>
             <button
               className={mode === "edit" ? "mode-active" : ""}
-              aria-label="Edit fragment"
+              aria-label={`Edit fragment (${MODE_SHORTCUT})`}
+              aria-keyshortcuts={Platform.isMacOS ? "Meta+E" : "Control+E"}
               aria-pressed={mode === "edit"}
               onClick={() => setMode("edit")}
             >
@@ -3511,7 +3594,8 @@ function EditorToolbar({
             </button>
             <button
               className={mode === "preview" ? "mode-active" : ""}
-              aria-label="Preview fragment"
+              aria-label={`Preview fragment (${MODE_SHORTCUT})`}
+              aria-keyshortcuts={Platform.isMacOS ? "Meta+E" : "Control+E"}
               aria-pressed={mode === "preview"}
               onClick={() => setMode("preview")}
             >

@@ -124,7 +124,7 @@ describe("title field", () => {
   it("returns focus to the renamed title in Preview", async () => {
     const { root, viewEl, vault } = await mount();
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Preview fragment"]')?.click();
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label^="Preview fragment"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");

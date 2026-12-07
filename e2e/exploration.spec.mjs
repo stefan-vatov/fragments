@@ -27,7 +27,7 @@ async function choose(page, name) {
   await search(page).fill(name);
   await row(page, name).click();
   await search(page).fill("");
-  await page.getByRole("button", { name: "Edit fragment", exact: true }).click();
+  await page.getByRole("button", { name: /^Edit fragment/ }).click();
   await expect(editor(page)).toBeEditable();
 }
 
@@ -80,7 +80,7 @@ test("trash removes the open note and moves selection on", async ({ app, session
         ),
       )
       .toBe(true);
-    await expect(app.getByRole("button", { name: "Edit fragment", exact: true })).toBeVisible();
+    await expect(app.getByRole("button", { name: /^Edit fragment/ })).toBeVisible();
   } finally {
     await app.evaluate(() => {
       window.confirm = window.__fragmentsQaConfirm;
@@ -806,7 +806,7 @@ test("an open preview refreshes on external edits", async ({ app, session }) => 
     );
   }, note);
   await choose(app, "Preview Refresh");
-  await app.getByRole("button", { name: "Preview fragment", exact: true }).click();
+  await app.getByRole("button", { name: /^Preview fragment/ }).click();
   await expect(app.locator(".fragments-preview")).toContainText("original");
   await session.host.evaluate(async (path) => {
     const file = app.vault.getFileByPath(path);
@@ -896,7 +896,7 @@ test("copying in preview copies the persisted body", async ({ app, session }) =>
     );
   }, note);
   await choose(app, "Preview Copy");
-  await app.getByRole("button", { name: "Preview fragment", exact: true }).click();
+  await app.getByRole("button", { name: /^Preview fragment/ }).click();
   await app.evaluate(() => {
     window.__fragmentsQaClipboard = navigator.clipboard.writeText.bind(navigator.clipboard);
     window.__fragmentsQaCopied = null;
@@ -1066,7 +1066,7 @@ test("case-only rename keeps a single file", async ({ app, session }) => {
 
 test("changing collection in preview keeps the preview", async ({ app, session }) => {
   await choose(app, "Playwright desk");
-  await app.getByRole("button", { name: "Preview fragment", exact: true }).click();
+  await app.getByRole("button", { name: /^Preview fragment/ }).click();
   await expect(app.locator(".fragments-preview")).toContainText("saffron telescope");
   await app.getByRole("combobox", { name: "Collection", exact: true }).selectOption("Other");
   await expect(app.locator(".fragments-preview")).toContainText("saffron telescope");
@@ -1130,7 +1130,7 @@ test("rapid sort toggles stay consistent", async ({ app }) => {
 
 test("starring in preview keeps the preview open", async ({ app }) => {
   await choose(app, "Playwright desk");
-  await app.getByRole("button", { name: "Preview fragment", exact: true }).click();
+  await app.getByRole("button", { name: /^Preview fragment/ }).click();
   await expect(app.locator(".fragments-preview")).toBeVisible();
   await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
   await expect(app.locator(".fragments-preview")).toBeVisible();

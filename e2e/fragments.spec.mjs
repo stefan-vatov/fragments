@@ -28,7 +28,7 @@ async function choose(page, name) {
   await search(page).fill(name);
   await row(page, name).click();
   await search(page).fill("");
-  await page.getByRole("button", { name: "Edit fragment", exact: true }).click();
+  await page.getByRole("button", { name: /^Edit fragment/ }).click();
   await expect(editor(page)).toBeEditable();
 }
 
@@ -64,9 +64,9 @@ test("create, rename, edit, star and preview persist ordinary Markdown", async (
     .getByRole("button", { name: /^Starred/ })
     .click();
   await expect(row(app, "Playwright notebook")).toBeVisible();
-  await app.getByRole("button", { name: "Preview fragment", exact: true }).click();
+  await app.getByRole("button", { name: /^Preview fragment/ }).click();
   await expect(app.locator(".fragments-preview")).toContainText("Saved through the real editor.");
-  await app.getByRole("button", { name: "Edit fragment", exact: true }).click();
+  await app.getByRole("button", { name: /^Edit fragment/ }).click();
   await expect(editor(app)).toHaveValue("# Playwright notebook\n\nSaved through the real editor.");
 });
 
