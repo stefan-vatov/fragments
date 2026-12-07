@@ -9,6 +9,7 @@ validation:
   - tests/external-rename-draft.test.tsx
   - tests/fragment-conflict-reload.test.tsx
   - tests/scratchpad-conflict.test.tsx
+  - tests/scratchpad-external.test.tsx
   - tests/scratchpad-reload.test.tsx
   - tests/scratchpad-reservation.test.tsx
 related:
@@ -51,7 +52,10 @@ editor to another note.
 The scratchpad is shared across fragments and persists in
 `_fragments-scratchpad.md` inside the selected library folder. It survives
 closing the window and is excluded from the fragment list. That reserved
-path cannot become a fragment through creation, rename, or move. External
+path cannot become a fragment through creation, rename, or move. While the
+open pad holds no unsaved local text, an external edit to its file is adopted
+in place and becomes the new baseline; an external delete is not adopted (the
+visible text stays and the next save re-creates the file). External
 scratchpad edits must not be silently overwritten by a pending local draft.
 An external-content conflict keeps the local draft visible and fences saves
 until an explicit Reload adopts the file. Reload works on its first activation,

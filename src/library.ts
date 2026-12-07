@@ -372,6 +372,11 @@ export class FragmentLibrary {
   }
 
   async refresh(file: TFile): Promise<void> {
+    // The pad is not a fragment, but an open pad must see its external edits.
+    if (file.path.toLowerCase() === this.scratchpadPath().toLowerCase()) {
+      this.scratchpadChanged();
+      return;
+    }
     if (!this.contains(file.path)) return;
     // A refresh means the file changed (create/modify/rename); the mtime check
     // in indexBody is only a reload optimisation, not a change signal.

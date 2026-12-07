@@ -1998,6 +1998,8 @@ function useScratchpad(library: FragmentLibrary, path: string) {
       });
   }, [library]);
 
+  useFollowExternalPad(library, session, setText, setStatus);
+
   // The file can disappear while the pad is open (external delete); "saved" must
   // not outlive it.
   const shownStatus: ScratchpadStatus =
@@ -2009,6 +2011,47 @@ function useScratchpad(library: FragmentLibrary, path: string) {
     saveScratchpad,
     reloadScratchpad,
   };
+}
+
+// A pad with no unsaved text follows external edits to its file. Unsaved
+// text is never replaced: its next save meets the conflict instead. A deleted
+// file is not adopted either; the next edit re-creates it.
+function useFollowExternalPad(
+  library: FragmentLibrary,
+  session: RefObject<ScratchpadSession | null>,
+  setText: (text: string) => void,
+  setStatus: (status: ScratchpadStatus) => void,
+): void {
+  const current = session.current;
+  const stamp = current ? library.fileStamp(current.path) : undefined;
+  useEffect(() => {
+    const pad = session.current;
+    const clean = (): boolean =>
+      session.current === pad &&
+      pad !== null &&
+      pad.ready &&
+      !pad.conflicted &&
+      pad.timer === undefined &&
+      pad.text === pad.saved;
+    if (stamp === undefined || !clean() || !pad) return undefined;
+    let active = true;
+    // Our own saves move the stamp too; reading after them finds the baseline.
+    void pad.pending
+      .then(() => library.readScratchpad(pad.path))
+      .then((loaded) => {
+        if (!active || !clean() || loaded === pad.saved) return;
+        pad.text = loaded;
+        pad.saved = loaded;
+        setText(loaded);
+        setStatus("saved");
+      })
+      // A failed read keeps the text on screen; the next save reports a real
+      // storage problem through the pad's own status.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [library, session, stamp, setText, setStatus]);
 }
 
 const scratchpadStatusText: Record<ScratchpadStatus, string> = {
