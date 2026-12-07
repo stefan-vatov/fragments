@@ -75,5 +75,8 @@ describe("a render error", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     expect(view.contentEl.querySelectorAll(".fragments-result").length).toBe(1);
+    // Unmount inside the test, so no React work is left to run after jsdom's
+    // window is torn down.
+    await act(async () => view.onClose());
   });
 });
