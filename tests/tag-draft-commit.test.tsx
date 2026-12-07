@@ -143,6 +143,56 @@ describe("tag edits across a selection change", () => {
     await act(async () => root.unmount());
   });
 
+  it("adds a typed tag beside the existing ones instead of extending the last", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const vault = createTestVault();
+    vault.addFile(
+      "Fragments/Beta.md",
+      note("Beta").replace("tags: []", "tags: [bulk, even]"),
+      1_000,
+    );
+    const library = new FragmentLibrary(vault.app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app: vault.app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await tick();
+    });
+    await act(async () => {
+      [...viewEl.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent === "+ tag")
+        ?.click();
+      await tick();
+    });
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-tag-input");
+    expect(input?.value).toBe("bulk, even, ");
+    // Typing goes to the end of the field, after the separator.
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(input, `${input?.value ?? ""}newtag`);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+      await tick();
+    });
+    await act(async () => {
+      input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await tick(60);
+    });
+    const written = vault.files.get("Fragments/Beta.md")?.text ?? "";
+    expect(written).toContain("tags: [bulk, even, newtag]");
+    await act(async () => root.unmount());
+  });
+
   it("leaves the file untouched when the tags are committed unchanged", async () => {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
     document.body.replaceChildren();

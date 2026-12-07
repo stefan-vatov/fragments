@@ -48,6 +48,13 @@ export function normaliseTags(value: string): NormalisedTags {
   return { tags, adjusted, dropped };
 }
 
+/**
+ * What the tag field opens with: the note's tags and a trailing separator, so
+ * text typed at the end starts a new tag instead of extending the last one.
+ */
+export const tagDraftFor = (tags: readonly string[]): string =>
+  tags.length ? `${tags.join(", ")}, ` : "";
+
 /** The quiet note shown after a commit that changed the typed tags, if any. */
 export function tagHint({ adjusted, dropped }: NormalisedTags): string | null {
   const saved = adjusted.length ? `Saved as ${adjusted.map((tag) => `#${tag}`).join(" ")}` : "";

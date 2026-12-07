@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normaliseTags, tagHint } from "../src/tags";
+import { normaliseTags, tagDraftFor, tagHint } from "../src/tags";
 
 describe("normaliseTags", () => {
   it("stores the editor's example in a form Obsidian reads", () => {
@@ -68,5 +68,25 @@ describe("tagHint", () => {
     expect(tagHint(normaliseTags("two words, 2024"))).toBe("Saved as #two-words · left out 2024");
     expect(tagHint(normaliseTags("2024"))).toBe("Not tags, left out: 2024");
     expect(tagHint(normaliseTags("Work, #js"))).toBeNull();
+  });
+});
+
+describe("tagDraftFor", () => {
+  it("is empty for a note without tags", () => {
+    expect(tagDraftFor([])).toBe("");
+  });
+
+  it("ends the existing tags with a separator, so typing starts a new tag", () => {
+    expect(tagDraftFor(["bulk", "even"])).toBe("bulk, even, ");
+    expect(normaliseTags(`${tagDraftFor(["bulk", "even"])}newtag`).tags).toEqual([
+      "bulk",
+      "even",
+      "newtag",
+    ]);
+  });
+
+  it("keeps the note's tags when committed untouched or with a pasted list", () => {
+    expect(normaliseTags(tagDraftFor(["bulk", "even"])).tags).toEqual(["bulk", "even"]);
+    expect(normaliseTags(`${tagDraftFor(["bulk"])}a, b`).tags).toEqual(["bulk", "a", "b"]);
   });
 });

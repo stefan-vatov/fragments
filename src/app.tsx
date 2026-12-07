@@ -69,7 +69,7 @@ import { focusFirst, focusLost, useFocusAfterRender, useFocusWhenRemoved } from 
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-empty";
-import { normaliseTags, tagHint } from "./tags";
+import { normaliseTags, tagDraftFor, tagHint } from "./tags";
 import { countCharacters, countWords, formatAge, plural } from "./format";
 import { errorText, plainError } from "./errors";
 
@@ -3741,7 +3741,7 @@ function EditorPane() {
                       <button
                         ref={tagButton}
                         onClick={() => {
-                          setTagDraft(selectedItem.tags.join(", "));
+                          setTagDraft(tagDraftFor(selectedItem.tags));
                           tagTarget.current = selectedItem.path;
                           setEditingTags(true);
                         }}
