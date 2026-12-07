@@ -230,6 +230,11 @@
   font-size: 11px;
   color: var(--frag-subtle);
 }
+.fragments-navigation > button.fragments-more {
+  height: 30px;
+  color: var(--frag-subtle);
+  font-size: 12px;
+}
 .fragments-section-heading {
   display: flex;
   align-items: center;

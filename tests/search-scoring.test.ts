@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Fragment } from "../src/library";
-import { compareNames, indexFragments, matchScore, searchFragments } from "../src/search";
+import {
+  compareNames,
+  countTags,
+  indexFragments,
+  inScope,
+  matchScore,
+  searchFragments,
+} from "../src/search";
 
 const fragment = (patch: Partial<Fragment> & { path: string }): Fragment => ({
   title: patch.path,
@@ -166,5 +173,46 @@ describe("name order", () => {
     );
     const results = searchFragments(indexFragments(items), { query: "", sort: "name" });
     expect(results.map((item) => item.title)).toEqual(["Note 9", "Note 10", "Note 100"]);
+  });
+});
+
+describe("tag counts", () => {
+  it("lists every tag, most used first, ties in natural name order", () => {
+    const items = [
+      fragment({ path: "a", tags: ["rust", "go"] }),
+      fragment({ path: "b", tags: ["go", "css"] }),
+      fragment({ path: "c", tags: ["nginx", "tag10", "tag9"] }),
+    ];
+    expect(countTags(items)).toEqual([
+      ["go", 2],
+      ["css", 1],
+      ["nginx", 1],
+      ["rust", 1],
+      ["tag9", 1],
+      ["tag10", 1],
+    ]);
+    // The order does not depend on the input order.
+    expect(countTags([...items].reverse())).toEqual(countTags(items));
+  });
+
+  it("does not cut the list short", () => {
+    const items = Array.from({ length: 37 }, (_, index) =>
+      fragment({ path: `n${index}`, tags: [`t${index}`] }),
+    );
+    expect(countTags(items)).toHaveLength(37);
+  });
+
+  it("keeps only the fragments a scope shows", () => {
+    const python = fragment({ path: "p", collection: "Python", tags: ["py"] });
+    const nested = fragment({ path: "q", collection: "Python/Web", tags: ["web"] });
+    const other = fragment({ path: "o", collection: "Shell", tags: ["bulk"], starred: true });
+    const all = [python, nested, other];
+    expect(inScope(all, { kind: "collection", value: "Python" }, 0)).toEqual([python, nested]);
+    expect(inScope(all, { kind: "starred" }, 0)).toEqual([other]);
+    expect(inScope(all, { kind: "all" }, 0)).toEqual(all);
+    expect(countTags(inScope(all, { kind: "collection", value: "Python" }, 0))).toEqual([
+      ["py", 1],
+      ["web", 1],
+    ]);
   });
 });

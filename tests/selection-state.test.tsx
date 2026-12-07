@@ -15,7 +15,7 @@ class ResizeObserverStub {
   disconnect(): void {}
 }
 
-const note = `---\ntitle: Note\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\nBody.\n`;
+const note = `---\ntitle: Note\ntags: [work]\nstarred: false\nlanguage: "plaintext"\n---\n\nBody.\n`;
 
 describe("selection state for assistive technology", () => {
   it("marks the active scope, filter and row with aria-current", async () => {

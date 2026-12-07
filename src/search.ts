@@ -53,6 +53,21 @@ function matchesScope(item: Fragment, scope: SearchScope | undefined, now: numbe
   return true;
 }
 
+/** The fragments a sidebar scope shows, before any query or tag filter. */
+export const inScope = (
+  fragments: readonly Fragment[],
+  scope: SearchScope | undefined,
+  now: number,
+): Fragment[] => fragments.filter((item) => matchesScope(item, scope, now));
+
+/** Every tag with its use count: most used first, ties in name order. */
+export function countTags(fragments: readonly Fragment[]): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const item of fragments)
+    for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || compareNames(a[0], b[0]));
+}
+
 function fieldScore(text: string, term: string): number {
   if (text === term) return 120;
   if (text.startsWith(term)) return 100 - Math.min(text.length - term.length, 20) / 4;

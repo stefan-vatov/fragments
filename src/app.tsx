@@ -20,7 +20,9 @@ import { Component, MarkdownRenderer, Notice, Platform, TFile, type App } from "
 import {
   ArrowUpDown,
   Blocks,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock3,
   Copy,
   Eye,
@@ -45,7 +47,14 @@ import { FragmentConflictError, ScratchpadConflictError, TitleWriteError } from 
 import type { Fragment, FragmentLibrary } from "./library";
 import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
-import { indexFragments, matchScore, searchFragments, type SearchScope } from "./search";
+import {
+  countTags,
+  indexFragments,
+  inScope,
+  matchScore,
+  searchFragments,
+  type SearchScope,
+} from "./search";
 import { paintText } from "./overlay";
 import { focusFirst, focusLost, useFocusAfterRender } from "./focus";
 import { isElement, isNode } from "./dom";
@@ -166,13 +175,6 @@ function useInViewErrors() {
     return () => window.clearTimeout(timer);
   }, [message]);
   return { message, dismiss: useCallback(() => setMessage(null), []) };
-}
-
-function countTags(entries: Fragment[]): [string, number][] {
-  const counts = new Map<string, number>();
-  for (const item of entries)
-    for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 20);
 }
 
 function useKeyboard(
@@ -1382,6 +1384,9 @@ function useController({ plugin, view, handle }: Props) {
     setTitleSaving: titleState.setTitleSaving,
   });
   const tags = useMemo(() => countTags(entries), [entries]);
+  // The list's chips count only what the current scope holds; a chip for a tag
+  // the scope lacks would filter the list to nothing.
+  const scopeTags = useMemo(() => countTags(inScope(entries, scope, now)), [entries, scope, now]);
   const searchIndex = useMemo(() => indexFragments(entries), [entries]);
 
   const filtered = useMemo(
@@ -1526,6 +1531,7 @@ function useController({ plugin, view, handle }: Props) {
     conflicted: draftState.conflicted,
     loadFileVersion: draftState.loadFileVersion,
     tags,
+    scopeTags,
     filtered,
     searchIndex,
     createFragment,
@@ -1883,6 +1889,63 @@ const moveInGroup = (event: React.KeyboardEvent<HTMLElement>): void => {
   });
 };
 
+// The sidebar lists this many tags before a "Show more" row.
+const SIDEBAR_TAGS = 20;
+
+// A label cut off by the sidebar's width shows its full text on hover.
+const titleIfTruncated = (event: React.MouseEvent<HTMLElement>): void => {
+  const label = event.currentTarget;
+  if (label.scrollWidth > label.clientWidth) label.title = label.textContent ?? "";
+  else label.removeAttribute("title");
+};
+
+function SidebarTags({
+  tags,
+  scope,
+  selectScope,
+  stop,
+}: {
+  tags: [string, number][];
+  scope: SearchScope;
+  selectScope: (scope: SearchScope) => void;
+  stop: (current: boolean) => number;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const hidden = tags.length - SIDEBAR_TAGS;
+  const shown = expanded ? tags : tags.slice(0, SIDEBAR_TAGS);
+  // The current tag scope stays visible while the rest is folded away.
+  const active = scope.kind === "tag" ? tags.findIndex(([tag]) => tag === scope.value) : -1;
+  if (!expanded && active >= SIDEBAR_TAGS) shown.push(tags[active]);
+  return (
+    <>
+      {shown.map(([tag, count]) => (
+        <button
+          key={tag}
+          className={scope.kind === "tag" && scope.value === tag ? "active" : ""}
+          aria-current={scope.kind === "tag" && scope.value === tag ? "page" : undefined}
+          tabIndex={stop(scope.kind === "tag" && scope.value === tag)}
+          onClick={() => selectScope({ kind: "tag", value: tag })}
+        >
+          <Tag size={13} />
+          <span onMouseEnter={titleIfTruncated}>#{tag}</span>
+          <small>{count}</small>
+        </button>
+      ))}
+      {hidden > 0 && (
+        <button
+          className="fragments-more"
+          aria-expanded={expanded}
+          tabIndex={-1}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          <span>{expanded ? "Show fewer" : `Show ${hidden} more`}</span>
+        </button>
+      )}
+    </>
+  );
+}
+
 function SidebarPane() {
   const labelId = useLabelId();
   const {
@@ -1999,19 +2062,7 @@ function SidebarPane() {
           <div className="fragments-section-heading">
             <h2 className="fragments-section-label">Tags</h2>
           </div>
-          {tags.map(([tag, count]) => (
-            <button
-              key={tag}
-              className={scope.kind === "tag" && scope.value === tag ? "active" : ""}
-              aria-current={scope.kind === "tag" && scope.value === tag ? "page" : undefined}
-              tabIndex={stop(scope.kind === "tag" && scope.value === tag)}
-              onClick={() => selectScope({ kind: "tag", value: tag })}
-            >
-              <Tag size={13} />
-              <span>#{tag}</span>
-              <small>{count}</small>
-            </button>
-          ))}
+          <SidebarTags tags={tags} scope={scope} selectScope={selectScope} stop={stop} />
         </nav>
         <footer className="fragments-sidebar-footer">
           <span className="fragments-vault-name" title={plugin.app.vault.getName()}>
@@ -2031,6 +2082,51 @@ function SidebarPane() {
   );
 }
 
+// Toggle chips in one toolbar: a single tab stop on the pressed chip, arrows
+// between chips; pressing the active tag again clears it. A scope without tags
+// has nothing to filter by, so the row is left out.
+function TagChips({
+  tags,
+  tagFilter,
+  setTagFilter,
+}: {
+  tags: [string, number][];
+  tagFilter: string;
+  setTagFilter: (tag: string) => void;
+}) {
+  const labelId = useLabelId();
+  if (tags.length === 0) return null;
+  return (
+    <div
+      className="fragments-filter-row"
+      role="toolbar"
+      aria-labelledby={labelId("filter")}
+      onKeyDown={moveInGroup}
+    >
+      <button
+        className={!tagFilter ? "active" : ""}
+        aria-pressed={!tagFilter}
+        tabIndex={!tagFilter ? 0 : -1}
+        onClick={() => setTagFilter("")}
+      >
+        All
+      </button>
+      {tags.map(([tag, count]) => (
+        <button
+          key={tag}
+          className={tagFilter === tag ? "active" : ""}
+          aria-pressed={tagFilter === tag}
+          tabIndex={tagFilter === tag ? 0 : -1}
+          onClick={() => setTagFilter(tagFilter === tag ? "" : tag)}
+        >
+          #{tag}
+          <small>{count}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function ListPane() {
   const labelId = useLabelId();
   const {
@@ -2040,7 +2136,7 @@ function ListPane() {
     scope,
     tagFilter,
     setTagFilter,
-    tags,
+    scopeTags,
     filtered,
     sort,
     setSort,
@@ -2070,11 +2166,9 @@ function ListPane() {
   };
   // The active filter must stay reachable even when its tag ranks below the top
   // five, otherwise the row looks unfiltered while the list is filtered.
-  const visibleTags = tags.slice(0, 5);
-  if (tagFilter && !visibleTags.some(([tag]) => tag === tagFilter)) {
-    const activeTag = tags.find(([tag]) => tag === tagFilter);
-    if (activeTag) visibleTags.push(activeTag);
-  }
+  const visibleTags = scopeTags.slice(0, 5);
+  if (tagFilter && !visibleTags.some(([tag]) => tag === tagFilter))
+    visibleTags.push(scopeTags.find(([tag]) => tag === tagFilter) ?? [tagFilter, 0]);
   const listIdentity = JSON.stringify([scope, tagFilter, query, sort]);
   // An empty result under an active filter is not an empty library.
   const filtering = Boolean(query.trim() || tagFilter || scope.kind !== "all");
@@ -2125,35 +2219,7 @@ function ListPane() {
               <X size={13} />
             </button>
           </div>
-          {/* Toggle chips in one toolbar: a single tab stop on the pressed chip,
-              arrows between chips; pressing the active tag again clears it. */}
-          <div
-            className="fragments-filter-row"
-            role="toolbar"
-            aria-labelledby={labelId("filter")}
-            onKeyDown={moveInGroup}
-          >
-            <button
-              className={!tagFilter ? "active" : ""}
-              aria-pressed={!tagFilter}
-              tabIndex={!tagFilter ? 0 : -1}
-              onClick={() => setTagFilter("")}
-            >
-              All
-            </button>
-            {visibleTags.map(([tag, count]) => (
-              <button
-                key={tag}
-                className={tagFilter === tag ? "active" : ""}
-                aria-pressed={tagFilter === tag}
-                tabIndex={tagFilter === tag ? 0 : -1}
-                onClick={() => setTagFilter(tagFilter === tag ? "" : tag)}
-              >
-                #{tag}
-                <small>{count}</small>
-              </button>
-            ))}
-          </div>
+          <TagChips tags={visibleTags} tagFilter={tagFilter} setTagFilter={setTagFilter} />
           <div className="fragments-list-summary">
             <span aria-live="polite">{filtered.length.toLocaleString()} snippets</span>
             {/* The visible value is part of the name ("Sort: Recent"). A query

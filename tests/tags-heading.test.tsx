@@ -17,11 +17,14 @@ class ResizeObserverStub {
 
 const note = `---\ntitle: Note\ntags: [work]\nstarred: false\nlanguage: "plaintext"\n---\n\nBody.\n`;
 
-const mount = async () => {
+const tagged = (title: string, tags: string[]) =>
+  `---\ntitle: ${title}\ntags: [${tags.join(", ")}]\n---\n\nBody.\n`;
+
+const mount = async (files: [string, string][] = [["Fragments/Note.md", note]]) => {
   globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
   document.body.replaceChildren();
   const vault = createTestVault();
-  vault.addFile("Fragments/Note.md", note, 1_000);
+  for (const [path, text] of files) vault.addFile(path, text, 1_000);
   const library = new FragmentLibrary(vault.app, { folder: "Fragments" });
   await library.load();
   const plugin = {
@@ -52,6 +55,39 @@ describe("sidebar section headings", () => {
     // interaction that does not exist.
     expect(tagsHeading?.querySelector("svg")).toBeNull();
     expect(tagsHeading?.querySelector("button")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("lists every tag behind a show-more row, ties in name order", async () => {
+    // 23 tags used once each, plus "zeta" used twice so it ranks first.
+    const names = Array.from({ length: 23 }, (_, index) => `tag${index + 1}`);
+    const files: [string, string][] = names.map((name) => [
+      `Fragments/${name}.md`,
+      tagged(name, [name]),
+    ]);
+    files.push(
+      ["Fragments/z1.md", tagged("z1", ["zeta"])],
+      ["Fragments/z2.md", tagged("z2", ["zeta"])],
+    );
+    const { root, viewEl } = await mount(files);
+    const tagRows = (): string[] =>
+      [...viewEl.querySelectorAll(".fragments-navigation > button")]
+        .map((button) => button.textContent ?? "")
+        .filter((text) => text.startsWith("#") || text.startsWith("Show"));
+    expect(tagRows()).toEqual([
+      "#zeta2",
+      ...names.slice(0, 19).map((name) => `#${name}1`),
+      "Show 4 more",
+    ]);
+    const more = viewEl.querySelector<HTMLButtonElement>(".fragments-more");
+    expect(more?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => more?.click());
+    expect(tagRows()).toHaveLength(25);
+    expect(tagRows().at(-2)).toBe("#tag231");
+    expect(tagRows().at(-1)).toBe("Show fewer");
+    expect(more?.getAttribute("aria-expanded")).toBe("true");
+    await act(async () => more?.click());
+    expect(tagRows()).toHaveLength(21);
     await act(async () => root.unmount());
   });
 });

@@ -96,4 +96,48 @@ describe("tag filter chips", () => {
     expect(chip("All")?.className).toBe("active");
     await act(async () => root.unmount());
   });
+
+  it("counts chips within the current scope and hides them when the scope has no tags", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const { app, addFile } = createTestVault();
+    addFile("Fragments/Python/Pandas.md", note("Pandas", "python, data"), 1_000);
+    addFile("Fragments/Python/Plain.md", note("Plain", ""), 1_000);
+    for (let index = 0; index < 4; index++)
+      addFile(`Fragments/Bulk/Bulk ${index}.md`, note(`Bulk ${index}`, "bulk"), 1_000);
+    await app.vault.createFolder("Fragments/Empty");
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+    });
+    const chips = (): string[] =>
+      [...viewEl.querySelectorAll(".fragments-filter-row button")].map(
+        (button) => button.textContent ?? "",
+      );
+    const scope = async (name: string): Promise<void> => {
+      await act(async () => {
+        [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-navigation button")]
+          .find((button) => button.textContent?.startsWith(name))
+          ?.click();
+      });
+    };
+    expect(chips()).toEqual(["All", "#bulk4", "#data1", "#python1"]);
+    await scope("Python");
+    expect(chips()).toEqual(["All", "#data1", "#python1"]);
+    await scope("Empty");
+    expect(viewEl.querySelector(".fragments-filter-row")).toBeNull();
+    await act(async () => root.unmount());
+  });
 });
