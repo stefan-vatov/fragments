@@ -541,6 +541,9 @@
   );
 }
 .fragments-filter-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: 0 0 auto;
   height: 26px;
   padding: 0 10px;
@@ -549,6 +552,11 @@
   color: var(--frag-text);
   background: var(--frag-chip);
   font-size: var(--frag-fs-meta);
+}
+/* The count reads as a quieter number beside the tag, not part of it. */
+.fragments-filter-row small {
+  color: var(--frag-muted);
+  font-size: inherit;
 }
 .fragments-filter-row button:hover {
   border-color: var(--frag-control-line-hover);
