@@ -1722,6 +1722,7 @@ const hiddenLabels = {
   scratchpadText: "Scratchpad text",
   globalSearch: "Search all fragments by title or tag",
   globalResults: "Fragment search results",
+  mode: "View mode",
 } as const;
 type HiddenLabel = keyof typeof hiddenLabels;
 const LabelContext = createContext("fragments-label");
@@ -1929,7 +1930,7 @@ export function AppShell(props: Props) {
             <div className="fragments-error-notice" role="alert">
               <span>{errors.message}</span>
               <button type="button" aria-label="Dismiss error" onClick={errors.dismiss}>
-                <X size={15} />
+                <X size={14} />
               </button>
             </div>
           )}
@@ -1950,7 +1951,7 @@ function MobileBar() {
           aria-expanded={mobilePane === "nav"}
           onClick={() => setMobilePane(mobilePane === "nav" ? "list" : "nav")}
         >
-          <Menu size={18} />
+          <Menu size={16} />
         </button>
         <span>FRAGMENTS</span>
         <button
@@ -1964,10 +1965,10 @@ function MobileBar() {
             });
           }}
         >
-          <Search size={18} />
+          <Search size={16} />
         </button>
         <button aria-label="New fragment" onClick={() => void createFragment()}>
-          <Plus size={18} />
+          <Plus size={16} />
         </button>
       </div>
     </>
@@ -2030,7 +2031,7 @@ function SidebarTags({
           tabIndex={stop(scope.kind === "tag" && scope.value === tag)}
           onClick={() => selectScope({ kind: "tag", value: tag })}
         >
-          <Tag size={13} />
+          <Tag size={14} />
           <span onMouseEnter={titleIfTruncated}>#{tag}</span>
           <small>{count}</small>
         </button>
@@ -2042,7 +2043,7 @@ function SidebarTags({
           tabIndex={-1}
           onClick={() => setExpanded((current) => !current)}
         >
-          {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           <span>{expanded ? "Show fewer" : `Show ${hidden} more`}</span>
         </button>
       )}
@@ -2086,7 +2087,7 @@ function SidebarPane() {
             aria-keyshortcuts={Platform.isMacOS ? "Meta+K" : "Control+K"}
             onClick={() => setDialog("palette")}
           >
-            <Search size={13} aria-hidden="true" />
+            <Search size={14} aria-hidden="true" />
             <kbd>{shortcut}</kbd>
           </button>
         </header>
@@ -2095,7 +2096,7 @@ function SidebarPane() {
           aria-disabled={creating}
           onClick={() => void createFragment()}
         >
-          <Plus size={15} /> New Snippet
+          <Plus size={16} /> New Snippet
         </button>
         <nav
           className="fragments-navigation"
@@ -2341,7 +2342,7 @@ function ListPane() {
       >
         <header className="fragments-list-header">
           <div className="fragments-search">
-            <Search size={15} />
+            <Search size={14} />
             <input
               dir="auto"
               ref={searchInput}
@@ -2375,7 +2376,7 @@ function ListPane() {
                 searchInput.current?.focus();
               }}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </div>
           <TagChips tags={visibleTags} tagFilter={tagFilter} setTagFilter={setTagFilter} />
@@ -2393,7 +2394,7 @@ function ListPane() {
             >
               <span className="fragments-sr-only">Sort: </span>
               {searching ? "Best match" : sort === "recent" ? "Recent" : "Name"}
-              <ArrowUpDown size={11} aria-hidden="true" />
+              <ArrowUpDown size={12} aria-hidden="true" />
             </button>
           </div>
         </header>
@@ -2479,13 +2480,13 @@ function ScratchpadToggle({ open, toggle }: { open: boolean; toggle: () => void 
           container query); the matching icon shows. */}
       {open ? (
         <>
-          <PanelRightClose className="is-side" size={15} />
-          <PanelBottomClose className="is-stacked" size={15} />
+          <PanelRightClose className="is-side" size={16} />
+          <PanelBottomClose className="is-stacked" size={16} />
         </>
       ) : (
         <>
-          <PanelRightOpen className="is-side" size={15} />
-          <PanelBottomOpen className="is-stacked" size={15} />
+          <PanelRightOpen className="is-side" size={16} />
+          <PanelBottomOpen className="is-stacked" size={16} />
         </>
       )}
     </button>
@@ -2894,7 +2895,7 @@ function GlobalSearch() {
         if (!kept) setQuery("");
       }}
     >
-      <Search size={15} aria-hidden="true" />
+      <Search size={14} aria-hidden="true" />
       <input
         dir="auto"
         ref={input}
@@ -2951,7 +2952,7 @@ function GlobalSearch() {
           input.current?.focus();
         }}
       >
-        <X size={13} />
+        <X size={14} />
       </button>
       {open && query.trim() && (
         <div
@@ -3057,7 +3058,7 @@ function EditorToolbar({
         aria-label="Back to fragment list"
         onClick={() => setMobilePane("list")}
       >
-        <ChevronRight size={17} />
+        <ChevronRight size={16} />
       </button>
       {selectedItem ? (
         <>
@@ -3121,24 +3122,29 @@ function EditorToolbar({
             aria-pressed={selectedItem.starred}
             onClick={() => void toggleStar()}
           >
-            <Star size={17} fill={selectedItem.starred ? "currentColor" : "none"} />
+            <Star size={16} fill={selectedItem.starred ? "currentColor" : "none"} />
           </button>
-          <button
-            className={mode === "edit" ? "mode-active" : ""}
-            aria-label="Edit fragment"
-            aria-pressed={mode === "edit"}
-            onClick={() => setMode("edit")}
-          >
-            <Pencil size={16} />
-          </button>
-          <button
-            className={mode === "preview" ? "mode-active" : ""}
-            aria-label="Preview fragment"
-            aria-pressed={mode === "preview"}
-            onClick={() => setMode("preview")}
-          >
-            <Eye size={17} />
-          </button>
+          {/* Edit and Preview are one two-way control: a shared capsule
+              whose pressed segment is tinted, so Copy stays the one filled
+              accent action. */}
+          <div className="fragments-mode-switch" role="group" aria-labelledby={labelId("mode")}>
+            <button
+              className={mode === "edit" ? "mode-active" : ""}
+              aria-label="Edit fragment"
+              aria-pressed={mode === "edit"}
+              onClick={() => setMode("edit")}
+            >
+              <Pencil size={16} />
+            </button>
+            <button
+              className={mode === "preview" ? "mode-active" : ""}
+              aria-label="Preview fragment"
+              aria-pressed={mode === "preview"}
+              onClick={() => setMode("preview")}
+            >
+              <Eye size={16} />
+            </button>
+          </div>
           <ScratchpadToggle open={scratchOpen} toggle={toggleScratchpad} />
           <button
             className="fragments-primary fragments-copy"
@@ -3617,7 +3623,7 @@ function Dialogs() {
           {dialog === "palette" && (
             <div className="fragments-palette">
               <div className="fragments-palette-search">
-                <Search size={19} aria-hidden="true" />
+                <Search size={16} aria-hidden="true" />
                 <input
                   dir="auto"
                   role="combobox"
@@ -3676,7 +3682,7 @@ function Dialogs() {
                         onMouseMove={(event) => pointAt(event, index)}
                         onClick={() => choosePalette(index)}
                       >
-                        <FilePlus2 size={15} aria-hidden="true" />
+                        <FilePlus2 size={16} aria-hidden="true" />
                         <span dir="auto" title={item.title}>
                           {item.title}
                         </span>
@@ -3699,7 +3705,7 @@ function Dialogs() {
                     onMouseMove={(event) => pointAt(event, paletteItems.length)}
                     onClick={() => void createFragment()}
                   >
-                    <Plus size={15} aria-hidden="true" />
+                    <Plus size={16} aria-hidden="true" />
                     <span>New snippet</span>
                   </button>
                 </div>
@@ -3744,7 +3750,7 @@ function CollectionForm() {
       <header>
         <h2>New collection</h2>
         <button type="button" aria-label="Close new collection" onClick={() => setDialog(null)}>
-          <X size={17} />
+          <X size={16} />
         </button>
       </header>
       <input

@@ -766,8 +766,35 @@
 .fragments-editor-header > button.mode-active {
   color: var(--frag-accent);
 }
-.fragments-editor-header > button.mode-active:not(.fragments-primary) {
-  background: var(--frag-accent-tint);
+/* Edit / Preview: one capsule, the pressed segment tinted with an accent
+   icon. The scratchpad toggle shows its state by icon colour alone, so the
+   filled Copy button is the toolbar's only solid accent. */
+.fragments-mode-switch {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--frag-line);
+  border-radius: calc(var(--frag-radius) + 2px);
+}
+.fragments-mode-switch > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  color: var(--frag-muted);
+}
+.fragments-mode-switch > button:hover {
+  background: var(--frag-control-hover);
+  color: var(--frag-text);
+}
+.fragments-mode-switch > button.mode-active {
+  background: var(--frag-selected);
+  color: var(--frag-accent);
+}
+/* One icon weight across the interface. */
+.fragments-app svg.lucide {
+  stroke-width: 1.75;
 }
 .fragments-editor-header > .fragments-back {
   display: none;
