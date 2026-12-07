@@ -104,10 +104,10 @@
   position: relative;
   background: var(--frag-bg);
   color: var(--frag-text);
-  font:
-    14px/1.45 Inter,
-    var(--font-interface),
-    sans-serif;
+  /* The user's Obsidian interface font; code keeps the snippet font. */
+  font-family: var(--font-interface);
+  font-size: 14px;
+  line-height: 1.45;
 }
 .fragments-app * {
   box-sizing: border-box;
