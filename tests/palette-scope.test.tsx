@@ -144,6 +144,40 @@ describe("command palette and the active collection scope", () => {
     host.remove();
   });
 
+  it("toggles the palette with Ctrl K and leaves an open form alone", async () => {
+    const { host, root } = await renderShell();
+    const ctrlK = async (): Promise<void> => {
+      await act(async () => {
+        host.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }),
+        );
+      });
+    };
+    await ctrlK();
+    expect(host.querySelector(".fragments-palette")).not.toBeNull();
+    await ctrlK();
+    expect(host.querySelector(".fragments-palette")).toBeNull();
+
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[aria-label="New collection"]')?.click();
+    });
+    const name = document.querySelector<HTMLInputElement>(".fragments-collection-input");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        name,
+        "Half typed",
+      );
+      name?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await ctrlK();
+    expect(host.querySelector(".fragments-palette")).toBeNull();
+    expect(document.querySelector<HTMLInputElement>(".fragments-collection-input")?.value).toBe(
+      "Half typed",
+    );
+    await act(async () => root.unmount());
+    host.remove();
+  });
+
   it("moves the one highlight with the pointer so Enter opens the row under it", async () => {
     const { host, root } = await renderShell();
     await act(async () => {

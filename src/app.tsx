@@ -182,7 +182,7 @@ function useInViewErrors() {
 function useKeyboard(
   view: FragmentsView,
   save: () => Promise<void>,
-  setDialog: (dialog: Dialog) => void,
+  setDialog: Dispatch<SetStateAction<Dialog>>,
 ): void {
   useEffect(() => {
     const doc = view.containerEl.ownerDocument;
@@ -197,7 +197,10 @@ function useKeyboard(
         // during capture keeps the advertised shortcut alive on Linux, where
         // the editor's Mod+K binding would otherwise swallow it.
         event.stopPropagation();
-        setDialog("palette");
+        // The shortcut toggles the palette; a half-filled form keeps its text.
+        setDialog((current) =>
+          current === "palette" ? null : current === "collection" ? current : "palette",
+        );
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
