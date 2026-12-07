@@ -201,6 +201,9 @@ describe("the list's tab stop while it scrolls", () => {
     expect(viewEl.querySelector<HTMLInputElement>(".fragments-title-wrap input")?.value).toBe(
       "Note 01",
     );
+    // Enter moved on to the text; the arrow's pending focus must not pull
+    // focus back to the row once its frame runs.
+    expect(document.activeElement?.classList.contains("fragments-editor")).toBe(true);
     await act(async () => root.unmount());
   });
 

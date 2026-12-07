@@ -988,6 +988,8 @@ function VirtualList({
     if (event.key === "Enter" && !event.nativeEvent.isComposing && item) {
       // Without this the key would also click the row.
       event.preventDefault();
+      // Enter takes over from a pending arrow: its queued row focus is dropped.
+      cursor.current = null;
       enter(item.path);
       return;
     }
@@ -1013,7 +1015,9 @@ function VirtualList({
         }
         select(next.path);
         window.requestAnimationFrame(() => {
-          if (cursor.current === target) cursor.current = null;
+          // A later arrow or an Enter has taken over; focus is theirs to place.
+          if (cursor.current !== target) return;
+          cursor.current = null;
           const row = rowAt(next.path);
           row?.scrollIntoView({ block: "nearest" });
           row?.focus();
