@@ -981,17 +981,30 @@
   font-size: var(--frag-fs-title);
   font-weight: 600;
 }
+/* The title reads as text until pointed at or focused: a quiet field fill on
+   hover, the fill plus a 1 px accent ring on focus, with room around the
+   letters. The negative margin keeps the text on the column edge. */
 .fragments-title-wrap input {
-  width: 100%;
+  width: calc(100% + 6px);
   min-width: 0;
   /* Shows where a long title is cut while the field is not being edited. */
   text-overflow: ellipsis;
-  padding: 0;
+  margin-inline-start: -6px;
+  padding: 2px 6px;
   border: 0;
+  border-radius: var(--frag-radius);
   background: none;
   color: var(--frag-text);
   font-size: var(--frag-fs-title);
   font-weight: 600;
+}
+.fragments-title-wrap input:hover {
+  background: var(--frag-control-hover);
+}
+.fragments-app .fragments-title-wrap input:focus-visible {
+  outline: 0;
+  background: var(--frag-control);
+  box-shadow: 0 0 0 1px var(--frag-focus);
 }
 .fragments-title-wrap small {
   color: var(--frag-subtle);
@@ -1315,6 +1328,12 @@
   font: inherit;
   white-space: inherit;
   overflow-wrap: inherit;
+}
+/* The writing surfaces mark focus with an accent bar along their edge
+   instead of a frame around the whole pane. */
+.fragments-app :is(textarea.fragments-editor, textarea.fragments-scratchpad-editor):focus-visible {
+  outline: 0;
+  box-shadow: inset 2px 0 0 var(--frag-focus);
 }
 .fragments-app textarea.fragments-editor {
   color: transparent;
