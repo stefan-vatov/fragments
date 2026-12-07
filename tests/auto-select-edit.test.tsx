@@ -88,7 +88,9 @@ describe("acting on the open fragment while editing", () => {
 
     // Un-star the fragment the user is editing; it drops out of the Starred
     // scope, but the editor must stay on it.
-    const unstar = host.querySelector<HTMLButtonElement>('button[aria-label="Unstar fragment"]');
+    const unstar = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Star"][aria-pressed="true"]',
+    );
     expect(unstar).not.toBeNull();
     await act(async () => {
       unstar?.click();

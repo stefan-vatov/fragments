@@ -2102,9 +2102,8 @@ function ScratchpadToggle({ open, toggle }: { open: boolean; toggle: () => void 
   return (
     <button
       className={`fragments-scratch-toggle ${open ? "mode-active" : ""}`}
-      aria-label={open ? "Hide scratchpad" : "Show scratchpad"}
+      aria-label="Scratchpad"
       aria-pressed={open}
-      title={open ? "Hide scratchpad" : "Show scratchpad"}
       onClick={toggle}
     >
       {/* The pad sits beside or below the fragment by the pane's width (CSS
@@ -2729,9 +2728,8 @@ function EditorToolbar({
           </div>
           <button
             className={selectedItem.starred ? "starred" : ""}
-            aria-label={selectedItem.starred ? "Unstar fragment" : "Star fragment"}
+            aria-label="Star"
             aria-pressed={selectedItem.starred}
-            title="Star fragment"
             onClick={() => void toggleStar()}
           >
             <Star size={17} fill={selectedItem.starred ? "currentColor" : "none"} />

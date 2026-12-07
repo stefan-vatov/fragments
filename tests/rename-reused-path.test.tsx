@@ -477,7 +477,7 @@ describe("renaming a reused untitled filename", () => {
         await writeStarted;
       });
       await act(async () => {
-        host.querySelector<HTMLButtonElement>('[aria-label="Star fragment"]')!.click();
+        host.querySelector<HTMLButtonElement>('[aria-label="Star"]')!.click();
         resumeWrite();
         await new Promise((resolve) => setTimeout(resolve, 30));
       });

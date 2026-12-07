@@ -45,8 +45,11 @@ describe("star intent", () => {
       await tick();
     });
 
+    // The label stays "Star"; aria-pressed carries the state.
     const starButton = (label: string): HTMLButtonElement | null =>
-      viewEl.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+      viewEl.querySelector<HTMLButtonElement>(
+        `button[aria-label="Star"][aria-pressed="${label === "Unstar fragment"}"]`,
+      );
 
     // The user stars the fragment; the write lands and the library reflects it.
     await act(async () => {

@@ -53,8 +53,17 @@ describe("selection state for assistive technology", () => {
     expect(viewEl.querySelector(".fragments-result[aria-current]")).toBeNull();
     expect(viewEl.querySelector('.fragments-result[aria-selected="true"]')).not.toBeNull();
     // The star exposes its state instead of relying on the label alone.
-    const star = viewEl.querySelector('button[aria-label="Star fragment"]');
+    const star = viewEl.querySelector('button[aria-label="Star"]');
     expect(star?.getAttribute("aria-pressed")).toBe("false");
+    // Toggles keep one name; aria-pressed alone announces the state.
+    const pad = viewEl.querySelector(".fragments-scratch-toggle");
+    expect(pad?.getAttribute("aria-label")).toBe("Scratchpad");
+    expect(pad?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => {
+      (pad as HTMLButtonElement).click();
+    });
+    expect(pad?.getAttribute("aria-label")).toBe("Scratchpad");
+    expect(pad?.getAttribute("aria-pressed")).toBe("false");
     await act(async () => root.unmount());
   });
 });

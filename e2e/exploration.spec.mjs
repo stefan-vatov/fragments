@@ -91,7 +91,7 @@ test("trash removes the open note and moves selection on", async ({ app, session
 
 test("filters, sort and combined search stay consistent", async ({ app }) => {
   await choose(app, "Playwright desk");
-  await app.getByRole("button", { name: "Star fragment", exact: true }).click();
+  await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
   await navigation(app)
     .getByRole("button", { name: /^Starred/ })
     .click();
@@ -861,16 +861,18 @@ test("copying a fragment copies the unsaved draft", async ({ app, session }) => 
 
 test("scratchpad visibility survives a plugin reload", async ({ app, session }) => {
   await choose(app, "Playwright desk");
-  const hide = app.getByRole("button", { name: "Hide scratchpad", exact: true });
+  const hide = app.getByRole("button", { name: "Scratchpad", exact: true, pressed: true });
   if (await hide.count()) await hide.click();
-  await expect(app.getByRole("button", { name: "Show scratchpad", exact: true })).toBeVisible();
+  await expect(
+    app.getByRole("button", { name: "Scratchpad", exact: true, pressed: false }),
+  ).toBeVisible();
   await session.host.evaluate(async () => {
     await app.plugins.disablePlugin("fragments");
     await app.plugins.enablePlugin("fragments");
   });
   const reopened = await session.openFragments();
   await expect(
-    reopened.getByRole("button", { name: "Show scratchpad", exact: true }),
+    reopened.getByRole("button", { name: "Scratchpad", exact: true, pressed: false }),
   ).toBeVisible();
 });
 
@@ -913,7 +915,7 @@ test("starring inside a collection updates the starred count", async ({ app }) =
   const starred = () => navigation(app).getByRole("button", { name: /^Starred/ });
   const before = Number((await starred().textContent()).replace(/\D/g, ""));
   await row(app, "Playwright desk").click();
-  await app.getByRole("button", { name: "Star fragment", exact: true }).click();
+  await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
   await expect(starred()).toContainText(String(before + 1));
 });
 
@@ -973,10 +975,10 @@ test("trashing a dirty note flushes the draft first", async ({ app, session }) =
 
 test("rapid star toggles settle on a consistent state", async ({ app, session }) => {
   await choose(app, "Playwright desk");
-  const star = app.getByRole("button", { name: /Star fragment|Unstar fragment/ });
-  const before = await star.getAttribute("aria-label");
+  const star = app.getByRole("button", { name: "Star", exact: true });
+  const before = await star.getAttribute("aria-pressed");
   for (let index = 0; index < 6; index++) await star.click({ force: true }).catch(() => {});
-  await expect.poll(() => star.getAttribute("aria-label")).toBe(before);
+  await expect.poll(() => star.getAttribute("aria-pressed")).toBe(before);
   await expect.poll(() => readNote(disk(session, "Examples/Desk.md"))).toContain("starred: false");
 });
 
@@ -1011,8 +1013,8 @@ test("editing a note moves it to the top of Recent", async ({ app }) => {
 
 test("unstarring inside the starred filter updates the count", async ({ app }) => {
   await choose(app, "Playwright desk");
-  await app.getByRole("button", { name: "Star fragment", exact: true }).click();
-  await expect(app.getByRole("button", { name: "Unstar fragment", exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
+  await expect(app.getByRole("button", { name: "Star", exact: true, pressed: true })).toBeVisible();
   await navigation(app)
     .getByRole("button", { name: /^Starred/ })
     .click();
@@ -1020,7 +1022,7 @@ test("unstarring inside the starred filter updates the count", async ({ app }) =
   const starred = () => navigation(app).getByRole("button", { name: /^Starred/ });
   const before = Number((await starred().textContent()).replace(/\D/g, ""));
   await row(app, "Playwright desk").click();
-  await app.getByRole("button", { name: "Unstar fragment", exact: true }).click();
+  await app.getByRole("button", { name: "Star", exact: true, pressed: true }).click();
   await expect(starred()).toContainText(String(before - 1));
   await expect(row(app, "Playwright desk")).toHaveCount(0);
 });
@@ -1119,9 +1121,9 @@ test("starring in preview keeps the preview open", async ({ app }) => {
   await choose(app, "Playwright desk");
   await app.getByRole("button", { name: "Preview fragment", exact: true }).click();
   await expect(app.locator(".fragments-preview")).toBeVisible();
-  await app.getByRole("button", { name: "Star fragment", exact: true }).click();
+  await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
   await expect(app.locator(".fragments-preview")).toBeVisible();
-  await expect(app.getByRole("button", { name: "Unstar fragment", exact: true })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Star", exact: true, pressed: true })).toBeVisible();
 });
 
 test("body text that looks like frontmatter stays in the body", async ({ app, session }) => {
@@ -1260,8 +1262,10 @@ test("metadata changes merge across two windows", async ({ app, session }) => {
   try {
     await choose(app, "XMeta Merge");
     await choose(other, "XMeta Merge");
-    await app.getByRole("button", { name: "Star fragment", exact: true }).click();
-    await expect(app.getByRole("button", { name: "Unstar fragment", exact: true })).toBeVisible();
+    await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
+    await expect(
+      app.getByRole("button", { name: "Star", exact: true, pressed: true }),
+    ).toBeVisible();
     const tags = other.getByRole("textbox", { name: "Edit tags", exact: true });
     if ((await tags.count()) === 0)
       await other.getByRole("button", { name: "+ tag", exact: true }).click();

@@ -62,7 +62,7 @@ describe("star toggle", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     });
 
-    const star = viewEl.querySelector<HTMLButtonElement>('button[aria-label="Star fragment"]');
+    const star = viewEl.querySelector<HTMLButtonElement>('button[aria-label="Star"]');
     expect(star).not.toBeNull();
     await act(async () => {
       star?.click();

@@ -85,7 +85,7 @@ describe("draft reads", () => {
 
     reads = 0;
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Star fragment"]')?.click();
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Star"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 100));
     });
     // The body did not change, so only the index pass reads it.

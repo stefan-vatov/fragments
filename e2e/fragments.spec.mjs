@@ -55,11 +55,10 @@ test("create, rename, edit, star and preview persist ordinary Markdown", async (
   await expect
     .poll(() => readFile(path, "utf8"))
     .toMatch(/^---\r?\ntitle: ["']?Playwright notebook["']?\r?\n/m);
-  await app.getByRole("button", { name: "Star fragment", exact: true }).click();
-  await expect(app.getByRole("button", { name: "Unstar fragment", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
+  await expect(
+    app.getByRole("button", { name: "Star", exact: true, pressed: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => readFile(path, "utf8")).toContain("starred: true");
   await navigation(app)
     .getByRole("button", { name: /^Starred/ })
@@ -257,7 +256,7 @@ test("scratchpad persists across switches and reopening and stays out of the lis
   await choose(app, "Playwright desk");
   const pad = app.getByRole("textbox", { name: "Scratchpad text", exact: true });
   if (!(await pad.isVisible()))
-    await app.getByRole("button", { name: "Show scratchpad", exact: true }).click();
+    await app.getByRole("button", { name: "Scratchpad", exact: true, pressed: false }).click();
   await expect(pad).toBeEditable();
   await pad.fill("Exploratory scratch text.");
   await expect
@@ -265,8 +264,8 @@ test("scratchpad persists across switches and reopening and stays out of the lis
     .toBe("Exploratory scratch text.");
   await choose(app, "Playwright global target");
   await expect(pad).toHaveValue("Exploratory scratch text.");
-  await app.getByRole("button", { name: "Hide scratchpad", exact: true }).click();
-  await app.getByRole("button", { name: "Show scratchpad", exact: true }).click();
+  await app.getByRole("button", { name: "Scratchpad", exact: true, pressed: true }).click();
+  await app.getByRole("button", { name: "Scratchpad", exact: true, pressed: false }).click();
   await expect(pad).toHaveValue("Exploratory scratch text.");
   await search(app).fill("_fragments-scratchpad");
   await expect(app.getByText("No matches for the current filters.", { exact: true })).toBeVisible();
