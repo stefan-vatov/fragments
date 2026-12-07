@@ -42,7 +42,8 @@ accent and its interface font.
 
 ## Contrast floors
 
-Whatever the theme, accent setting or page tint:
+In each theme that `e2e/contrast.spec.mjs` measures (listed under
+Validation), with colours drawn from the theme variables Fragments follows:
 
 - Text, including meta, counts, placeholders, accent-coloured text and syntax
   colours, keeps at least 4.5:1 against the backdrop it is painted on.
