@@ -720,12 +720,16 @@ function VirtualList({
   items,
   selected,
   select,
+  open,
   resetKey,
   indexing,
 }: {
   items: Fragment[];
   selected: string | null;
+  /** Selection only: arrow keys walk the list without leaving it. */
   select: (path: string) => void;
+  /** Selection plus the editor pane in single-pane layouts (click, Enter). */
+  open: (path: string) => void;
   resetKey: string;
   indexing: (path: string) => boolean;
 }) {
@@ -815,7 +819,7 @@ function VirtualList({
               aria-current={selected === item.path ? "true" : undefined}
               tabIndex={selected === item.path || (!selected && position === 0) ? 0 : -1}
               style={{ top: position * rowHeight }}
-              onClick={() => select(item.path)}
+              onClick={() => open(item.path)}
               onKeyDown={move}
             >
               <span className="fragments-result-title">
@@ -1257,6 +1261,8 @@ function useController({ plugin, view, handle }: Props) {
     setQuery("");
     setMobilePane("list");
   };
+  // Selection only: keyboard browsing in a single-pane layout stays in the list.
+  const preview = (path: string): void => setSelected(path);
   const choose = (path: string): void => {
     setSelected(path);
     setMobilePane("editor");
@@ -1327,6 +1333,7 @@ function useController({ plugin, view, handle }: Props) {
     setDialog,
     setMobilePane,
     selectScope,
+    preview,
     choose,
     chooseGlobal,
     setQuery,
@@ -1731,6 +1738,7 @@ function ListPane() {
     sort,
     setSort,
     selected,
+    preview,
     choose,
     createFragment,
     selectScope,
@@ -1802,7 +1810,8 @@ function ListPane() {
           <VirtualList
             items={filtered}
             selected={selected}
-            select={choose}
+            select={preview}
+            open={choose}
             resetKey={listIdentity}
             indexing={library.indexing}
           />
