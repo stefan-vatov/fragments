@@ -191,7 +191,8 @@ describe("tag case normalisation", () => {
     expect(files.get("Fragments/A.md")?.text).not.toContain("2024");
     const status = host.querySelector(".fragments-tag-note");
     expect(status?.tagName).toBe("OUTPUT");
-    expect(status?.textContent).toBe("Saved as #two-words #c · left out 2024");
+    // The typed list replaced the note's "Work", so the note names that too.
+    expect(status?.textContent).toBe("Removed #work · saved as #two-words #c · left out 2024");
 
     await act(async () => {
       root.unmount();

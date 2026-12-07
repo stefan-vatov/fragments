@@ -34,7 +34,8 @@ modifiers and variation selectors but not the zero-width joiner, which
 Obsidian does not read; repeated slashes collapse and leading or trailing
 slashes are dropped; values left empty or made only of ASCII digits
 are not written. Tags are lowercased and deduplicated in order, and the editor
-names any tag it changed or left out. Tags already in a note are read as
+names any tag it changed or left out, and any existing tag a commit dropped
+(as replaced when a new tag extends or shortens it, otherwise as removed). Tags already in a note are read as
 written; a commit whose written form equals the note's tags writes nothing.
 Collections correspond to subfolders of the library folder.
 

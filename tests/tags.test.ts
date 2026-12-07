@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normaliseTags, tagDraftFor, tagHint } from "../src/tags";
+import { normaliseTags, tagCommitNote, tagDraftFor, tagHint } from "../src/tags";
 
 describe("normaliseTags", () => {
   it("stores the editor's example in a form Obsidian reads", () => {
@@ -88,5 +88,38 @@ describe("tagDraftFor", () => {
   it("keeps the note's tags when committed untouched or with a pasted list", () => {
     expect(normaliseTags(tagDraftFor(["bulk", "even"])).tags).toEqual(["bulk", "even"]);
     expect(normaliseTags(`${tagDraftFor(["bulk"])}a, b`).tags).toEqual(["bulk", "a", "b"]);
+  });
+});
+
+describe("tagCommitNote", () => {
+  const note = (previous: string[], draft: string) => tagCommitNote(previous, normaliseTags(draft));
+
+  it("names an existing tag that a commit extended or shortened", () => {
+    // Deleting the separator and typing on merges the new text into "gamma".
+    expect(note(["bulk", "gamma"], "bulk, gammazeta")).toBe("Replaced #gamma with #gammazeta");
+    expect(note(["bulk", "gammazeta"], "bulk, gamma")).toBe("Replaced #gammazeta with #gamma");
+  });
+
+  it("names an existing tag that a commit dropped", () => {
+    expect(note(["bulk", "even", "alpha"], "bulk, alpha")).toBe("Removed #even");
+    expect(note(["a", "b"], "")).toBe("Removed #a · removed #b");
+    expect(note(["bulk", "gamma"], "bulk, delta")).toBe("Removed #gamma");
+  });
+
+  it("joins the changes with what the normaliser changed or left out", () => {
+    expect(note(["gamma"], "gammazeta, two words")).toBe(
+      "Replaced #gamma with #gammazeta · saved as #two-words",
+    );
+    expect(note(["gamma"], "2024")).toBe("Removed #gamma · left out 2024");
+  });
+
+  it("says nothing new when every existing tag is kept", () => {
+    expect(note(["bulk", "even"], "bulk, even, ")).toBeNull();
+    expect(note(["bulk"], "bulk, newtag")).toBeNull();
+    // Tags are compared in their written form: case and "#" do not count.
+    expect(note(["Work"], "#work")).toBeNull();
+    // A note's unreadable tag is reported once, as left out, not also as removed.
+    expect(note(["2024"], "2024")).toBe("Not tags, left out: 2024");
+    expect(note(["bulk"], "bulk, two words")).toBe("Saved as #two-words");
   });
 });

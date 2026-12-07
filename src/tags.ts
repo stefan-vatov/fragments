@@ -55,12 +55,48 @@ export function normaliseTags(value: string): NormalisedTags {
 export const tagDraftFor = (tags: readonly string[]): string =>
   tags.length ? `${tags.join(", ")}, ` : "";
 
+// What the normaliser changed or left out, as clauses of the tag note.
+const hintClauses = ({ adjusted, dropped }: NormalisedTags): string[] => [
+  ...(adjusted.length ? [`saved as ${adjusted.map((tag) => `#${tag}`).join(" ")}`] : []),
+  ...(dropped.length ? [`left out ${dropped.join(", ")}`] : []),
+];
+
+const sentence = (clauses: readonly string[]): string => {
+  const text = clauses.join(" · ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 /** The quiet note shown after a commit that changed the typed tags, if any. */
-export function tagHint({ adjusted, dropped }: NormalisedTags): string | null {
-  const saved = adjusted.length ? `Saved as ${adjusted.map((tag) => `#${tag}`).join(" ")}` : "";
-  const left = dropped.length ? `left out ${dropped.join(", ")}` : "";
-  if (saved && left) return `${saved} · ${left}`;
-  if (saved) return saved;
-  if (left) return `Not tags, left out: ${dropped.join(", ")}`;
-  return null;
+export function tagHint(normalised: NormalisedTags): string | null {
+  if (!normalised.adjusted.length && normalised.dropped.length)
+    return `Not tags, left out: ${normalised.dropped.join(", ")}`;
+  const clauses = hintClauses(normalised);
+  return clauses.length ? sentence(clauses) : null;
+}
+
+/**
+ * The note after a commit: an existing tag the commit dropped is named, as
+ * replaced when a new tag extends or shortens it (typing on after deleting the
+ * separator) and as removed otherwise, followed by what the normaliser changed.
+ * Tags compare in their written form.
+ */
+export function tagCommitNote(
+  previous: readonly string[],
+  normalised: NormalisedTags,
+): string | null {
+  const before = normaliseTags(previous.join(",")).tags;
+  const added = normalised.tags.filter((tag) => !before.includes(tag));
+  const used = new Set<string>();
+  const changes = before
+    .filter((tag) => !normalised.tags.includes(tag))
+    .map((tag) => {
+      const replacement = added.find(
+        (candidate) =>
+          !used.has(candidate) && (candidate.startsWith(tag) || tag.startsWith(candidate)),
+      );
+      if (replacement === undefined) return `removed #${tag}`;
+      used.add(replacement);
+      return `replaced #${tag} with #${replacement}`;
+    });
+  return changes.length ? sentence([...changes, ...hintClauses(normalised)]) : tagHint(normalised);
 }

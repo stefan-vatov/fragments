@@ -70,7 +70,7 @@ import { focusFirst, focusLost, useFocusAfterRender, useFocusWhenRemoved } from 
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-empty";
-import { normaliseTags, tagDraftFor, tagHint } from "./tags";
+import { normaliseTags, tagCommitNote, tagDraftFor } from "./tags";
 import { countCharacters, countWords, formatAge, plural } from "./format";
 import { errorText, plainError } from "./errors";
 
@@ -3616,7 +3616,7 @@ function useTagEditor(
   const finishTags = (): void => {
     if (!cancelTags.current) {
       void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
-      setTagNote(tagHint(normaliseTags(tagDraft)));
+      setTagNote(tagCommitNote(selectedItem?.tags ?? [], normaliseTags(tagDraft)));
     }
     cancelTags.current = false;
     tagTarget.current = null;
