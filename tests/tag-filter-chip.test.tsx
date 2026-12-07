@@ -183,4 +183,50 @@ describe("tag filter chips", () => {
     expect(sideways.defaultPrevented).toBe(false);
     await act(async () => root.unmount());
   });
+  it("recomputes the edge fade when the scope changes the chips but not the row width", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const { app, addFile } = createTestVault();
+    addFile("Fragments/Wide/One.md", note("One", "alpha, beta, gamma, delta, epsilon"), 1_000);
+    addFile("Fragments/Narrow/Two.md", note("Two", "zeta"), 1_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+    });
+    const row = viewEl.querySelector<HTMLElement>(".fragments-filter-row") as HTMLElement;
+    // Each chip is 100 px wide in a 311 px row; no resize or scroll follows a
+    // scope change, so only the new chips can tell the row to update.
+    Object.defineProperty(row, "scrollWidth", {
+      configurable: true,
+      get: () => row.querySelectorAll("button").length * 100,
+    });
+    Object.defineProperty(row, "clientWidth", { configurable: true, value: 311 });
+    row.dispatchEvent(new Event("scroll"));
+    expect(row.hasAttribute("data-overflow-end")).toBe(true);
+    const scope = async (name: string): Promise<void> => {
+      await act(async () => {
+        [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-navigation button")]
+          .find((button) => button.textContent?.startsWith(name))
+          ?.click();
+      });
+    };
+    await scope("Narrow");
+    expect(viewEl.querySelector(".fragments-filter-row")).toBe(row);
+    expect(row.hasAttribute("data-overflow-end")).toBe(false);
+    await scope("Wide");
+    expect(row.hasAttribute("data-overflow-end")).toBe(true);
+    await act(async () => root.unmount());
+  });
 });

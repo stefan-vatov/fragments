@@ -2177,16 +2177,18 @@ function SidebarPane() {
 // The chip row scrolls sideways without a scrollbar: a vertical mouse wheel
 // scrolls it, faded edges show that more chips sit past either end, and the
 // pressed chip is kept in view.
-function useScrollableRow(shown: boolean, active: string) {
+const markOverflow = (node: HTMLElement): void => {
+  const max = node.scrollWidth - node.clientWidth;
+  node.toggleAttribute("data-overflow-start", node.scrollLeft > 1);
+  node.toggleAttribute("data-overflow-end", node.scrollLeft < max - 1);
+};
+
+function useScrollableRow(shown: boolean, active: string, content: string) {
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = row.current;
     if (!node) return undefined;
-    const mark = (): void => {
-      const max = node.scrollWidth - node.clientWidth;
-      node.toggleAttribute("data-overflow-start", node.scrollLeft > 1);
-      node.toggleAttribute("data-overflow-end", node.scrollLeft < max - 1);
-    };
+    const mark = (): void => markOverflow(node);
     const wheel = (event: WheelEvent): void => {
       if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       if (node.scrollWidth <= node.clientWidth) return;
@@ -2206,6 +2208,11 @@ function useScrollableRow(shown: boolean, active: string) {
       node.removeEventListener("wheel", wheel);
     };
   }, [shown]);
+  // A new set of chips (another scope) can overflow a row whose width did not
+  // change, which neither the observer nor a scroll reports.
+  useEffect(() => {
+    if (row.current) markOverflow(row.current);
+  }, [content]);
   useEffect(() => {
     row.current
       ?.querySelector<HTMLElement>('[aria-pressed="true"]')
@@ -2227,7 +2234,11 @@ function TagChips({
   setTagFilter: (tag: string) => void;
 }) {
   const labelId = useLabelId();
-  const row = useScrollableRow(tags.length > 0, tagFilter);
+  const row = useScrollableRow(
+    tags.length > 0,
+    tagFilter,
+    tags.map(([tag, count]) => `${tag} ${count}`).join("\n"),
+  );
   if (tags.length === 0) return null;
   return (
     <div
