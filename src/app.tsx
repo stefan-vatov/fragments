@@ -3196,7 +3196,7 @@ function EditorToolbar({
             <small title={selectedItem.path}>{selectedItem.collection || "All Snippets"}</small>
           </div>
           <button
-            className={selectedItem.starred ? "starred" : ""}
+            className={selectedItem.starred ? "fragments-star starred" : "fragments-star"}
             aria-label="Star"
             aria-pressed={selectedItem.starred}
             onClick={() => void toggleStar()}

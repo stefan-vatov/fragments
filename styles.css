@@ -317,9 +317,6 @@
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--frag-bg);
 }
-.fragments-primary:active {
-  transform: scale(0.975);
-}
 .fragments-sidebar {
   container: fragments-sidebar / inline-size;
   display: flex;
@@ -1548,6 +1545,76 @@
     color var(--frag-dur-fast) ease,
     background-color var(--frag-dur-fast) ease,
     border-color var(--frag-dur-fast) ease;
+}
+/* Press feedback: buttons ease down while pressed and back on release. The
+   individual scale property leaves transforms such as the back arrow's
+   rotation alone. Wide buttons press to 97 %, small icon and chip controls to
+   95 %; full-width rows darken instead, since a scaled row looks broken. */
+.fragments-app
+  button:is(
+    .fragments-primary,
+    .fragments-editor-header > button,
+    .fragments-mode-switch > button,
+    .fragments-filter-row button,
+    .fragments-tags button,
+    .fragments-section-heading button,
+    .fragments-brand button,
+    .fragments-search > button,
+    .fragments-global-search > button,
+    .fragments-mobile-bar button,
+    .fragments-list-summary button,
+    .fragments-editor-footer button,
+    .fragments-scratchpad-header button,
+    .fragments-read-error button,
+    .fragments-empty button,
+    .fragments-recovered-dismiss,
+    .fragments-welcome button,
+    .fragments-small-dialog button
+  ) {
+  transition:
+    color var(--frag-dur-fast) ease,
+    background-color var(--frag-dur-fast) ease,
+    border-color var(--frag-dur-fast) ease,
+    scale var(--frag-dur-press) var(--frag-ease-out);
+}
+.fragments-app
+  button:is(
+    .fragments-primary,
+    .fragments-list-summary button,
+    .fragments-editor-footer button,
+    .fragments-scratchpad-header button,
+    .fragments-read-error button,
+    .fragments-empty button,
+    .fragments-recovered-dismiss,
+    .fragments-welcome button
+  ):active:not(:disabled) {
+  scale: 0.97;
+}
+.fragments-app
+  button:is(
+    .fragments-editor-header > button:not(.fragments-primary),
+    .fragments-mode-switch > button,
+    .fragments-filter-row button,
+    .fragments-tags button,
+    .fragments-section-heading button,
+    .fragments-brand button,
+    .fragments-search > button,
+    .fragments-global-search > button,
+    .fragments-mobile-bar button,
+    .fragments-small-dialog header button
+  ):active:not(:disabled) {
+  scale: 0.95;
+}
+/* The star itself gives a little more, so letting go reads as a small pop. */
+.fragments-star svg {
+  transition: scale var(--frag-dur-press) var(--frag-ease-out);
+}
+.fragments-star:active svg {
+  scale: 0.85;
+}
+.fragments-app
+  :is(.fragments-result:not(.is-selected), .fragments-navigation > button:not(.active)):active {
+  background: color-mix(in srgb, var(--frag-hover), var(--frag-text) 8%);
 }
 /* Highlights that the arrow keys move land in one frame; a fade leaves two
    rows half lit. Pointer hover on these lists snaps the same way. */
