@@ -1549,6 +1549,16 @@
     background-color var(--frag-dur-fast) ease,
     border-color var(--frag-dur-fast) ease;
 }
+/* Highlights that the arrow keys move land in one frame; a fade leaves two
+   rows half lit. Pointer hover on these lists snaps the same way. */
+.fragments-app
+  :is(
+    .fragments-palette-results button,
+    .fragments-global-results > button,
+    .fragments-navigation > button
+  ) {
+  transition: none;
+}
 .fragments-app :is(.fragments-field :is(select, input), .fragments-title-wrap input) {
   transition:
     background-color var(--frag-dur-fast) ease,
