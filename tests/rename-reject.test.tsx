@@ -73,20 +73,19 @@ describe("rejected rename", () => {
     expect(files.get("Fragments/Alpha.md")?.text).toContain('title: "Alpha"');
     expect(files.get("Fragments/Beta.md")?.text).toContain('title: "Beta"');
 
-    // The footer reports the refusal until the next attempt at the title or
-    // the next saved body edit; it must not outlive both.
+    // The field shows the saved title again, so the footer reports the saved
+    // state at once; the alert alone carries the refusal. An unpersisted
+    // title is never shown beside "Saved".
     const footerStatus = (): string | null | undefined =>
       host.querySelector(".fragments-save-status")?.textContent;
     const footerButton = (): string | null | undefined =>
       host.querySelector(".fragments-editor-footer button")?.textContent;
-    expect(footerStatus()).toBe("Title not saved");
-    await act(async () => {
-      titleInput(host)?.focus();
-    });
     expect(footerStatus()).toMatch(/^Saved · edited /);
 
-    await setTitle(titleInput(host)!, "_fragments-scratchpad");
-    expect(footerStatus()).toBe("Title not saved");
+    await setTitle(titleInput(host)!, "   ");
+    expect(titleInput(host)?.value).toBe("Alpha");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Enter a title.");
+    expect(footerStatus()).toMatch(/^Saved · edited /);
     const editor = host.querySelector<HTMLTextAreaElement>(".fragments-editor")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(

@@ -1363,8 +1363,9 @@ interface FragmentMutations {
 }
 
 // "Title not saved" in the footer reports a rejected title edit while the
-// in-view alert explains it. The label ends with the fragment, with the next
-// attempt at the title, or with the next saved body edit.
+// in-view alert explains it. The label ends as soon as the title field shows
+// the saved title again, with the fragment, with the next attempt at the
+// title, or with the next saved body edit.
 function useTitleRejection(path: string | undefined, dirty: boolean) {
   const [titleRejected, setTitleRejected] = useState(false);
   useEffect(() => {
@@ -3447,8 +3448,13 @@ function EditorToolbar({
                 const pane = input.closest(".fragments-editor-pane");
                 void rename(input.value).then((renamed) => {
                   // The field is uncontrolled, so a rejected rename would keep
-                  // showing text the fragment never received.
-                  if (!renamed && input.isConnected) input.value = selectedItem.title;
+                  // showing text the fragment never received. Once it shows the
+                  // saved title again, nothing is unsaved: the alert alone
+                  // explains the refusal.
+                  if (!renamed) {
+                    if (input.isConnected) input.value = selectedItem.title;
+                    clearTitleRejected();
+                  }
                   // Enter already moved to the fragment text. Without one
                   // (Preview) focus returns to the title, which a rename
                   // replaces: focus the new field once it has rendered.

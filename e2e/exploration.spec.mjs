@@ -1386,12 +1386,28 @@ test("an over-long title reports failure and keeps the persisted title", async (
   await expect(title(app)).not.toHaveValue("L".repeat(300));
 });
 
-test("clearing the title does not report Saved for an unpersisted state", async ({ app }) => {
+test("clearing the title reports Saved only beside the persisted title", async ({
+  app,
+  session,
+}) => {
   await choose(app, "Playwright desk");
   await title(app).fill("");
   await editor(app).click();
-  await expect.poll(() => title(app).inputValue()).toBe("Playwright desk");
-  await expect(app.locator(".fragments-save-status")).not.toHaveText(/^Saved/);
+  await expect(app.getByRole("alert").first()).toContainText("Enter a title.");
+  // The refused title is not persisted: the field shows the saved title again,
+  // and only then does the footer report "Saved". An unpersisted title is never
+  // shown beside "Saved".
+  await expect
+    .poll(() =>
+      app.evaluate(() => [
+        document.querySelector("input.fragments-title-input")?.value,
+        /^Saved/.test(document.querySelector(".fragments-save-status")?.textContent ?? ""),
+      ]),
+    )
+    .toEqual(["Playwright desk", true]);
+  await expect
+    .poll(() => readNote(disk(session, "Examples/Desk.md")))
+    .toContain('title: "Playwright desk"');
 });
 
 test("an over-long collection name reports failure in the dialog", async ({ app }) => {
