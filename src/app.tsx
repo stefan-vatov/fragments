@@ -3264,8 +3264,14 @@ function GlobalSearch() {
                 </span>
                 <span className="fragments-global-result-detail" dir="auto">
                   {fragment.collection || "All Snippets"}
-                  {fragment.tags.length > 0 &&
-                    ` · ${fragment.tags.map((tag) => `#${tag}`).join(" ")}`}
+                  {fragment.tags.length > 0 && " · "}
+                  {/* Tags are searched with titles, so a tag hit is marked too. */}
+                  {fragment.tags.length > 0 && (
+                    <Highlight
+                      text={fragment.tags.map((tag) => `#${tag}`).join(" ")}
+                      query={query}
+                    />
+                  )}
                 </span>
               </button>
             ))
