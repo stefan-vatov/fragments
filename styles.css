@@ -1773,6 +1773,12 @@
   ) {
   transition: none;
 }
+/* Toggles worked from the keyboard (tag chips, Edit/Preview) change state in
+   one frame, the one being switched off included; a pointer click keeps the
+   fade. */
+.fragments-app :is(.fragments-filter-row, .fragments-mode-switch):has(button:focus-visible) button {
+  transition-duration: 0s;
+}
 .fragments-app :is(.fragments-field :is(select, input), .fragments-title-wrap input) {
   transition:
     background-color var(--frag-dur-fast) ease,
