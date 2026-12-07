@@ -658,7 +658,7 @@ test("the global search combobox opens the top match on Enter", async ({ app, se
     );
   }, `${libraryRoot}/Global Entry QA.md`);
   const global = app.getByRole("combobox", {
-    name: "Search all fragments by title or tag",
+    name: "Search all snippets by title or tag",
     exact: true,
   });
   await global.fill("Global Entry QA");

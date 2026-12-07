@@ -2405,8 +2405,8 @@ const hiddenLabels = {
   recovered: "Recovered draft",
   scratchpad: "Scratchpad",
   scratchpadText: "Scratchpad text",
-  globalSearch: "Search all fragments by title or tag",
-  globalResults: "Fragment search results",
+  globalSearch: "Search all snippets by title or tag",
+  globalResults: "Snippet search results",
   mode: "View mode",
 } as const;
 type HiddenLabel = keyof typeof hiddenLabels;
@@ -2679,7 +2679,7 @@ function MobileBar() {
           {/* The editor pane shows the global search itself. */}
           {mobilePane !== "editor" && (
             <button
-              aria-label="Search all fragments"
+              aria-label="Search all snippets"
               onClick={() => {
                 setMobilePane("editor");
                 window.requestAnimationFrame(() => {
@@ -2692,7 +2692,7 @@ function MobileBar() {
               <Search size={16} />
             </button>
           )}
-          <button aria-label="New fragment" onClick={() => void createFragment()}>
+          <button aria-label="New snippet" onClick={() => void createFragment()}>
             <Plus size={16} />
           </button>
         </div>
@@ -3723,7 +3723,7 @@ function GlobalSearch() {
           role="listbox"
           aria-labelledby={labelId("globalResults")}
         >
-          <div className="fragments-global-results-label">All fragments · titles and tags</div>
+          <div className="fragments-global-results-label">All snippets · titles and tags</div>
           {results.length ? (
             results.map((fragment, resultIndex) => (
               <button

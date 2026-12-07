@@ -158,11 +158,11 @@ test("body search stays scoped and global title or tag search crosses collection
   await expect(app.getByText("No snippets match “qa-global”", { exact: true })).toBeVisible();
   await search(app).fill("saffron telescope");
   const global = app.getByRole("combobox", {
-    name: "Search all fragments by title or tag",
+    name: "Search all snippets by title or tag",
     exact: true,
   });
   await global.fill("qa-global");
-  const results = app.getByRole("listbox", { name: "Fragment search results", exact: true });
+  const results = app.getByRole("listbox", { name: "Snippet search results", exact: true });
   await expect(results.getByRole("option", { name: /Playwright global target/ })).toBeVisible();
   await global.press("Enter");
   await expect(title(app)).toHaveValue("Playwright global target");

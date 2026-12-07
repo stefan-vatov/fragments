@@ -46,7 +46,7 @@ describe("editor header order", () => {
       (control) => accessibleName(control) ?? control.textContent,
     );
     expect(order.slice(0, 4)).toEqual([
-      "Search all fragments by title or tag",
+      "Search all snippets by title or tag",
       "Clear global search",
       "Back to snippet list",
       "Snippet title",

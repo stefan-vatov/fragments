@@ -82,7 +82,7 @@ describe("region and field names", () => {
       ".fragments-editor": "Snippet text",
       ".fragments-language-input": "Language",
       ".fragments-collection-select": "Collection",
-      ".fragments-global-search-input": "Search all fragments by title or tag",
+      ".fragments-global-search-input": "Search all snippets by title or tag",
     });
 
     await act(async () => {
