@@ -2207,11 +2207,25 @@
     width: 44px;
     height: 44px;
   }
-  .fragments-app :is(.fragments-editor-header, .fragments-filter-row, .fragments-tags) button {
+  .fragments-app
+    :is(
+      .fragments-editor-header,
+      .fragments-filter-row,
+      .fragments-tags,
+      .fragments-list-summary,
+      .fragments-section-heading
+    )
+    button {
     position: relative;
   }
   .fragments-app
-    :is(.fragments-editor-header, .fragments-filter-row, .fragments-tags)
+    :is(
+      .fragments-editor-header,
+      .fragments-filter-row,
+      .fragments-tags,
+      .fragments-list-summary,
+      .fragments-section-heading
+    )
     button::after {
     content: "";
     position: absolute;
