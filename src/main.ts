@@ -112,6 +112,8 @@ export default class FragmentsPlugin extends Plugin {
           return;
         }
         if (!(file instanceof TFolder)) return;
+        // A list scoped to the renamed collection follows it to the new name.
+        this.library.folderMoved(oldPath, file.path);
         // Obsidian announces a folder before it re-keys the descendants, each in
         // its own later event. Until then the moved notes exist under neither
         // path for a lookup by the new one, so evicting, saving or reloading now

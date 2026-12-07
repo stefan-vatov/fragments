@@ -77,6 +77,7 @@ import {
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-empty";
+import { movedCollection, survivingScope, vanishedCollection } from "./collection-scope";
 import { normaliseTags, tagCommitNote, tagDraftFor } from "./tags";
 import { countCharacters, countWords, formatAge, plural, renameNote } from "./format";
 import { errorText, plainError } from "./errors";
@@ -2145,6 +2146,58 @@ function useCreateFragment({
   return { createFragment, creationFocus };
 }
 
+// A collection folder renamed outside Fragments takes the list's scope with it;
+// one deleted or moved out of the library hands the scope to its nearest
+// surviving parent, else All snippets. The query and tag filter stay, as with
+// "Search all snippets". Focus elsewhere stays put; focus on the empty list's
+// buttons, which the new scope can take away, moves to the list.
+function useCollectionScopeKept(
+  view: FragmentsView,
+  library: FragmentLibrary,
+  scope: SearchScope,
+  setScope: Dispatch<SetStateAction<SearchScope>>,
+): void {
+  const collections = library.collections();
+  const folderExists = library.folderExists();
+  const seen = useRef(collections);
+  const listFocusOwed = useRef(false);
+  useEffect(
+    () =>
+      library.onCollectionMoved((from, to) =>
+        setScope((current) =>
+          current.kind === "collection" && current.value !== undefined
+            ? Option.match(movedCollection(current.value, from, to), {
+                onNone: () => current,
+                onSome: (value): SearchScope => ({ kind: "collection", value }),
+              })
+            : current,
+        ),
+      ),
+    [library, setScope],
+  );
+  useEffect(() => {
+    // While the library folder itself is missing (deleted, or renamed and not
+    // yet re-read) no collection can be told apart from a vanished one.
+    if (!folderExists) return;
+    const previous = seen.current;
+    seen.current = collections;
+    Option.match(vanishedCollection(scope, previous, collections), {
+      onNone: () => undefined,
+      onSome: (name) => {
+        const active = view.containerEl.ownerDocument.activeElement;
+        listFocusOwed.current = Boolean(active?.closest(".fragments-empty"));
+        setScope(survivingScope(name, collections));
+      },
+    });
+  }, [view, collections, folderExists, scope, setScope]);
+  useEffect(() => {
+    if (!listFocusOwed.current) return;
+    listFocusOwed.current = false;
+    const container = view.containerEl;
+    if (focusLost(container.ownerDocument)) focusFirst(...paneTargets(container, "list"));
+  }, [view, scope]);
+}
+
 function useController({ plugin, view, handle }: Props) {
   const library = plugin.library;
   const { entries, now } = useEntries(library);
@@ -2183,6 +2236,7 @@ function useController({ plugin, view, handle }: Props) {
     setTitleSaving: titleState.setTitleSaving,
     forgetArrived: draftState.forgetArrived,
   });
+  useCollectionScopeKept(view, library, scope, setScope);
   const { tags, scopeTags, searchIndex, filtered } = useListData(entries, {
     scope,
     tagFilter,
@@ -2814,6 +2868,46 @@ function SidebarTags({
   );
 }
 
+// A collection row that leaves the sidebar while focused (its folder deleted or
+// renamed outside Fragments) would drop focus to <body>. Focus moves to the
+// navigation's tab stop instead: the current scope's row, or All snippets. If
+// the scope has yet to settle on a listed row, focus follows the tab stop to
+// that row once it has, unless the user has moved it meanwhile.
+function useRowFocusKept(view: FragmentsView, settled: boolean) {
+  const row = useRef<HTMLElement | null>(null);
+  const held = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const container = view.containerEl;
+    const doc = container.ownerDocument;
+    const stop: FocusTarget = () =>
+      container.querySelector<HTMLElement>('.fragments-navigation button[tabindex="0"]');
+    const element = row.current;
+    if (element && !element.isConnected) {
+      row.current = null;
+      if (!focusLost(doc) || !focusFirst(stop)) return;
+      held.current = settled ? null : (stop() ?? null);
+      return;
+    }
+    const was = held.current;
+    if (!was || !settled) return;
+    held.current = null;
+    if (doc.activeElement === was && stop() !== was) focusFirst(stop);
+  });
+  return {
+    onFocus: (event: React.FocusEvent<HTMLElement>): void => {
+      const target = event.target;
+      row.current = target.dataset.collection === undefined ? null : target;
+      if (target !== held.current) held.current = null;
+    },
+    onBlur: (event: React.FocusEvent<HTMLElement>): void => {
+      // A row removed while focused keeps its claim; a real blur gives it up.
+      if (!event.target.isConnected) return;
+      if (!isNode(event.relatedTarget) || !event.currentTarget.contains(event.relatedTarget))
+        row.current = null;
+    },
+  };
+}
+
 function SidebarPane() {
   const labelId = useLabelId();
   const rowIds = useId();
@@ -2830,6 +2924,7 @@ function SidebarPane() {
     library,
     tags,
     plugin,
+    view,
   } = useAppContext();
   const collections = library.collections();
   const shown =
@@ -2838,6 +2933,7 @@ function SidebarPane() {
       : scope.kind === "tag"
         ? tags.some(([tag]) => tag === scope.value)
         : true;
+  const rowFocus = useRowFocusKept(view, shown);
   const stop = (current: boolean, all = false): number => ((shown ? current : all) ? 0 : -1);
   return (
     <>
@@ -2868,6 +2964,8 @@ function SidebarPane() {
           className="fragments-navigation"
           aria-labelledby={labelId("nav")}
           onKeyDown={moveInGroup}
+          onFocus={rowFocus.onFocus}
+          onBlur={rowFocus.onBlur}
         >
           <h2 className="fragments-section-label">Quick access</h2>
           <button

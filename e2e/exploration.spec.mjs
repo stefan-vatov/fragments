@@ -1505,3 +1505,64 @@ test("a cut-off list search placeholder ends in an ellipsis while the field has 
   await expect(shown).toBeVisible();
   await expect(search(app)).toBeFocused();
 });
+
+test("a collection deleted outside Fragments hands the scope to its parent, then to All snippets", async ({
+  app,
+  session,
+}) => {
+  await session.host.evaluate(async (root) => {
+    await app.vault.createFolder(`${root}/Examples/Nested`);
+    await app.vault.create(
+      `${root}/Examples/Nested/Nested note.md`,
+      '---\ntitle: "Playwright nested note"\n---\n\nnested body\n',
+    );
+  }, libraryRoot);
+  const nested = navigation(app).locator('button[data-collection="Examples/Nested"]');
+  await nested.click();
+  await expect(nested).toHaveAttribute("aria-current", "page");
+  await expect(nested).toBeFocused();
+  const remove = (path) =>
+    session.host.evaluate(async (path) => {
+      const folder = app.vault.getAbstractFileByPath(path);
+      if (folder) await app.vault.delete(folder, true);
+    }, path);
+  // The nearest surviving parent takes over, and focus stays in the navigation
+  // on its row instead of falling to the document body.
+  await remove(`${libraryRoot}/Examples/Nested`);
+  const examples = navigation(app).locator('button[data-collection="Examples"]');
+  await expect(examples).toHaveAttribute("aria-current", "page");
+  await expect(search(app)).toHaveAttribute("placeholder", "Search in Examples…");
+  await expect(row(app, "Playwright desk")).toBeVisible();
+  await expect(examples).toBeFocused();
+  // With no parent left, the list shows All snippets.
+  await remove(`${libraryRoot}/Examples`);
+  const all = navigation(app).getByRole("button", { name: /^All snippets/ });
+  await expect(all).toHaveAttribute("aria-current", "page");
+  await expect(search(app)).toHaveAttribute("placeholder", "Search all snippets…");
+  await expect(all).toBeFocused();
+  // Focus held elsewhere stays put when the scope falls back.
+  const other = navigation(app).locator('button[data-collection="Other"]');
+  await other.click();
+  await search(app).click();
+  await remove(`${libraryRoot}/Other`);
+  await expect(all).toHaveAttribute("aria-current", "page");
+  await expect(search(app)).toBeFocused();
+});
+
+test("a collection renamed outside Fragments keeps the scope under its new name", async ({
+  app,
+  session,
+}) => {
+  const examples = navigation(app).locator('button[data-collection="Examples"]');
+  await examples.click();
+  await expect(examples).toBeFocused();
+  await session.host.evaluate(async (root) => {
+    const folder = app.vault.getAbstractFileByPath(`${root}/Examples`);
+    await app.fileManager.renameFile(folder, `${root}/Examples renamed`);
+  }, libraryRoot);
+  const renamed = navigation(app).locator('button[data-collection="Examples renamed"]');
+  await expect(renamed).toHaveAttribute("aria-current", "page");
+  await expect(search(app)).toHaveAttribute("placeholder", "Search in Examples renamed…");
+  await expect(row(app, "Playwright desk")).toBeVisible();
+  await expect(renamed).toBeFocused();
+});

@@ -8,6 +8,7 @@ import {
   type TAbstractFile,
 } from "obsidian";
 import { plainPreview } from "./preview";
+import { collectionOf } from "./collection-scope";
 
 export interface Fragment {
   path: string;
@@ -284,6 +285,7 @@ export class FragmentLibrary {
   private readonly bodyIndex = new Map<string, string>();
   private readonly bodyStamps = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
+  private readonly moveListeners = new Set<(from: string, to: string) => void>();
   private revision = 0;
   private generation = 0;
   private readonly pending = new Map<string, Promise<void>>();
@@ -313,6 +315,30 @@ export class FragmentLibrary {
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  };
+
+  /**
+   * Listens for collections renamed or moved within the library outside
+   * Fragments, with library-relative names, so a view scoped to one can follow it.
+   */
+  onCollectionMoved = (listener: (from: string, to: string) => void): (() => void) => {
+    this.moveListeners.add(listener);
+    return () => this.moveListeners.delete(listener);
+  };
+
+  /**
+   * A vault folder was renamed or moved. Only a collection that stays inside the
+   * library is announced: renaming the library folder itself keeps every
+   * collection name, and a collection moved out of it is gone.
+   */
+  folderMoved = (from: string, to: string): void => {
+    const root = this.folder();
+    Option.match(Option.all([collectionOf(root, from), collectionOf(root, to)]), {
+      onNone: () => undefined,
+      onSome: ([previous, next]) => {
+        for (const listener of this.moveListeners) listener(previous, next);
+      },
+    });
   };
 
   snapshot = (): number => this.revision;
