@@ -71,6 +71,7 @@ import { listKeyTarget } from "./list-keys";
 import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-empty";
 import { normaliseTags, tagHint } from "./tags";
 import { countCharacters, countWords, formatAge, plural } from "./format";
+import { errorText, plainError } from "./errors";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -143,7 +144,10 @@ const inViewNotice = (message: InViewMessage): void => {
   }
   new Notice(message.text);
 };
-const errorNotice = (error: Error): void => inViewNotice({ text: error.message, tone: "error" });
+// A file system failure reads as a plain reason with a next step, not a code
+// and an absolute path.
+const errorNotice = (error: Error): void =>
+  inViewNotice({ text: plainError(error.message), tone: "error" });
 // Takes back an alert that no longer applies, unless another one replaced it.
 const withdrawNotice = (message: string): void => {
   for (const sink of messageSinks) sink((current) => (current?.text === message ? null : current));
@@ -153,7 +157,7 @@ const withdrawNotice = (message: string): void => {
 // older failure (a permission error, say) is stale.
 let saveFailure: string | null = null;
 const saveFailureNotice = (error: Error): void => {
-  saveFailure = error.message;
+  saveFailure = plainError(error.message);
   errorNotice(error);
 };
 const withdrawSaveFailure = (): void => {
@@ -2040,7 +2044,7 @@ function useCollectionCreate(
       });
       if (Result.isFailure(result)) {
         const error = result.failure;
-        setCollectionError(error instanceof Error ? error.message : String(error));
+        setCollectionError(errorText(error));
       }
     })().finally(() => {
       busy.current = false;
@@ -2800,7 +2804,7 @@ function useScratchpad(library: FragmentLibrary, path: string) {
           if (error instanceof ScratchpadConflictError) current.conflicted = true;
           if (session.current === current) {
             setStatus(current.conflicted ? "conflict" : "error");
-            if (first && current.conflicted) current.conflictNotice = error.message;
+            if (first && current.conflicted) current.conflictNotice = plainError(error.message);
             if (first) errorNotice(error);
           }
         });

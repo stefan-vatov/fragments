@@ -207,7 +207,9 @@ describe("an external-edit conflict on a fragment", () => {
       ui.row("Other")?.click();
     });
     await wait(40);
-    expect(ui.notice()?.textContent).toContain("EACCES");
+    // The failure reads as a plain reason, not the system code.
+    expect(ui.notice()?.textContent).toContain("isn’t allowed to change this file");
+    expect(ui.notice()?.textContent).not.toContain("EACCES");
     ui.vault.vault.process = process;
     ui.changeOnDisk("edited while away\n");
     const entry = ui.vault.files.get("Fragments/Note.md");

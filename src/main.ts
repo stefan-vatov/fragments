@@ -1,5 +1,6 @@
 import { Effect, Result } from "effect";
 import { Notice, Platform, Plugin, type WorkspaceLeaf, TFile, TFolder } from "obsidian";
+import { errorText } from "./errors";
 import { FragmentLibrary } from "./library";
 import {
   DEFAULT_SETTINGS,
@@ -188,12 +189,12 @@ export default class FragmentsPlugin extends Plugin {
       void this.saveSettings()
         .catch((error: Error) => {
           saveFailed = true;
-          new Notice(`Fragments could not save the new folder: ${error.message}`);
+          new Notice(`Fragments could not save the new folder: ${errorText(error)}`);
         })
         .then(() => this.library.load(moved))
         .then(() => (saveFailed ? this.saveSettings() : undefined))
         .catch((error: Error) => {
-          new Notice(`Fragments could not save the new folder: ${error.message}`);
+          new Notice(`Fragments could not save the new folder: ${errorText(error)}`);
         });
       return;
     }

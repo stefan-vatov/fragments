@@ -8,6 +8,7 @@ import {
   type TextComponent,
 } from "obsidian";
 import { Effect, Result, Option, Schema } from "effect";
+import { errorText } from "./errors";
 import { FolderSuggest } from "./folder-suggest";
 import type { LibrarySettings } from "./library";
 import type FragmentsPlugin from "./main";
@@ -199,7 +200,7 @@ export class FragmentsSettingTab extends PluginSettingTab {
       text.inputEl.disabled = false;
       text.setValue(previous);
       new Notice(
-        `Save the open draft before changing the Fragments folder: ${String(flushed.failure)}`,
+        `Save the open draft before changing the Fragments folder: ${errorText(flushed.failure)}`,
       );
       return;
     }
@@ -212,10 +213,10 @@ export class FragmentsSettingTab extends PluginSettingTab {
       if (Result.isFailure(changed)) {
         const restored = await attempt(() => this.plugin.library.changeFolder(previous));
         if (Result.isFailure(restored)) {
-          new Notice(`Could not reload the previous library: ${String(restored.failure)}`);
+          new Notice(`Could not reload the previous library: ${errorText(restored.failure)}`);
         }
         text.setValue(previous);
-        new Notice(`Could not change the Fragments folder: ${String(changed.failure)}`);
+        new Notice(`Could not change the Fragments folder: ${errorText(changed.failure)}`);
       }
     })().finally(() => {
       text.inputEl.disabled = false;
@@ -235,7 +236,7 @@ export class FragmentsSettingTab extends PluginSettingTab {
           (a, b) => a.localeCompare(b),
         );
       } else {
-        new Notice(`Could not list installed fonts: ${String(result.failure)}`);
+        new Notice(`Could not list installed fonts: ${errorText(result.failure)}`);
       }
     }
     const choices = [
@@ -258,7 +259,7 @@ export class FragmentsSettingTab extends PluginSettingTab {
     if (Result.isFailure(result)) {
       this.plugin.settings.snippetFont = previousFont;
       this.plugin.settings.customSnippetFont = previousFamily;
-      new Notice(`Could not save the snippet font: ${String(result.failure)}`);
+      new Notice(`Could not save the snippet font: ${errorText(result.failure)}`);
     }
     this.display();
   }
