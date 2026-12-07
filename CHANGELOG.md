@@ -1,3 +1,26 @@
+# [1.10.0](https://github.com/stefan-vatov/fragments/compare/1.9.0...1.10.0) (2026-12-07)
+
+### Bug Fixes
+
+- **a11y:** name shortcut buttons without the shortcut and keep it in the tooltip ([464d6e2](https://github.com/stefan-vatov/fragments/commit/464d6e2f27804127da4398efe9d239e7f661951f))
+- **a11y:** show the focus ring where an action moves focus ([1e3e2d0](https://github.com/stefan-vatov/fragments/commit/1e3e2d06c0d01c170e7095f67a087d43fcc695ca))
+- **commands:** name the obsidian commands after snippets ([f85b104](https://github.com/stefan-vatov/fragments/commit/f85b104dc0b4808a1fc05b09f2ad4138225d1276))
+- **editor:** call the open note a snippet in labels, placeholders and banners ([b86503b](https://github.com/stefan-vatov/fragments/commit/b86503b733d90ddd16420e2ef56a8c37fb5a2403))
+- **editor:** keep a draft deleted while its note is open for a re-created file ([fd10601](https://github.com/stefan-vatov/fragments/commit/fd106015dbdd21d8d327383ede78b20c2f127325))
+- **editor:** name the kept draft's snippet and count the recovery queue ([363570c](https://github.com/stefan-vatov/fragments/commit/363570cdc0d7b5c72dc41cb844f0ca4fefce40b9))
+- **editor:** show the tag note over the editor's top gap so nothing moves ([ccbd6df](https://github.com/stefan-vatov/fragments/commit/ccbd6df316ad5dc8f357df209057d621e50c0b70))
+- **library:** title new notes "untitled snippet" ([3bf72d7](https://github.com/stefan-vatov/fragments/commit/3bf72d7d2a253ff1487698dcb6b65fe97b053274))
+- **list:** name the list, its search and the back button after snippets ([c66f1f3](https://github.com/stefan-vatov/fragments/commit/c66f1f395225c1a2d7bdc2d4ae79d119e793ce94))
+- **search:** name the global search and the narrow bar after snippets ([9b2426d](https://github.com/stefan-vatov/fragments/commit/9b2426db9bd60d296026dc44adea24f57461683e))
+- **shortcuts:** use cmd on macos and ctrl elsewhere for mod+e, k and s ([9ce0641](https://github.com/stefan-vatov/fragments/commit/9ce0641209cf3cc7dee0f3c23dc348e0f08f2903))
+- **styles:** follow the theme's interactive accent ([35334e3](https://github.com/stefan-vatov/fragments/commit/35334e3ffe28bb99ac85d85f8b14f9a031716b9b))
+- **styles:** give popover, dialog and banner edges 3:1 on fill and page ([6d2a27a](https://github.com/stefan-vatov/fragments/commit/6d2a27a92d577067771552034a5708f9643555fa))
+- **styles:** keep syntax and accent text at 4.5:1 on tinted pages ([480be8f](https://github.com/stefan-vatov/fragments/commit/480be8fee2ec32e7fc89cc62327d5c85b57c88b4))
+
+### Features
+
+- **editor:** put the title first and fold the header search into a button ([94a9b83](https://github.com/stefan-vatov/fragments/commit/94a9b831239cdcf4a9bd7347a09cd23dc94d80c8))
+
 # [1.9.0](https://github.com/stefan-vatov/fragments/compare/1.8.3...1.9.0) (2026-12-07)
 
 ### Bug Fixes
