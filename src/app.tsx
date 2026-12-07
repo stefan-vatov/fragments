@@ -1053,11 +1053,7 @@ function ResultRow({
           {/* Only the longest tag shrinks, so a short one is never cut to
               make room for it. */}
           {shownTags.map((tag) => (
-            <small
-              key={tag}
-              dir="auto"
-              style={{ flexShrink: tag.length === longestTag ? 1 : 0 }}
-            >
+            <small key={tag} dir="auto" style={{ flexShrink: tag.length === longestTag ? 1 : 0 }}>
               <Highlight text={`#${tag}`} query={query} />
             </small>
           ))}
@@ -1363,29 +1359,16 @@ interface FragmentMutations {
   setSelected: Dispatch<SetStateAction<string | null>>;
   transitioning: FragmentTransitions;
   view: FragmentsView;
-  setTitleRejected: (rejected: boolean) => void;
   setTitleSaving: (saving: boolean) => void;
 }
 
-// "Title not saved" in the footer reports a rejected title edit while the
-// in-view alert explains it. The label ends as soon as the title field shows
-// the saved title again, with the fragment, with the next attempt at the
-// title, or with the next saved body edit.
-function useTitleRejection(path: string | undefined, dirty: boolean) {
-  const [titleRejected, setTitleRejected] = useState(false);
-  useEffect(() => {
-    setTitleRejected(false);
-  }, [path]);
-  const wasDirty = useRef(dirty);
-  useEffect(() => {
-    if (wasDirty.current && !dirty) setTitleRejected(false);
-    wasDirty.current = dirty;
-  }, [dirty]);
-  const clearTitleRejected = useCallback((): void => setTitleRejected(false), []);
-  // A title rename is in flight: the fragment's text waits (keys typed into it
-  // are kept and applied once the moved note is ready).
+// A title rename is in flight: the fragment's text waits (keys typed into it
+// are kept and applied once the moved note is ready). A refused title needs no
+// state of its own: the field reverts to the saved title at once and the alert
+// explains the refusal.
+function useTitleSaving() {
   const [titleSaving, setTitleSaving] = useState(false);
-  return { titleRejected, setTitleRejected, clearTitleRejected, titleSaving, setTitleSaving };
+  return { titleSaving, setTitleSaving };
 }
 
 const sameTags = (a: readonly string[], b: readonly string[]): boolean =>
@@ -1399,7 +1382,6 @@ function useFragmentMutations({
   setSelected,
   transitioning,
   view,
-  setTitleRejected,
   setTitleSaving,
 }: FragmentMutations) {
   const mutations = useRef<Promise<void>>(Promise.resolve());
@@ -1501,10 +1483,7 @@ function useFragmentMutations({
     if (Result.isFailure(result)) errorNotice(result.failure as Error);
   };
   const rename = async (value: string): Promise<boolean> => {
-    if (!selectedItem || value.trim() === selectedItem.title) {
-      setTitleRejected(false);
-      return false;
-    }
+    if (!selectedItem || value.trim() === selectedItem.title) return false;
     const source = selectedItem.path;
     setTitleSaving(true);
     const result = await attempt(async () => {
@@ -1521,13 +1500,11 @@ function useFragmentMutations({
         const note = renameNote(value, next.title);
         if (note !== null) inViewNotice({ text: note, tone: "info" });
       });
-      setTitleRejected(false);
       return true;
     });
     setTitleSaving(false);
     if (Result.isFailure(result)) {
       const error = result.failure;
-      setTitleRejected(true);
       refusalNotice(error as Error);
       // A failed title write still leaves the file at its new path; keep the
       // editor on it instead of clearing the selection and jumping elsewhere.
@@ -1758,7 +1735,7 @@ function useController({ plugin, view, handle }: Props) {
   const { announcement, announce } = useAnnouncer();
   const { body, draft, dirty, ready: draftReady, save, edit } = draftState;
   const { recovered, dismissRecovered } = draftState;
-  const titleState = useTitleRejection(selectedItem?.path, dirty);
+  const titleState = useTitleSaving();
   const { toggleStar, updateTags, rename, move, trash, waitForMutations } = useFragmentMutations({
     app: plugin.app,
     library,
@@ -1767,7 +1744,6 @@ function useController({ plugin, view, handle }: Props) {
     setSelected,
     transitioning: transitioning.current,
     view,
-    setTitleRejected: titleState.setTitleRejected,
     setTitleSaving: titleState.setTitleSaving,
   });
   const { tags, scopeTags, searchIndex, filtered } = useListData(entries, {
@@ -3144,7 +3120,7 @@ function useSavedFlash(savedTick: number, announce: (message: string) => void): 
 }
 
 function FragmentFooter() {
-  const { draft, dirty, conflicted, selectedItem, save, titleRejected, view } = useAppContext();
+  const { draft, dirty, conflicted, selectedItem, save, view } = useAppContext();
   const { savedTick, announce } = useAppContext();
   const flash = useSavedFlash(savedTick, announce);
   const { now } = useAppContext();
@@ -3166,9 +3142,7 @@ function FragmentFooter() {
     ? ["problem", "Changed on disk · not saved"]
     : dirty
       ? ["dirty", "Unsaved"]
-      : titleRejected
-        ? ["problem", "Title not saved"]
-        : ["saved", `Saved · edited ${formatAge(selectedItem.modified, now)}`];
+      : ["saved", `Saved · edited ${formatAge(selectedItem.modified, now)}`];
   return (
     <footer className="fragments-editor-footer">
       <span>
@@ -3388,7 +3362,6 @@ function EditorToolbar({
     draftReady,
     setMobilePane,
     rename,
-    clearTitleRejected,
     toggleStar,
     mode,
     setMode,
@@ -3447,7 +3420,6 @@ function EditorToolbar({
               title={selectedItem.title}
               defaultValue={selectedItem.title}
               readOnly={creating}
-              onFocus={clearTitleRejected}
               onBlur={(event) => {
                 const input = event.currentTarget;
                 const committed = titleCommitted.current;
@@ -3458,10 +3430,7 @@ function EditorToolbar({
                   // showing text the fragment never received. Once it shows the
                   // saved title again, nothing is unsaved: the alert alone
                   // explains the refusal.
-                  if (!renamed) {
-                    if (input.isConnected) input.value = selectedItem.title;
-                    clearTitleRejected();
-                  }
+                  if (!renamed && input.isConnected) input.value = selectedItem.title;
                   // Enter already moved to the fragment text. Without one
                   // (Preview) focus returns to the title, which a rename
                   // replaces: focus the new field once it has rendered.
