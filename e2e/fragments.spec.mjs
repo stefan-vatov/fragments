@@ -155,7 +155,7 @@ test("body search stays scoped and global title or tag search crosses collection
     app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option"),
   ).toHaveCount(1);
   await search(app).fill("qa-global");
-  await expect(app.getByText("No matches for the current filters.", { exact: true })).toBeVisible();
+  await expect(app.getByText("No snippets match “qa-global”", { exact: true })).toBeVisible();
   await search(app).fill("saffron telescope");
   const global = app.getByRole("combobox", {
     name: "Search all fragments by title or tag",
@@ -268,7 +268,9 @@ test("scratchpad persists across switches and reopening and stays out of the lis
   await app.getByRole("button", { name: "Scratchpad", exact: true, pressed: false }).click();
   await expect(pad).toHaveValue("Exploratory scratch text.");
   await search(app).fill("_fragments-scratchpad");
-  await expect(app.getByText("No matches for the current filters.", { exact: true })).toBeVisible();
+  await expect(
+    app.getByText("No snippets match “_fragments-scratchpad”", { exact: true }),
+  ).toBeVisible();
   await session.host.evaluate((root) => {
     const original = app.vault.process;
     const path = `${root}/_fragments-scratchpad.md`;

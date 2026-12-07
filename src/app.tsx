@@ -1,4 +1,4 @@
-import { Effect, Result, Option } from "effect";
+import { Effect, Match, Result, Option } from "effect";
 import {
   type CSSProperties,
   type Dispatch,
@@ -36,6 +36,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SearchX,
   Star,
   Tag,
   Trash2,
@@ -59,6 +60,7 @@ import { paintText } from "./overlay";
 import { focusFirst, focusLost, useFocusAfterRender } from "./focus";
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
+import { listEmptyState } from "./list-empty";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -1494,6 +1496,8 @@ function useController({ plugin, view, handle }: Props) {
 
   useKeyboard(view, save, setDialog);
 
+  // Keep the query and tag, drop the scope: "search all snippets".
+  const searchAllScopes = (): void => setScope({ kind: "all" });
   const selectScope = (next: SearchScope): void => {
     setScope(next);
     setTagFilter("");
@@ -1574,6 +1578,7 @@ function useController({ plugin, view, handle }: Props) {
     setDialog,
     setMobilePane,
     selectScope,
+    searchAllScopes,
     preview,
     choose,
     chooseGlobal,
@@ -2221,8 +2226,6 @@ function ListPane() {
     selected,
     preview,
     choose,
-    createFragment,
-    selectScope,
     library,
     narrow,
     view,
@@ -2248,8 +2251,6 @@ function ListPane() {
   if (tagFilter && !visibleTags.some(([tag]) => tag === tagFilter))
     visibleTags.push(scopeTags.find(([tag]) => tag === tagFilter) ?? [tagFilter, 0]);
   const listIdentity = JSON.stringify([scope, tagFilter, query, sort]);
-  // An empty result under an active filter is not an empty library.
-  const filtering = Boolean(query.trim() || tagFilter || scope.kind !== "all");
   const searching = Boolean(query.trim());
   return (
     <>
@@ -2327,30 +2328,50 @@ function ListPane() {
             indexing={library.indexing}
           />
         ) : (
-          <div className="fragments-empty">
-            {filtering ? (
-              <>
-                <span>No matches for the current filters.</span>
-                <button
-                  onClick={() => {
-                    setQuery("");
-                    setTagFilter("");
-                    selectScope({ kind: "all" });
-                  }}
-                >
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <>
-                <span>No fragments yet.</span>
-                <button onClick={() => void createFragment()}>Create a fragment</button>
-              </>
-            )}
-          </div>
+          <ListEmpty />
         )}
       </section>
     </>
+  );
+}
+
+// The empty list says why it is empty and offers the way out that fits: clear
+// the search inside the scope, search everywhere, or create a snippet here.
+function ListEmpty() {
+  const { scope, query, tagFilter, setQuery, setTagFilter, searchAllScopes, createFragment } =
+    useAppContext();
+  const state = listEmptyState(scope, query, tagFilter);
+  const action = Match.value(state).pipe(
+    Match.discriminator("kind")("no-match", ({ searchAll }) => (
+      <div className="fragments-empty-actions">
+        <button
+          onClick={() => {
+            setQuery("");
+            setTagFilter("");
+          }}
+        >
+          Clear search
+        </button>
+        {searchAll && <button onClick={searchAllScopes}>Search all snippets</button>}
+      </div>
+    )),
+    Match.discriminator("kind")("empty-collection", () => (
+      <button className="fragments-primary" onClick={() => void createFragment()}>
+        <Plus size={14} /> New snippet here
+      </button>
+    )),
+    Match.discriminator("kind")("empty-scope", () => null),
+    Match.discriminator("kind")("empty-library", () => (
+      <button onClick={() => void createFragment()}>Create a fragment</button>
+    )),
+    Match.exhaustive,
+  );
+  return (
+    <div className="fragments-empty">
+      {state.kind === "no-match" && <SearchX size={20} aria-hidden="true" />}
+      <span dir="auto">{state.message}</span>
+      {action}
+    </div>
   );
 }
 

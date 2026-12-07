@@ -495,21 +495,31 @@
   flex: 0 0 auto;
   white-space: nowrap;
 }
+/* The empty state sits near the search field it answers, not mid-pane. */
 .fragments-empty {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   flex: 1;
   flex-direction: column;
   gap: 12px;
+  padding: 72px 24px 24px;
   color: var(--frag-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
-.fragments-empty button {
+.fragments-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.fragments-empty button:not(.fragments-primary) {
   height: 30px;
   padding: 0 8px;
   color: var(--frag-accent);
 }
-.fragments-empty button:hover {
+.fragments-empty button:not(.fragments-primary):hover {
   background: var(--frag-control-hover);
 }
 .fragments-editor-pane {

@@ -113,7 +113,9 @@ test("filters, sort and combined search stay consistent", async ({ app }) => {
     app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option"),
   ).toHaveCount(1);
   await search(app).fill("no-such-fragment");
-  await expect(app.getByText("No matches for the current filters.", { exact: true })).toBeVisible();
+  await expect(
+    app.getByText("No snippets match “no-such-fragment”", { exact: true }),
+  ).toBeVisible();
   await app.getByRole("button", { name: "All", exact: true }).click();
   await search(app).fill("");
   await navigation(app)

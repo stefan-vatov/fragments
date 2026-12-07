@@ -23,11 +23,12 @@ const type = (input: HTMLInputElement, value: string): void => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
-const mount = async (withNote: boolean) => {
+const mount = async (withNote: boolean, folders: string[] = []) => {
   globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
   document.body.replaceChildren();
-  const { app, addFile } = createTestVault();
-  if (withNote) addFile("Fragments/Note.md", note, 1_000);
+  const { app, addFile, vault } = createTestVault();
+  if (withNote) addFile("Fragments/Python/Note.md", note, 1_000);
+  for (const folder of folders) await vault.createFolder(folder);
   const library = new FragmentLibrary(app, { folder: "Fragments" });
   await library.load();
   const plugin = {
@@ -45,30 +46,92 @@ const mount = async (withNote: boolean) => {
     root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
-  return { root, viewEl };
+  const button = (text: string): HTMLButtonElement | undefined =>
+    [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
+      (candidate) => candidate.textContent?.trim() === text,
+    );
+  const scope = async (name: string): Promise<void> => {
+    await act(async () => {
+      [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-navigation button")]
+        .find((candidate) => candidate.textContent?.startsWith(name))
+        ?.click();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  };
+  const current = (): string =>
+    viewEl.querySelector(".fragments-navigation [aria-current='page'] span")?.textContent ?? "";
+  return { root, viewEl, vault, button, scope, current };
 };
 
 describe("the empty list state", () => {
-  it("distinguishes no matches from an empty library", async () => {
-    const { root, viewEl } = await mount(true);
+  it("echoes a query that matched nothing and clears only the search", async () => {
+    const { root, viewEl, button, scope, current } = await mount(true);
+    await scope("Python");
     const search = viewEl.querySelector<HTMLInputElement>("input.fragments-search-input");
     await act(async () => {
       type(search as HTMLInputElement, "zzz");
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     const empty = viewEl.querySelector(".fragments-empty");
-    expect(empty?.textContent ?? "").toContain("No matches");
-
-    const clear = [...(empty?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
-      (button) => button.textContent === "Clear filters",
-    );
-    expect(clear).not.toBeUndefined();
+    expect(empty?.textContent ?? "").toContain("No snippets match “zzz”");
     await act(async () => {
-      clear?.click();
+      button("Clear search")?.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
+    // The scope survives; only the query is gone.
     expect((search as HTMLInputElement).value).toBe("");
+    expect(current()).toBe("Python");
     expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);
+    await act(async () => root.unmount());
+  });
+
+  it("offers to search every snippet from inside a scope", async () => {
+    const { root, viewEl, button, scope, current } = await mount(true, ["Fragments/Go"]);
+    await scope("Go");
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-search-input");
+    await act(async () => {
+      type(search as HTMLInputElement, "note");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await act(async () => {
+      button("Search all snippets")?.click();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(current()).toBe("All Snippets");
+    expect((search as HTMLInputElement).value).toBe("note");
+    expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);
+    // Inside All there is nowhere wider to search.
+    await act(async () => {
+      type(search as HTMLInputElement, "zzz");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(button("Clear search")).not.toBeUndefined();
+    expect(button("Search all snippets")).toBeUndefined();
+    await act(async () => root.unmount());
+  });
+
+  it("describes an empty collection and creates a snippet in it", async () => {
+    const { root, viewEl, vault, button, scope } = await mount(true, ["Fragments/Go"]);
+    await scope("Go");
+    expect(viewEl.querySelector(".fragments-empty")?.textContent).toContain(
+      "No snippets in Go yet.",
+    );
+    expect(viewEl.querySelector(".fragments-empty")?.textContent).not.toContain("No matches");
+    await act(async () => {
+      button("New snippet here")?.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(vault.getAbstractFileByPath("Fragments/Go/Untitled fragment.md")).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("describes an empty Starred scope without a misleading clear action", async () => {
+    const { root, viewEl, button, scope } = await mount(true);
+    await scope("Starred");
+    expect(viewEl.querySelector(".fragments-empty")?.textContent).toBe(
+      "Nothing starred yet. Star a snippet to pin it here.",
+    );
+    expect(button("Clear search")).toBeUndefined();
     await act(async () => root.unmount());
   });
 
@@ -76,7 +139,7 @@ describe("the empty list state", () => {
     const { root, viewEl } = await mount(false);
     const empty = viewEl.querySelector(".fragments-empty");
     expect(empty?.textContent ?? "").toContain("No fragments yet");
-    expect(empty?.textContent ?? "").not.toContain("No matches");
+    expect(empty?.textContent ?? "").not.toContain("No snippets match");
     await act(async () => root.unmount());
   });
 });
