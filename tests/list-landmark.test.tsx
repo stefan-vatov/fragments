@@ -46,7 +46,7 @@ describe("the fragment list", () => {
     expect(accessibleName(list)).toBe("Fragment list");
     const count = viewEl.querySelector(".fragments-list-summary span");
     expect(count?.getAttribute("aria-live")).toBe("polite");
-    expect(count?.textContent ?? "").toContain("1 snippets");
+    expect(count?.textContent ?? "").toBe("1 snippet");
 
     // The sort control's name includes its visible value; it is off while a
     // query ranks results by relevance.

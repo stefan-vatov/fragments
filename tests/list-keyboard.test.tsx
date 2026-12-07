@@ -221,7 +221,8 @@ describe("the list's tab stop while it scrolls", () => {
         .map((id) => viewEl.ownerDocument.getElementById(id)?.textContent ?? "")
         .join(" ");
     expect(text(row.getAttribute("aria-labelledby"))).toBe("Note 02");
-    expect(text(row.getAttribute("aria-describedby"))).toMatch(/ago$/);
+    // The age is the last part of the description (these notes date from 1970).
+    expect(text(row.getAttribute("aria-describedby"))).toMatch(/1970$/);
     expect(row.hasAttribute("aria-current")).toBe(false);
     await act(async () => {
       row.click();

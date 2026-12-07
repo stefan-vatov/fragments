@@ -57,6 +57,14 @@ describe("the editor footer counts", () => {
       await tick();
     });
     expect(footer()).toContain("5 words");
+
+    // Characters as a person counts them, and singular nouns for one.
+    await act(async () => {
+      setter?.call(editor, "👍🏽");
+      editor?.dispatchEvent(new Event("input", { bubbles: true }));
+      await tick();
+    });
+    expect(footer()).toContain("1 char · 1 word");
     await act(async () => root.unmount());
   });
 });

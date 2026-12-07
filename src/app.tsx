@@ -70,6 +70,7 @@ import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState } from "./list-empty";
 import { normaliseTags, tagHint } from "./tags";
+import { countCharacters, countWords, formatAge, plural } from "./format";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -95,14 +96,6 @@ const labelScope = (scope: SearchScope): string => {
   if (scope.kind === "collection") return scope.value ?? "Collection";
   if (scope.kind === "tag") return `#${scope.value}`;
   return "All Snippets";
-};
-
-const age = (modified: number): string => {
-  const minutes = Math.max(0, Math.floor((Date.now() - modified) / 60000));
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
 };
 
 // A coarse clock for everything rendered from Date.now(): relative ages and the
@@ -948,6 +941,7 @@ function ResultRow({
   // Only a window of rows exists in the DOM: the set size and position tell a
   // screen reader where this row sits in the whole list. The name is the title;
   // tags and age are its description.
+  const { now } = useAppContext();
   const id = `${idPrefix}-${position}`;
   const shownTags = item.tags.slice(0, ROW_TAGS);
   const longestTag = Math.max(0, ...shownTags.map((tag) => tag.length));
@@ -1007,7 +1001,7 @@ function ResultRow({
           dateTime={new Date(item.modified).toISOString()}
           title={new Date(item.modified).toLocaleString()}
         >
-          {age(item.modified)}
+          {formatAge(item.modified, now)}
         </time>
       </span>
     </button>
@@ -1823,6 +1817,7 @@ function useController({ plugin, view, handle }: Props) {
     mobilePane,
     narrow,
     shortcut: SHORTCUT,
+    now,
     showCreating,
     selectedItem: showCreating ? undefined : selectedItem,
     body,
@@ -2270,7 +2265,7 @@ function SidebarTags({
         >
           <Tag size={14} />
           <span onMouseEnter={titleIfTruncated}>#{tag}</span>
-          <small>{count}</small>
+          <small>{count.toLocaleString()}</small>
         </button>
       ))}
       {hidden > 0 && (
@@ -2300,6 +2295,7 @@ function SidebarPane() {
     scope,
     selectScope,
     entries,
+    now,
     library,
     tags,
     plugin,
@@ -2350,7 +2346,7 @@ function SidebarPane() {
           >
             <Blocks size={14} />
             <span>All Snippets</span>
-            <small>{entries.length}</small>
+            <small>{entries.length.toLocaleString()}</small>
           </button>
           <button
             className={scope.kind === "starred" ? "active" : ""}
@@ -2360,7 +2356,7 @@ function SidebarPane() {
           >
             <Star size={14} />
             <span>Starred</span>
-            <small>{entries.filter((item) => item.starred).length}</small>
+            <small>{entries.filter((item) => item.starred).length.toLocaleString()}</small>
           </button>
           <button
             className={scope.kind === "recent" ? "active" : ""}
@@ -2371,7 +2367,9 @@ function SidebarPane() {
             <Clock3 size={14} />
             <span>Recent</span>
             <small>
-              {entries.filter((item) => Date.now() - item.modified <= 30 * 86400000).length}
+              {entries
+                .filter((item) => now - item.modified <= 30 * 86400000)
+                .length.toLocaleString()}
             </small>
           </button>
           <div className="fragments-section-heading">
@@ -2412,13 +2410,13 @@ function SidebarPane() {
               )}
               <span>{collection.slice(collection.lastIndexOf("/") + 1)}</span>
               <small id={`${rowIds}-count-${index}`}>
-                {
-                  entries.filter(
+                {entries
+                  .filter(
                     (item) =>
                       item.collection === collection ||
                       item.collection.startsWith(`${collection}/`),
-                  ).length
-                }
+                  )
+                  .length.toLocaleString()}
               </small>
             </button>
           ))}
@@ -2539,7 +2537,7 @@ function TagChips({
           onClick={() => setTagFilter(tagFilter === tag ? "" : tag)}
         >
           #{tag}
-          <small>{count}</small>
+          <small>{count.toLocaleString()}</small>
         </button>
       ))}
     </div>
@@ -2636,7 +2634,7 @@ function ListPane() {
           </div>
           <TagChips tags={visibleTags} tagFilter={tagFilter} setTagFilter={setTagFilter} />
           <div className="fragments-list-summary">
-            <span aria-live="polite">{filtered.length.toLocaleString()} snippets</span>
+            <span aria-live="polite">{plural(filtered.length, "snippet", "snippets")}</span>
             {/* The visible value is part of the name ("Sort: Recent"). A query
                 ranks by relevance, so sorting is off while searching. */}
             <button
@@ -3028,26 +3026,6 @@ function Scratchpad({
   );
 }
 
-const WHITESPACE = /\s/;
-
-// A full trim/split normalises the whole draft; a single scan is cheaper and
-// only runs when the body changes.
-function countWords(text: string): number {
-  let words = 0;
-  let inWord = false;
-  for (const character of text) {
-    if (WHITESPACE.test(character)) {
-      inWord = false;
-      continue;
-    }
-    if (!inWord) {
-      inWord = true;
-      words += 1;
-    }
-  }
-  return words;
-}
-
 // One status and at most one action: the status says where the fragment
 // stands, and Save appears only while there is something to save. The action
 // keeps a fixed slot so the status never moves as the state changes.
@@ -3069,7 +3047,11 @@ function FragmentFooter() {
   const { draft, dirty, conflicted, selectedItem, save, titleRejected, view } = useAppContext();
   const { savedTick, announce } = useAppContext();
   const flash = useSavedFlash(savedTick, announce);
-  const counts = useMemo(() => ({ chars: draft.length, words: countWords(draft) }), [draft]);
+  const { now } = useAppContext();
+  const counts = useMemo(
+    () => ({ chars: countCharacters(draft), words: countWords(draft) }),
+    [draft],
+  );
   const offerSave = dirty && !conflicted;
   // Save leaves once the write lands; keep a keyboard user in the text.
   useFocusWhenRemoved(
@@ -3086,11 +3068,11 @@ function FragmentFooter() {
       ? ["dirty", "Unsaved"]
       : titleRejected
         ? ["problem", "Title not saved"]
-        : ["saved", `Saved · edited ${age(selectedItem.modified)}`];
+        : ["saved", `Saved · edited ${formatAge(selectedItem.modified, now)}`];
   return (
     <footer className="fragments-editor-footer">
       <span>
-        {counts.chars.toLocaleString()} chars · {counts.words} words
+        {plural(counts.chars, "char", "chars")} · {plural(counts.words, "word", "words")}
       </span>
       <span
         className="fragments-save-status"

@@ -59,7 +59,7 @@ describe("time-dependent rendering", () => {
       [...viewEl.querySelectorAll<HTMLElement>(".fragments-result")].find(
         (button) => button.querySelector(".fragments-result-name")?.textContent === name,
       );
-    expect(row("Fresh")?.querySelector("time")?.textContent).toBe("0m ago");
+    expect(row("Fresh")?.querySelector("time")?.textContent).toBe("just now");
 
     // Recent holds both notes inside the 30-day window.
     const recent = [
