@@ -143,7 +143,7 @@ describe("the empty list state", () => {
   it("keeps the create state for a genuinely empty library", async () => {
     const { root, viewEl } = await mount(false);
     const empty = viewEl.querySelector(".fragments-empty");
-    expect(empty?.textContent ?? "").toContain("No fragments yet");
+    expect(empty?.textContent ?? "").toContain("No snippets yet");
     expect(empty?.textContent ?? "").not.toContain("No snippets match");
     await act(async () => root.unmount());
   });

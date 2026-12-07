@@ -47,7 +47,7 @@ describe("listEmptyState", () => {
     );
     expect(listEmptyState({ kind: "all" }, "   ", "")).toEqual({
       kind: "empty-library",
-      message: "No fragments yet.",
+      message: "No snippets yet.",
     });
   });
 });

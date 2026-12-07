@@ -55,7 +55,7 @@ export function listEmptyState(
       kind: "empty-scope" as const,
       message: `No snippets tagged #${scope.value ?? ""}.`,
     })),
-    Match.when("all", () => ({ kind: "empty-library" as const, message: "No fragments yet." })),
+    Match.when("all", () => ({ kind: "empty-library" as const, message: "No snippets yet." })),
     Match.exhaustive,
   );
 }

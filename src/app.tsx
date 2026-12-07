@@ -2713,7 +2713,7 @@ function ListEmpty({ focusSearch }: { focusSearch: () => void }) {
     )),
     Match.discriminator("kind")("empty-scope", () => null),
     Match.discriminator("kind")("empty-library", () => (
-      <button onClick={() => void createFragment()}>Create a fragment</button>
+      <button onClick={() => void createFragment()}>Create a snippet</button>
     )),
     Match.exhaustive,
   );
