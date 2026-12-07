@@ -77,4 +77,46 @@ describe("title field", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Fragment text");
     await act(async () => root.unmount());
   });
+
+  it("keeps keys typed into the text while a slow rename moves the note", async () => {
+    const { root, viewEl, vault } = await mount();
+    // A large vault updates links during a rename; model that latency.
+    const fileManager = vault.app.fileManager as unknown as {
+      renameFile: (file: unknown, next: string) => Promise<void>;
+    };
+    const rename = fileManager.renameFile.bind(fileManager);
+    fileManager.renameFile = async (file, next) => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await rename(file, next);
+    };
+    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    await act(async () => {
+      input?.focus();
+      (input as HTMLInputElement).value = "Beta";
+      input?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    const text = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-editor");
+    // Focus is already in the text, which waits read-only for the rename.
+    expect(document.activeElement).toBe(text);
+    expect(text?.readOnly).toBe(true);
+    await act(async () => {
+      text?.setSelectionRange(text.value.length, text.value.length);
+      for (const key of ["h", "i", "!"])
+        text?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect([...vault.files.keys()]).toEqual(["Fragments/Beta.md"]);
+    const current = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-editor");
+    expect(current?.readOnly).toBe(false);
+    expect(current?.value).toBe("Body.\nhi!");
+    expect(document.activeElement).toBe(current);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    });
+    expect(vault.files.get("Fragments/Beta.md")?.text).toContain("Body.\nhi!");
+    await act(async () => root.unmount());
+  });
 });

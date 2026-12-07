@@ -559,6 +559,52 @@ function Preview({
   return <div className="fragments-preview markdown-rendered" ref={ref} />;
 }
 
+// Keys typed while the text is briefly read-only (its note is loading, or a
+// title rename is moving it) are kept and inserted at the caret once it is
+// editable, instead of being dropped. Leaving the field forgets them.
+function useTypeAhead(
+  textarea: RefObject<HTMLTextAreaElement | null>,
+  body: string,
+  readOnly: boolean,
+  onChange: (text: string) => void,
+) {
+  const pending = useRef("");
+  const caret = useRef<number | null>(null);
+  useEffect(() => {
+    const element = textarea.current;
+    if (readOnly || !pending.current || !element) return;
+    if (element.ownerDocument.activeElement !== element) {
+      pending.current = "";
+      return;
+    }
+    const typed = pending.current;
+    pending.current = "";
+    const start = Math.min(element.selectionStart, body.length);
+    const end = Math.min(element.selectionEnd, body.length);
+    caret.current = start + typed.length;
+    onChange(body.slice(0, start) + typed + body.slice(end));
+  }, [readOnly, body, onChange, textarea]);
+  useLayoutEffect(() => {
+    const element = textarea.current;
+    if (caret.current === null || !element) return;
+    element.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [body, textarea]);
+  return {
+    onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+      if (!readOnly || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.nativeEvent.isComposing) return;
+      const key = event.key === "Enter" ? "\n" : event.key === "Tab" ? null : event.key;
+      if (key === null || key.length !== 1) return;
+      event.preventDefault();
+      pending.current += key;
+    },
+    onBlur: (): void => {
+      pending.current = "";
+    },
+  };
+}
+
 function HighlightedEditor({
   path,
   body,
@@ -607,6 +653,7 @@ function HighlightedEditor({
     }, 100);
     return () => window.clearTimeout(timer);
   }, [path, body, language, readOnly, syncScroll]);
+  const typedAhead = useTypeAhead(textarea, body, readOnly, onChange);
   return (
     <div className="fragments-highlight-editor">
       <pre ref={pre} aria-hidden="true">
@@ -621,6 +668,8 @@ function HighlightedEditor({
         value={body}
         readOnly={readOnly}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={typedAhead.onKeyDown}
+        onBlur={typedAhead.onBlur}
         onScroll={syncScroll}
         placeholder={readOnly ? "Loading fragment…" : "Write your fragment…"}
       />
@@ -961,6 +1010,7 @@ interface FragmentMutations {
   transitioning: FragmentTransitions;
   view: FragmentsView;
   setTitleRejected: (rejected: boolean) => void;
+  setTitleSaving: (saving: boolean) => void;
 }
 
 // "Title not saved" in the footer reports a rejected title edit while the
@@ -977,7 +1027,10 @@ function useTitleRejection(path: string | undefined, dirty: boolean) {
     wasDirty.current = dirty;
   }, [dirty]);
   const clearTitleRejected = useCallback((): void => setTitleRejected(false), []);
-  return { titleRejected, setTitleRejected, clearTitleRejected };
+  // A title rename is in flight: the fragment's text waits (keys typed into it
+  // are kept and applied once the moved note is ready).
+  const [titleSaving, setTitleSaving] = useState(false);
+  return { titleRejected, setTitleRejected, clearTitleRejected, titleSaving, setTitleSaving };
 }
 
 function useFragmentMutations({
@@ -989,6 +1042,7 @@ function useFragmentMutations({
   transitioning,
   view,
   setTitleRejected,
+  setTitleSaving,
 }: FragmentMutations) {
   const mutations = useRef<Promise<void>>(Promise.resolve());
   const captureFile = (path: string): Result.Result<TFile, Error> => {
@@ -1096,6 +1150,7 @@ function useFragmentMutations({
       return false;
     }
     const source = selectedItem.path;
+    setTitleSaving(true);
     const result = await attempt(async () => {
       const file = await Result.match(captureFile(source), {
         onFailure: (error) => Promise.reject(error),
@@ -1110,6 +1165,7 @@ function useFragmentMutations({
       setTitleRejected(false);
       return true;
     });
+    setTitleSaving(false);
     if (Result.isFailure(result)) {
       const error = result.failure;
       setTitleRejected(true);
@@ -1283,6 +1339,7 @@ function useController({ plugin, view, handle }: Props) {
     transitioning: transitioning.current,
     view,
     setTitleRejected: titleState.setTitleRejected,
+    setTitleSaving: titleState.setTitleSaving,
   });
   const tags = useMemo(() => countTags(entries), [entries]);
   const searchIndex = useMemo(() => indexFragments(entries), [entries]);
@@ -2572,12 +2629,11 @@ function EditorToolbar({
                   // The field is uncontrolled, so a rejected rename would keep
                   // showing text the fragment never received.
                   if (!renamed && input.isConnected) input.value = selectedItem.title;
-                  // Enter moves on to the fragment text once the rename has
-                  // settled: keys typed while the note moves would be dropped.
-                  // Without a text (Preview) the title keeps focus.
+                  // Enter already moved to the fragment text. Without one
+                  // (Preview) the title keeps focus.
                   if (!committed || !focusLost(input.ownerDocument)) return;
                   focusFirst(
-                    () => pane?.querySelector<HTMLElement>('[aria-label="Fragment text"]'),
+                    () => pane?.querySelector<HTMLElement>("textarea.fragments-editor"),
                     () => titleInput.current,
                   );
                 });
@@ -2585,12 +2641,16 @@ function EditorToolbar({
               onKeyDown={(event) => {
                 const input = event.currentTarget;
                 if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                  // Commit through blur; focus then moves to the fragment text.
-                  // An unchanged title settles at once, so focus can land there
-                  // before this key's default would type a newline into it.
+                  // Commit through blur and move straight on to the fragment
+                  // text: it stays read-only while the rename moves the note,
+                  // and keeps the keys typed meanwhile. Without this the key
+                  // would type a newline into the text.
                   event.preventDefault();
                   titleCommitted.current = true;
-                  input.blur();
+                  const text = input
+                    .closest(".fragments-editor-pane")
+                    ?.querySelector<HTMLElement>("textarea.fragments-editor");
+                  if (!focusFirst(() => text)) input.blur();
                 }
                 if (event.key === "Escape") {
                   // Cancel the edit in place: restore the committed title and
@@ -2743,6 +2803,7 @@ function EditorPane() {
     showCreating,
     recovered,
     dismissRecovered,
+    titleSaving,
   } = useAppContext();
   const tagEditor = useTagEditor(selectedItem, updateTags);
   const { editingTags, setEditingTags, tagDraft, setTagDraft, cancelTags, tagTarget } = tagEditor;
@@ -2853,7 +2914,7 @@ function EditorPane() {
                     path={selectedItem.path}
                     body={draft}
                     language={selectedItem.language}
-                    readOnly={!draftReady || creating}
+                    readOnly={!draftReady || creating || titleSaving}
                     onChange={(text) => edit(selectedItem.path, text)}
                   />
                 ) : (
