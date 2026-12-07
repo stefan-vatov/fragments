@@ -1137,18 +1137,27 @@
   color: inherit;
   backdrop-filter: blur(3px);
 }
+/* The palette hangs from a fixed point so it does not jump as results change;
+   the small dialogs stay centred. */
+.fragments-overlay.is-palette {
+  align-items: flex-start;
+  padding-top: min(14vh, 120px);
+}
 .fragments-overlay::backdrop {
   background: transparent;
 }
 .fragments-palette {
+  display: flex;
+  flex-direction: column;
   width: min(600px, 100%);
-  max-height: min(600px, 90vh);
-  overflow: auto;
+  max-height: min(600px, 100%);
+  overflow: hidden;
   border: 1px solid #b27816;
   background: #212121;
   box-shadow: 0 22px 80px #0008;
 }
 .fragments-palette-search {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1175,6 +1184,12 @@
   /* 16px keeps mobile browsers from zooming the field on focus. */
   font-size: 16px;
 }
+/* Only the results scroll; the search field stays pinned above them. */
+.fragments-palette-results {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
 .fragments-palette-results p {
   margin: 16px 18px 8px;
   color: var(--frag-subtle);
@@ -1189,18 +1204,35 @@
   width: 100%;
   height: 42px;
   padding: 0 18px;
+  justify-content: flex-start;
   text-align: start;
 }
-.fragments-palette-results button:hover,
+/* The active option is the only highlight; the pointer moves it. */
+.fragments-app .fragments-palette-results button:not(.active):hover {
+  background: transparent;
+  box-shadow: none;
+}
 .fragments-palette-results button.active {
   background: #303030;
   color: var(--frag-accent);
 }
 .fragments-palette-results button span {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .fragments-palette-results button small {
+  flex-shrink: 0;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--frag-subtle);
+}
+.fragments-palette-results button svg {
+  flex-shrink: 0;
 }
 .fragments-small-dialog {
   display: flex;

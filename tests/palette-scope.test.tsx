@@ -143,4 +143,42 @@ describe("command palette and the active collection scope", () => {
     });
     host.remove();
   });
+
+  it("moves the one highlight with the pointer so Enter opens the row under it", async () => {
+    const { host, root } = await renderShell();
+    await act(async () => {
+      host.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    });
+    const options = (): HTMLElement[] => [
+      ...document.querySelectorAll<HTMLElement>(".fragments-palette-results [role='option']"),
+    ];
+    const active = (): string[] =>
+      options()
+        .filter((option) => option.classList.contains("active"))
+        .map((option) => option.textContent ?? "");
+    expect(active()).toEqual(["Alpha"]);
+    await act(async () => {
+      options()[2]?.dispatchEvent(
+        new MouseEvent("mousemove", { bubbles: true, clientX: 10, clientY: 90 }),
+      );
+    });
+    expect(active()).toEqual(["Gamma"]);
+    expect(element()?.getAttribute("aria-activedescendant")).toBe(options()[2]?.id);
+    // A row scrolled under a still pointer reports the same position: no change.
+    await act(async () => {
+      element()?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    });
+    await act(async () => {
+      options()[2]?.dispatchEvent(
+        new MouseEvent("mousemove", { bubbles: true, clientX: 10, clientY: 90 }),
+      );
+    });
+    expect(active()).toEqual(["Beta"]);
+    await act(async () => {
+      element()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(host.querySelector<HTMLInputElement>(".fragments-title-wrap input")?.value).toBe("Beta");
+    await act(async () => root.unmount());
+    host.remove();
+  });
 });

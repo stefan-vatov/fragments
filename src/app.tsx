@@ -3386,6 +3386,22 @@ function Dialogs() {
     createFragment,
   } = useAppContext();
   const overlay = useRef<HTMLDialogElement>(null);
+  // One highlight: the pointer moves the active option instead of adding a
+  // hover highlight beside it. A list scrolled under a still pointer is not a
+  // pointer move, so only a changed position counts.
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const pointAt = (event: React.MouseEvent, index: number): void => {
+    const last = pointer.current;
+    pointer.current = { x: event.clientX, y: event.clientY };
+    if (last && last.x === event.clientX && last.y === event.clientY) return;
+    if (index !== paletteIndex) setPaletteIndex(index);
+  };
+  // Keep the active option in view as the arrows move it.
+  useEffect(() => {
+    overlay.current
+      ?.querySelector<HTMLElement>(".fragments-palette-results .active")
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [paletteIndex, dialog]);
 
   useEffect(() => {
     const element = overlay.current;
@@ -3419,7 +3435,7 @@ function Dialogs() {
       {dialog && (
         <dialog
           ref={overlay}
-          className="fragments-overlay"
+          className={`fragments-overlay ${dialog === "palette" ? "is-palette" : ""}`}
           aria-labelledby={`${dialogIds}-name`}
           onCancel={(event) => {
             event.preventDefault();
@@ -3502,10 +3518,13 @@ function Dialogs() {
                         className={paletteIndex === index ? "active" : ""}
                         key={item.path}
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseMove={(event) => pointAt(event, index)}
                         onClick={() => choosePalette(index)}
                       >
                         <FilePlus2 size={15} aria-hidden="true" />
-                        <span dir="auto">{item.title}</span>
+                        <span dir="auto" title={item.title}>
+                          {item.title}
+                        </span>
                         <small>{item.tags[0] ? `#${item.tags[0]}` : ""}</small>
                       </button>
                     ))}
@@ -3522,6 +3541,7 @@ function Dialogs() {
                     aria-selected={paletteIndex === paletteItems.length}
                     className={paletteIndex === paletteItems.length ? "active" : ""}
                     onMouseDown={(event) => event.preventDefault()}
+                    onMouseMove={(event) => pointAt(event, paletteItems.length)}
                     onClick={() => void createFragment()}
                   >
                     <Plus size={15} aria-hidden="true" />
