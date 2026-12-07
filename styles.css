@@ -168,6 +168,12 @@
     from var(--code-tag) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
   );
   --frag-radius: var(--radius-s);
+  /* Type scale: four steps on Obsidian's UI sizes plus one micro label. */
+  --frag-fs-micro: 11px;
+  --frag-fs-meta: var(--font-ui-smaller, 12px);
+  --frag-fs-ui: var(--font-ui-small, 13px);
+  --frag-fs-body: 14px;
+  --frag-fs-title: 17px;
   display: flex;
   width: 100%;
   height: 100%;
@@ -179,13 +185,25 @@
   color: var(--frag-text);
   /* The user's Obsidian interface font; code keeps the snippet font. */
   font-family: var(--font-interface);
-  font-size: 14px;
+  font-size: var(--frag-fs-body);
   line-height: 1.45;
 }
 .fragments-app * {
   box-sizing: border-box;
 }
 /* Text for assistive technology only. */
+/* Counts and ages keep their width as digits change. */
+.fragments-app
+  :is(
+    .fragments-navigation small,
+    .fragments-filter-row small,
+    .fragments-list-summary,
+    .fragments-result-meta time,
+    .fragments-editor-footer,
+    .fragments-scratchpad-header span
+  ) {
+  font-variant-numeric: tabular-nums;
+}
 .fragments-sr-only {
   position: absolute;
   width: 1px;
@@ -291,8 +309,8 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  letter-spacing: 0.08em;
-  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-size: var(--frag-fs-micro);
 }
 .fragments-brand-mark {
   display: grid;
@@ -321,7 +339,7 @@
   background: var(--frag-chip);
   color: var(--frag-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
   font-weight: 500;
   line-height: 16px;
 }
@@ -345,12 +363,12 @@
 }
 .fragments-section-label {
   margin: 0;
-  font-weight: inherit;
+  font-weight: 600;
   padding: 0 8px 8px;
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-micro);
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
 }
 .fragments-navigation > button {
   display: flex;
@@ -362,7 +380,7 @@
   position: relative;
   color: var(--frag-muted);
   text-align: left;
-  font-size: 13px;
+  font-size: var(--frag-fs-ui);
   border-radius: 4px;
 }
 .fragments-navigation > button:hover {
@@ -398,13 +416,13 @@
   text-overflow: ellipsis;
 }
 .fragments-navigation > button small {
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
   color: var(--frag-subtle);
 }
 .fragments-navigation > button.fragments-more {
   height: 30px;
   color: var(--frag-subtle);
-  font-size: 12px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-section-heading {
   display: flex;
@@ -435,7 +453,7 @@
   padding: 5px 16px;
   border-top: 1px solid var(--frag-line);
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
   line-height: 1.4;
 }
 .fragments-vault-name,
@@ -530,7 +548,7 @@
   border-radius: 999px;
   color: var(--frag-text);
   background: var(--frag-chip);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-filter-row button:hover {
   border-color: var(--frag-control-line-hover);
@@ -547,7 +565,7 @@
   justify-content: space-between;
   margin-top: 12px;
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-list-summary button {
   display: flex;
@@ -559,7 +577,7 @@
   height: 24px;
   padding: 0 4px;
   color: var(--frag-muted);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-list-summary button[aria-disabled="true"] {
   cursor: default;
@@ -608,7 +626,7 @@
   gap: 5px;
   overflow: hidden;
   color: var(--frag-text);
-  font-size: 14px;
+  font-size: var(--frag-fs-body);
   font-weight: 600;
   line-height: 20px;
 }
@@ -630,7 +648,7 @@
 .fragments-result-preview {
   overflow: hidden;
   color: var(--frag-muted);
-  font-size: 12px;
+  font-size: var(--frag-fs-ui);
   line-height: 16px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -642,7 +660,7 @@
   gap: 8px;
   min-height: 20px;
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
   line-height: 20px;
 }
 .fragments-result-meta span {
@@ -661,7 +679,7 @@
   border-radius: 999px;
   background: var(--frag-chip);
   color: var(--frag-muted);
-  font-size: 10px;
+  font-size: var(--frag-fs-meta);
   line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -730,7 +748,7 @@
   padding: 0;
   border-radius: var(--frag-radius);
   color: var(--frag-muted);
-  font-size: 12px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-editor-header > button:hover {
   background: var(--frag-control-hover);
@@ -799,13 +817,13 @@
   border-bottom: 1px solid var(--frag-line);
 }
 .fragments-scratchpad-header strong {
-  font-size: 12px;
+  font-size: var(--frag-fs-ui);
   font-weight: 600;
 }
 .fragments-scratchpad-header span {
   margin-left: auto;
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
   white-space: nowrap;
 }
 /* The two conflict actions wrap together, never one per row. */
@@ -818,7 +836,7 @@
   height: 28px;
   padding: 0 8px;
   color: var(--frag-accent);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
   white-space: nowrap;
 }
 .fragments-scratchpad-header button:hover {
@@ -861,7 +879,7 @@
   margin-right: auto;
 }
 .fragments-title-wrap strong {
-  font-size: 16px;
+  font-size: var(--frag-fs-title);
   font-weight: 600;
 }
 .fragments-title-wrap input {
@@ -873,12 +891,12 @@
   border: 0;
   background: none;
   color: var(--frag-text);
-  font-size: 16px;
+  font-size: var(--frag-fs-title);
   font-weight: 600;
 }
 .fragments-title-wrap small {
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-global-search {
   position: absolute;
@@ -908,7 +926,7 @@
   outline: 0;
   background: transparent;
   color: var(--frag-text);
-  font-size: 12px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-app .fragments-global-search input:focus-visible {
   outline: 0;
@@ -955,8 +973,9 @@
 .fragments-global-results-label {
   padding: 11px 13px 7px;
   color: var(--frag-subtle);
-  font-size: 10px;
-  letter-spacing: 0.09em;
+  font-size: var(--frag-fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .fragments-global-results > button {
@@ -979,7 +998,7 @@
   overflow: hidden;
   max-width: 100%;
   color: var(--frag-text);
-  font-size: 13px;
+  font-size: var(--frag-fs-ui);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -988,7 +1007,7 @@
   overflow: hidden;
   max-width: 100%;
   color: var(--frag-muted);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -996,7 +1015,7 @@
   margin: 0;
   padding: 12px 13px 16px;
   color: var(--frag-muted);
-  font-size: 12px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-global-results-hint {
   position: sticky;
@@ -1005,7 +1024,7 @@
   border-top: 1px solid var(--frag-line);
   background: var(--frag-popover);
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-copy {
   padding: 0 !important;
@@ -1032,7 +1051,7 @@
   padding: 8px 20px;
   border-bottom: 1px solid var(--frag-danger);
   color: var(--frag-text);
-  font-size: 12px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-read-error span {
   flex: 1;
@@ -1042,7 +1061,7 @@
   height: 28px;
   padding: 0 8px;
   color: var(--frag-accent);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-read-error button:hover {
   background: var(--frag-control-hover);
@@ -1069,7 +1088,7 @@
   border-radius: 999px;
   background: var(--frag-chip);
   color: var(--frag-text);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 /* A long tag stays inside the editor column; its full text is in the tooltip. */
 .fragments-tags span {
@@ -1089,7 +1108,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-tags button {
   border-style: dashed;
@@ -1117,7 +1136,7 @@
   box-shadow: none;
   background: var(--frag-control);
   color: var(--frag-text);
-  font-size: 12px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-properties :is(select, input):hover {
   border-color: var(--frag-control-line-hover);
@@ -1143,7 +1162,7 @@
   border-radius: 0;
   background: transparent;
   font-family: var(--frag-snippet-font, var(--font-monospace)) !important;
-  font-size: 14px;
+  font-size: var(--frag-fs-body);
   line-height: 1.75;
   tab-size: 2;
   white-space: pre-wrap;
@@ -1184,7 +1203,7 @@
   padding: 26px 30px;
   color: var(--frag-text);
   font-family: var(--frag-snippet-font, var(--font-monospace));
-  font-size: 14px;
+  font-size: var(--frag-fs-body);
   line-height: 1.75;
 }
 /* Obsidian colours rendered links and tags with its raw accent, which falls
@@ -1279,7 +1298,7 @@
   background: transparent;
   color: var(--frag-text);
   font-family: var(--frag-snippet-font, var(--font-monospace)) !important;
-  font-size: 14px;
+  font-size: var(--frag-fs-body);
   line-height: 1.75;
   tab-size: 2;
 }
@@ -1294,7 +1313,7 @@
   padding: 0 20px;
   border-top: 1px solid var(--frag-line-soft);
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-editor-footer span:nth-child(2) {
   margin-left: auto;
@@ -1303,7 +1322,7 @@
   height: 28px;
   padding: 0 8px;
   color: var(--frag-accent);
-  font-size: 11px;
+  font-size: var(--frag-fs-meta);
 }
 .fragments-editor-footer button:hover:not(:disabled) {
   background: var(--frag-control-hover);
@@ -1324,7 +1343,7 @@
 .fragments-welcome h2 {
   margin: 16px 0 0;
   color: var(--frag-text);
-  font-size: 18px;
+  font-size: var(--frag-fs-title);
 }
 .fragments-welcome p {
   margin: 6px 0 20px;
@@ -1407,9 +1426,10 @@
 .fragments-palette-results p {
   margin: 16px 18px 8px;
   color: var(--frag-subtle);
-  font-size: 11px;
+  font-size: var(--frag-fs-micro);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 .fragments-palette-results button {
   display: flex;
@@ -1467,12 +1487,12 @@
 }
 .fragments-small-dialog h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--frag-fs-title);
 }
 .fragments-dialog-error {
   margin: 0;
   color: var(--frag-danger);
-  font-size: 13px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-small-dialog input {
   height: 36px;
@@ -1491,7 +1511,7 @@
 .fragments-dialog-hint {
   margin: 0;
   color: var(--frag-subtle);
-  font-size: 12px;
+  font-size: var(--frag-fs-meta);
 }
 /* Field notes sit closer to the field than the form's 16 px gap. */
 .fragments-small-dialog .fragments-dialog-error,
@@ -1573,9 +1593,9 @@
     border-bottom: 1px solid var(--frag-line);
     background: var(--frag-bg);
     color: var(--frag-text);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    font-size: var(--frag-fs-micro);
+    font-weight: 600;
+    letter-spacing: 0.06em;
   }
   .fragments-mobile-bar button {
     display: grid;
@@ -1610,7 +1630,7 @@
     padding: 5px;
   }
   .fragments-title-wrap input {
-    font-size: 16px;
+    font-size: var(--frag-fs-title);
   }
   .fragments-highlight-editor pre,
   .fragments-app textarea.fragments-editor,
@@ -1657,9 +1677,9 @@
   border-bottom: 1px solid var(--frag-line);
   background: var(--frag-bg);
   color: var(--frag-text);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: var(--frag-fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 .fragments-app[data-narrow="true"] .fragments-mobile-bar button {
   display: grid;
@@ -1730,7 +1750,7 @@
   border-radius: 8px;
   background: var(--frag-panel);
   color: var(--frag-text);
-  font-size: 13px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-recovered p {
   margin: 0;
@@ -1745,7 +1765,7 @@
   background: var(--frag-control);
   color: var(--frag-text);
   font-family: var(--frag-snippet-font, var(--font-monospace));
-  font-size: 13px;
+  font-size: var(--frag-fs-ui);
 }
 .fragments-recovered-actions {
   display: flex;
