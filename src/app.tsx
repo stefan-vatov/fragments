@@ -2535,6 +2535,9 @@ function EditorToolbar({
   }, [selectedItem?.title]);
   return (
     <header className="fragments-editor-header">
+      {/* First in the DOM, as it is drawn first (above the title) in all but
+          the widest layout, where it sits centred. */}
+      <GlobalSearch />
       <button
         className="fragments-back"
         aria-label="Back to fragment list"
@@ -2594,7 +2597,6 @@ function EditorToolbar({
             />
             <small title={selectedItem.path}>{selectedItem.collection || "All Snippets"}</small>
           </div>
-          <GlobalSearch />
           <button
             className={selectedItem.starred ? "starred" : ""}
             aria-label={selectedItem.starred ? "Unstar fragment" : "Star fragment"}
@@ -2642,7 +2644,6 @@ function EditorToolbar({
             <strong>Fragments</strong>
             <small>All Snippets</small>
           </div>
-          <GlobalSearch />
         </>
       )}
     </header>

@@ -1197,14 +1197,12 @@
     padding-bottom: 6px;
   }
   .fragments-title-wrap {
-    order: -1;
     max-width: none;
   }
   .fragments-global-search {
     position: relative;
     left: auto;
     flex: 1 1 100%;
-    order: -2;
     width: 100%;
     transform: none;
   }
@@ -1232,7 +1230,6 @@
   }
   .fragments-title-wrap {
     flex: 1 1 100%;
-    order: -1;
   }
   .fragments-editor-header > button {
     min-height: 32px;
@@ -1283,7 +1280,6 @@
   }
   .fragments-editor-header > .fragments-back {
     display: grid;
-    order: -1;
     transform: rotate(180deg);
   }
   .fragments-title-wrap {
@@ -1372,12 +1368,10 @@
 }
 .fragments-app[data-narrow="true"] .fragments-editor-header > .fragments-back {
   display: grid;
-  order: -1;
   transform: rotate(180deg);
 }
 .fragments-app[data-narrow="true"] .fragments-title-wrap {
   flex: 1 1 100%;
-  order: -1;
 }
 
 /* Touch input needs comfortable hit areas; the desktop sizes below 44 px are
