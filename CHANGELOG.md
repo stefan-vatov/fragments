@@ -1,3 +1,9 @@
+## [1.10.3](https://github.com/stefan-vatov/fragments/compare/1.10.2...1.10.3) (2026-12-07)
+
+### Bug Fixes
+
+- **view:** keep the open note and focus through an external rename of it or a folder above it ([acff3e3](https://github.com/stefan-vatov/fragments/commit/acff3e371d91810138f2d14f94a17461c7e9bd2f))
+
 ## [1.10.2](https://github.com/stefan-vatov/fragments/compare/1.10.1...1.10.2) (2026-12-07)
 
 ### Bug Fixes
