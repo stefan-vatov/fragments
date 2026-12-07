@@ -539,9 +539,10 @@ function useRecoveries(
     });
   }, []);
 
-  // A note Fragments creates at the path of a deleted one is not that note
-  // re-created: it opens empty, and a kept draft stays in the recovery block.
-  const forgetCreated = useCallback(
+  // A note Fragments itself creates at, renames to, or moves to the path of a
+  // deleted one is not that note re-created: it opens as it is, and a kept
+  // draft stays in the recovery block.
+  const forgetArrived = useCallback(
     (path: string): void => {
       const failed = failedDrafts.current.get(path);
       if (!failed) return;
@@ -556,7 +557,7 @@ function useRecoveries(
     setRecovered,
     dropRecovered,
     dismissRecovered,
-    forgetCreated,
+    forgetArrived,
   };
 }
 
@@ -585,7 +586,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // A draft whose save failed must survive the owner change that follows a
   // switch; the path plus the file object identify the file it belongs to.
   const failedDrafts = useRef<FailedDrafts>(new Map());
-  const { recovered, setRecovered, dropRecovered, dismissRecovered, forgetCreated } = useRecoveries(
+  const { recovered, setRecovered, dropRecovered, dismissRecovered, forgetArrived } = useRecoveries(
     library,
     owner,
     failedDrafts,
@@ -811,7 +812,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     edit,
     recovered,
     dismissRecovered,
-    forgetCreated,
+    forgetArrived,
   };
 }
 
@@ -1488,6 +1489,7 @@ interface FragmentMutations {
   transitioning: FragmentTransitions;
   view: FragmentsView;
   setTitleSaving: (saving: boolean) => void;
+  forgetArrived: (path: string) => void;
 }
 
 // A title rename is in flight: the fragment's text waits (keys typed into it
@@ -1511,6 +1513,7 @@ function useFragmentMutations({
   transitioning,
   view,
   setTitleSaving,
+  forgetArrived,
 }: FragmentMutations) {
   const mutations = useRef<Promise<void>>(Promise.resolve());
   const captureFile = (path: string): Result.Result<TFile, Error> => {
@@ -1553,6 +1556,7 @@ function useFragmentMutations({
     file: TFile,
     next: string | null,
   ): void => {
+    if (next !== null && next !== previous) forgetArrived(next);
     setSelected((current) => {
       if (current !== source && current !== previous) return current;
       const occupant = app.vault.getAbstractFileByPath(current);
@@ -2015,7 +2019,7 @@ function useCreateFragment({
   setMode,
   setMobilePane,
   setDialog,
-  forgetCreated,
+  forgetArrived,
 }: {
   library: FragmentLibrary;
   scope: SearchScope;
@@ -2030,7 +2034,7 @@ function useCreateFragment({
   setMode: (mode: "edit" | "preview") => void;
   setMobilePane: (pane: MobilePane) => void;
   setDialog: (dialog: Dialog) => void;
-  forgetCreated: (path: string) => void;
+  forgetArrived: (path: string) => void;
 }) {
   // A snippet created with a title opens on its text; an untitled one on its
   // title, ready to name.
@@ -2045,7 +2049,7 @@ function useCreateFragment({
           await waitForMutations();
           const collection = scope.kind === "collection" ? scope.value : "";
           const path = await library.create(collection, title);
-          forgetCreated(path);
+          forgetArrived(path);
           creationFocus.current = title === undefined ? "title" : "text";
           setCreationRevision((current) => current + 1);
           setScope(scope.kind === "collection" ? scope : { kind: "all" });
@@ -2076,7 +2080,7 @@ function useCreateFragment({
       setMode,
       setMobilePane,
       setDialog,
-      forgetCreated,
+      forgetArrived,
     ],
   );
   return { createFragment, creationFocus };
@@ -2118,6 +2122,7 @@ function useController({ plugin, view, handle }: Props) {
     transitioning: transitioning.current,
     view,
     setTitleSaving: titleState.setTitleSaving,
+    forgetArrived: draftState.forgetArrived,
   });
   const { tags, scopeTags, searchIndex, filtered } = useListData(entries, {
     scope,
@@ -2152,7 +2157,7 @@ function useController({ plugin, view, handle }: Props) {
     setMode,
     setMobilePane,
     setDialog,
-    forgetCreated: draftState.forgetCreated,
+    forgetArrived: draftState.forgetArrived,
   });
 
   useEffect(() => {

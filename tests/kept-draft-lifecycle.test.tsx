@@ -86,10 +86,24 @@ const mount = async (path = "Fragments/A.md", title = "Alpha") => {
       await tick();
     });
   };
+  const store = vault.vault as unknown as Record<string, unknown>;
+  const process = store.process;
   const failSaves = (): void => {
-    (vault.vault as unknown as Record<string, unknown>).process = async () => {
+    store.process = async () => {
       throw new Error("disk full");
     };
+  };
+  const healSaves = (): void => {
+    store.process = process;
+  };
+  const retitle = async (value: string): Promise<void> => {
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setValue?.call(input, value);
+      input?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      await tick(50);
+    });
   };
   const recovery = (): string | null | undefined =>
     viewEl.querySelector<HTMLTextAreaElement>(".fragments-recovered-text")?.value;
@@ -104,6 +118,8 @@ const mount = async (path = "Fragments/A.md", title = "Alpha") => {
     remove,
     recreate,
     failSaves,
+    healSaves,
+    retitle,
     editor,
     recovery,
     banner,
@@ -193,6 +209,28 @@ describe("a kept draft", () => {
     expect(ui.editor()?.value).toBe("");
     expect(ui.banner()).toBeNull();
     expect(ui.recovery()).toBe("Old body D1");
+    await act(async () => ui.root.unmount());
+  });
+
+  it("is not attached to a new snippet renamed to the deleted note's title", async () => {
+    const ui = await mount("Fragments/Phantom.md", "Phantom");
+    await ui.open("Phantom");
+    ui.failSaves();
+    await ui.type("Old body D1");
+    await ui.open("Beta");
+    await ui.remove();
+    ui.healSaves();
+
+    await ui.click("New snippet");
+    await ui.retitle("Phantom");
+    expect(ui.vault.files.has("Fragments/Phantom.md")).toBe(true);
+    expect(ui.editor()?.value).toBe("");
+    expect(ui.banner()).toBeNull();
+    expect(ui.recovery()).toBe("Old body D1");
+    await ui.open("Beta");
+    await ui.open("Phantom");
+    expect(ui.editor()?.value).toBe("");
+    expect(ui.banner()).toBeNull();
     await act(async () => ui.root.unmount());
   });
 });
