@@ -4232,6 +4232,38 @@ function useScratchpadOpen(view: FragmentsView): [boolean, () => void] {
   return [shown, toggle];
 }
 
+// Two things can leave the editor pane under keyboard focus without the user
+// moving it: Dismiss on the last recovered draft removes the block with its
+// button, and a delete outside Fragments removes the open note's text. The
+// dismissed block hands focus to the snippet on screen, as the conflict banner
+// does. A deleted note hands it to the list row the editor moved on to, so the
+// next keystrokes cannot land in another note's text; in the single-pane
+// layout, where the list is hidden, to the button back to it.
+function useEditorFocusKept(
+  view: FragmentsView,
+  state: {
+    selectedItem: Fragment | undefined;
+    recoveredShown: boolean;
+    creating: boolean;
+    listEmpty: boolean;
+  },
+): void {
+  const container = view.containerEl;
+  const doc = (): Document => container.ownerDocument;
+  const { selectedItem, recoveredShown, creating, listEmpty } = state;
+  useFocusWhenRemoved(doc, recoveredShown, true, ...paneTargets(container, "editor"));
+  // The editor shows the next note only once the selection has followed the
+  // list, a render after the deleted note left it.
+  useFocusWhenRemoved(
+    doc,
+    Boolean(selectedItem),
+    !creating && (Boolean(selectedItem) || listEmpty),
+    ...paneTargets(container, "list"),
+    () => container.querySelector<HTMLElement>(".fragments-back"),
+    ...paneTargets(container, "editor"),
+  );
+}
+
 function EditorPane() {
   const labelId = useLabelId();
   const {
@@ -4255,7 +4287,14 @@ function EditorPane() {
     dismissRecovered,
     titleSaving,
     narrow,
+    filtered,
   } = useAppContext();
+  useEditorFocusKept(view, {
+    selectedItem,
+    recoveredShown: Boolean(recovered),
+    creating,
+    listEmpty: !filtered.length,
+  });
   const tagEditor = useTagEditor(selectedItem, updateTags);
   const { editingTags, setEditingTags, tagDraft, setTagDraft, cancelTags, tagTarget } = tagEditor;
   const { finishTags, tagButton, focusAfterRender } = tagEditor;

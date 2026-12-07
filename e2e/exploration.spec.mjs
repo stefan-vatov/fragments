@@ -54,13 +54,22 @@ test("deleting the file externally keeps the draft and offers recovery", async (
   }, path);
   await expect(app.getByText(/unsaved draft of the deleted snippet .* was kept/i)).toBeVisible();
   await expect(app.getByRole("button", { name: "Copy draft", exact: true })).toBeVisible();
+  // Focus left with the deleted note's text: it lands on the list row the
+  // editor moved on to, not on another note's text or the document body.
+  await expect(
+    app
+      .getByRole("listbox", { name: "Snippets", exact: true })
+      .getByRole("option", { selected: true }),
+  ).toBeFocused();
   await expect
     .poll(() =>
       session.host.evaluate((path) => app.vault.getAbstractFileByPath(path) === null, path),
     )
     .toBe(true);
-  await app.getByRole("button", { name: "Dismiss", exact: true }).click();
+  // Dismissing the last draft removes its button; focus moves to the text on screen.
+  await app.getByRole("button", { name: "Dismiss", exact: true }).press("Enter");
   await expect(app.getByRole("button", { name: "Copy draft", exact: true })).toHaveCount(0);
+  await expect(editor(app)).toBeFocused();
 });
 
 test("trash removes the open note and moves selection on", async ({ app, session }) => {
