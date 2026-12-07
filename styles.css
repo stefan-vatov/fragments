@@ -109,6 +109,13 @@
 .fragments-primary:hover {
   background: #ffbd2b !important;
 }
+/* An accent ring on an accent fill is invisible: primary buttons get an outset
+   ring, separated from the fill by a gap in the app background. */
+.fragments-app .fragments-primary:focus-visible {
+  outline: 2px solid var(--frag-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--frag-bg);
+}
 .fragments-primary:active {
   transform: scale(0.975);
 }
@@ -1077,6 +1084,13 @@
   padding: 0 18px;
   border-bottom: 1px solid #333;
   color: var(--frag-accent);
+}
+.fragments-palette-search:focus-within {
+  border-bottom-color: var(--frag-accent);
+}
+/* The search bar's underline is the focus cue; no inner frame on the input. */
+.fragments-app .fragments-palette-search input:focus-visible {
+  outline: 0;
 }
 .fragments-palette-search input {
   flex: 1;
