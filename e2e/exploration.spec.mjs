@@ -661,6 +661,11 @@ test("the global search combobox opens the top match on Enter", async ({ app, se
     name: "Search all snippets by title or tag",
     exact: true,
   });
+  // "/" outside a text field opens the header search without typing itself.
+  await app.locator('.fragments-result[tabindex="0"]').focus();
+  await app.keyboard.press("/");
+  await expect(global).toBeFocused();
+  await expect(global).toHaveValue("");
   await global.fill("Global Entry QA");
   await global.press("Enter");
   await expect.poll(() => title(app).inputValue()).toBe("Global Entry QA");

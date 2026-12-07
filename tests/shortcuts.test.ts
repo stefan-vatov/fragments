@@ -28,6 +28,20 @@ describe("viewShortcut", () => {
   });
 });
 
+describe("viewShortcut for the header search", () => {
+  it("reads / as opening the search, with or without Shift", () => {
+    expect(viewShortcut(press("/"))).toEqual(Option.some("open-search"));
+    expect(viewShortcut(press("/", { shift: true }))).toEqual(Option.some("open-search"));
+  });
+
+  it("leaves / with the command or Alt key to Obsidian", () => {
+    expect(viewShortcut(press("/", { ctrl: true }))).toEqual(Option.none());
+    expect(viewShortcut(press("/", { meta: true }))).toEqual(Option.none());
+    expect(viewShortcut(press("/", { alt: true }))).toEqual(Option.none());
+    expect(viewShortcut(press("?", { shift: true }))).toEqual(Option.none());
+  });
+});
+
 describe("viewShortcut for panes", () => {
   it("reads F6 and Shift+F6 as the pane cycle", () => {
     expect(viewShortcut(press("F6"))).toEqual(Option.some("next-pane"));

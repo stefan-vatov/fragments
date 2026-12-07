@@ -327,7 +327,13 @@ const keyForView = (view: FragmentsView, target: EventTarget | null): boolean =>
 interface ViewKeys {
   toggleMode: () => boolean;
   cyclePane: (backwards: boolean) => boolean;
+  openSearch: (from: Element | null) => boolean;
 }
+
+// A key typed into a text field is text, not a shortcut.
+const typingTarget = (target: EventTarget | null): boolean =>
+  isElement(target) &&
+  (target.matches("input, textarea, select") || (target as HTMLElement).isContentEditable);
 
 function useKeyboard(
   view: FragmentsView,
@@ -359,6 +365,13 @@ function useKeyboard(
             }),
             Match.whenOr("next-pane", "previous-pane", (direction) => {
               if (!keys.current.cyclePane(direction === "previous-pane")) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }),
+            Match.when("open-search", () => {
+              if (event.isComposing || typingTarget(target)) return;
+              if (!keys.current.openSearch(isElement(target) ? target : null)) return;
+              // The key opened the field; it must not also be typed into it.
               event.preventDefault();
               event.stopPropagation();
             }),
@@ -1907,7 +1920,7 @@ const paneTargets = (container: HTMLElement, pane: Pane): FocusTarget[] => {
       find("textarea.fragments-editor"),
       find("input.fragments-title-input"),
       find(".fragments-welcome button"),
-      find("input.fragments-global-search-input"),
+      find(".fragments-header-search-toggle"),
     ]),
     Match.when("scratchpad", () => [find("textarea.fragments-scratchpad-editor")]),
     Match.exhaustive,
@@ -2201,13 +2214,13 @@ function useController({ plugin, view, handle }: Props) {
     open: Boolean(dialog),
     editorShown: Boolean(selectedItem) && !showCreating && (!narrow || mobilePane === "editor"),
   });
-  const cyclePane = usePaneCycle(view, {
-    narrow,
-    mobilePane,
-    setMobilePane,
-    open: Boolean(dialog),
+  const panes = { narrow, mobilePane, setMobilePane, open: Boolean(dialog) };
+  const headerSearch = useHeaderSearch(view, panes);
+  useKeyboard(view, save, setDialog, {
+    toggleMode,
+    cyclePane: usePaneCycle(view, panes),
+    openSearch: headerSearch.openSearch,
   });
-  useKeyboard(view, save, setDialog, { toggleMode, cyclePane });
 
   // Keep the query and tag, drop the scope: "search all snippets".
   const searchAllScopes = (): void => setScope({ kind: "all" });
@@ -2311,6 +2324,7 @@ function useController({ plugin, view, handle }: Props) {
     move,
     trash,
     ...titleState,
+    ...headerSearch,
     edit,
     save,
     paletteItems,
@@ -2654,7 +2668,8 @@ export function AppShell(props: Props) {
 }
 
 function MobileBar() {
-  const { mobilePane, setMobilePane, createFragment, view, setDialog, shortcut } = useAppContext();
+  const { mobilePane, setMobilePane, createFragment, setDialog, shortcut, openSearch } =
+    useAppContext();
   return (
     <>
       <div className="fragments-mobile-bar">
@@ -2680,14 +2695,7 @@ function MobileBar() {
           {mobilePane !== "editor" && (
             <button
               aria-label="Search all snippets"
-              onClick={() => {
-                setMobilePane("editor");
-                window.requestAnimationFrame(() => {
-                  view.contentEl
-                    .querySelector<HTMLInputElement>(".fragments-global-search input")
-                    ?.focus();
-                });
-              }}
+              onClick={(event) => openSearch(event.currentTarget)}
             >
               <Search size={16} />
             </button>
@@ -3584,9 +3592,68 @@ function FragmentFooter() {
   );
 }
 
+// The header search is an icon button until it is opened: by that button
+// (click, tap or keyboard focus), by "/" while focus is not in a text field, or
+// by the narrow bar's search button. It then covers the title's column, so the
+// toolbar keeps its place. Closing it with Escape returns focus to where it was
+// when it opened, or to the button.
+function useHeaderSearch(
+  view: FragmentsView,
+  state: {
+    narrow: boolean;
+    mobilePane: MobilePane;
+    setMobilePane: (pane: MobilePane) => void;
+    open: boolean;
+  },
+) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const origin = useRef<Element | null>(null);
+  // The single-pane layout shows the editor to open the search; Escape goes
+  // back to the pane it was opened from.
+  const originPane = useRef<MobilePane | null>(null);
+  // Focus handed back to the closed button must not open it again.
+  const restoring = useRef(false);
+  const openSearch = (from: Element | null): boolean => {
+    if (state.open) return false;
+    const container = view.containerEl;
+    origin.current = from && container.contains(from) ? from : null;
+    const switching = state.narrow && state.mobilePane !== "editor";
+    originPane.current = switching ? state.mobilePane : null;
+    flushSync(() => {
+      if (switching) state.setMobilePane("editor");
+      setSearchOpen(true);
+    });
+    return focusFirst(() =>
+      container.querySelector<HTMLElement>("input.fragments-global-search-input"),
+    );
+  };
+  const closeSearch = (returnFocus: boolean): void => {
+    const pane = originPane.current;
+    originPane.current = null;
+    if (!returnFocus) {
+      setSearchOpen(false);
+      return;
+    }
+    flushSync(() => {
+      setSearchOpen(false);
+      if (pane) state.setMobilePane(pane);
+    });
+    const from = origin.current;
+    origin.current = null;
+    restoring.current = true;
+    focusFirst(
+      () => (isElement(from) ? (from as HTMLElement) : null),
+      () => view.containerEl.querySelector<HTMLElement>(".fragments-header-search-toggle"),
+    );
+    restoring.current = false;
+  };
+  return { searchOpen, openSearch, closeSearch, searchRestoring: restoring };
+}
+
 function GlobalSearch() {
   const labelId = useLabelId();
-  const { searchIndex, chooseGlobal, view } = useAppContext();
+  const { searchIndex, chooseGlobal, view, searchOpen, openSearch, closeSearch, searchRestoring } =
+    useAppContext();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -3638,84 +3705,107 @@ function GlobalSearch() {
     chooseGlobal(path);
     setQuery("");
     setOpen(false);
-    // Preview has no text field; the search keeps focus there.
-    focusFirst(fragmentText);
+    // Preview has no text field: the search closes onto its button.
+    if (!focusFirst(fragmentText)) closeSearch(true);
   };
 
   return (
     <div
-      className="fragments-global-search"
+      className={`fragments-header-search ${searchOpen ? "is-open" : ""}`}
       ref={root}
       onBlur={(event) => {
-        // Leaving without a pick drops the query, so refocusing the field
-        // does not reopen stale results. A blur from switching windows keeps
-        // it, and so does moving within the search (its clear button).
+        // Leaving without a pick drops the query and closes the field, so
+        // refocusing does not reopen stale results. A blur from switching
+        // windows keeps both, and so does moving within the search (its clear
+        // button).
         const next = event.relatedTarget;
         const kept = isNode(next)
           ? root.current?.contains(next)
           : !view.containerEl.ownerDocument.hasFocus();
-        if (!kept) setQuery("");
+        if (kept) return;
+        setQuery("");
+        closeSearch(false);
       }}
     >
-      <Search size={14} aria-hidden="true" />
-      <input
-        dir="auto"
-        ref={input}
-        role="combobox"
-        className="fragments-global-search-input"
-        aria-labelledby={labelId("globalSearch")}
-        aria-autocomplete="list"
-        aria-expanded={open && Boolean(query.trim())}
-        aria-controls={open && query.trim() ? "fragments-global-results" : undefined}
-        aria-activedescendant={
-          open && results[active] ? `fragments-global-result-${active}` : undefined
-        }
-        value={query}
-        onFocus={() => setOpen(true)}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setActive(0);
-          setOpen(true);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            setOpen(true);
-            setActive((current) => Math.min(current + 1, Math.max(results.length - 1, 0)));
-          } else if (event.key === "ArrowUp") {
-            event.preventDefault();
-            setActive((current) => Math.max(current - 1, 0));
-          } else if (event.key === "Home" && results.length) {
-            event.preventDefault();
-            setActive(0);
-          } else if (event.key === "End" && results.length) {
-            event.preventDefault();
-            setActive(results.length - 1);
-          } else if (event.key === "Enter" && !event.nativeEvent.isComposing && results[active]) {
-            event.preventDefault();
-            select(results[active].path);
-          } else if (event.key === "Escape") {
-            // Combobox Escape: close the list, then clear the query, then leave.
-            event.stopPropagation();
-            if (open && query.trim()) setOpen(false);
-            else if (query) setQuery("");
-            else if (!focusFirst(fragmentText)) input.current?.blur();
-          }
-        }}
-        placeholder="Search titles and tags…"
-      />
       <button
         type="button"
-        className={query ? "" : "is-empty"}
-        aria-label="Clear global search"
-        disabled={!query}
-        onClick={() => {
-          setQuery("");
-          input.current?.focus();
+        className="fragments-header-search-toggle"
+        aria-label="Search all snippets (/)"
+        aria-keyshortcuts="/"
+        aria-expanded={searchOpen}
+        onFocus={(event) => {
+          // Tabbing in opens it; focus handed back by Escape, or restored as
+          // the window regains focus (no previous element), does not.
+          if (!searchRestoring.current && event.relatedTarget) openSearch(event.currentTarget);
         }}
+        onClick={(event) => openSearch(event.currentTarget)}
       >
-        <X size={14} />
+        <Search size={16} />
       </button>
+      <div className="fragments-global-search">
+        <Search size={14} aria-hidden="true" />
+        <input
+          dir="auto"
+          ref={input}
+          role="combobox"
+          className="fragments-global-search-input"
+          aria-labelledby={labelId("globalSearch")}
+          aria-autocomplete="list"
+          aria-expanded={open && Boolean(query.trim())}
+          aria-controls={open && query.trim() ? "fragments-global-results" : undefined}
+          aria-activedescendant={
+            open && results[active] ? `fragments-global-result-${active}` : undefined
+          }
+          value={query}
+          onFocus={() => {
+            setOpen(true);
+            if (!searchOpen) openSearch(null);
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              setOpen(true);
+              setActive((current) => Math.min(current + 1, Math.max(results.length - 1, 0)));
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setActive((current) => Math.max(current - 1, 0));
+            } else if (event.key === "Home" && results.length) {
+              event.preventDefault();
+              setActive(0);
+            } else if (event.key === "End" && results.length) {
+              event.preventDefault();
+              setActive(results.length - 1);
+            } else if (event.key === "Enter" && !event.nativeEvent.isComposing && results[active]) {
+              event.preventDefault();
+              select(results[active].path);
+            } else if (event.key === "Escape") {
+              // Combobox Escape: close the list, then clear the query, then leave.
+              event.stopPropagation();
+              if (open && query.trim()) setOpen(false);
+              else if (query) setQuery("");
+              else closeSearch(true);
+            }
+          }}
+          placeholder="Search titles and tags…"
+        />
+        <button
+          type="button"
+          className={query ? "" : "is-empty"}
+          aria-label="Clear global search"
+          disabled={!query}
+          onClick={() => {
+            setQuery("");
+            input.current?.focus();
+          }}
+        >
+          <X size={14} />
+        </button>
+      </div>
       {open && query.trim() && (
         <div
           className="fragments-global-results"
@@ -3825,9 +3915,6 @@ function EditorToolbar({
   }, [selectedItem?.title, selectedItem?.path, creationRevision]);
   return (
     <header className="fragments-editor-header">
-      {/* First in the DOM, as it is drawn first (above the title) in all but
-          the widest layout, where it sits centred. */}
-      <GlobalSearch />
       <button
         className="fragments-back"
         aria-label="Back to snippet list"
@@ -3891,6 +3978,9 @@ function EditorToolbar({
               }}
             />
             <small title={selectedItem.path}>{selectedItem.collection || "All snippets"}</small>
+            {/* After the title, as drawn: an icon at the end of the title's
+                column that opens over that column. */}
+            <GlobalSearch />
           </div>
           <button
             className={selectedItem.starred ? "fragments-star starred" : "fragments-star"}
@@ -3945,6 +4035,7 @@ function EditorToolbar({
           <div className="fragments-title-wrap">
             <strong>Fragments</strong>
             <small>All snippets</small>
+            <GlobalSearch />
           </div>
         </>
       )}

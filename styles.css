@@ -1073,22 +1073,30 @@
     border-left: 0;
   }
 }
+/* The title's column ends in the header search's icon; the opened search
+   covers the column, so the toolbar never moves. */
 .fragments-title-wrap {
-  display: flex;
+  position: relative;
+  display: grid;
   flex: 1;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
   min-width: 0;
-  max-width: calc(50% - 175px);
   margin-right: auto;
 }
-.fragments-title-wrap strong {
+.fragments-title-wrap > .fragments-header-search {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.fragments-title-wrap > strong {
   font-size: var(--frag-fs-title);
   font-weight: 600;
 }
 /* The title reads as text until pointed at or focused: a quiet field fill on
    hover, the fill plus a 1 px accent ring on focus, with room around the
    letters. The negative margin keeps the text on the column edge. */
-.fragments-title-wrap input {
+.fragments-title-wrap > input {
   width: calc(100% + 6px);
   min-width: 0;
   /* Shows where a long title is cut while the field is not being edited. */
@@ -1103,36 +1111,63 @@
   font-weight: 600;
 }
 @media (hover: hover) and (pointer: fine) {
-  .fragments-title-wrap input:hover {
+  .fragments-title-wrap > input:hover {
     background: var(--frag-control-hover);
   }
 }
-.fragments-app .fragments-title-wrap input:focus-visible {
+.fragments-app .fragments-title-wrap > input:focus-visible {
   outline: 0;
   background: var(--frag-control);
   box-shadow: 0 0 0 1px var(--frag-focus);
 }
-.fragments-title-wrap small {
+.fragments-title-wrap > small {
   color: var(--frag-subtle);
   font-size: var(--frag-fs-meta);
 }
-/* The results open over the toolbar: positioned buttons (touch hit areas, the
-   Copy morph, the Back arrow's rotation) would otherwise paint above them. */
+.fragments-header-search > .fragments-header-search-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: var(--frag-radius);
+  color: var(--frag-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fragments-header-search > .fragments-header-search-toggle:hover {
+    background: var(--frag-control-hover);
+    color: var(--frag-accent);
+  }
+}
+/* The covered title stays focusable (Shift+Tab from the field reaches it and
+   closes the search), but nothing of it shows around the field. */
+.fragments-title-wrap:has(> .fragments-header-search.is-open) > :is(input, strong, small) {
+  opacity: 0;
+}
+.fragments-header-search.is-open .fragments-header-search-toggle,
+.fragments-header-search:not(.is-open) .fragments-global-search {
+  display: none;
+}
+/* The opened field and its results sit above the toolbar: positioned buttons
+   (touch hit areas, the Copy morph, the Back arrow's rotation) would otherwise
+   paint over them. */
 .fragments-global-search {
   position: absolute;
   z-index: 10;
-  left: 50%;
+  top: 50%;
+  inset-inline-start: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  width: clamp(210px, 18vw, 300px);
+  width: min(100%, 560px);
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--frag-control-line);
   border-radius: var(--frag-radius);
   background: var(--frag-bg);
   color: var(--frag-subtle);
-  transform: translateX(-50%);
+  transform: translateY(-50%);
 }
 .fragments-global-search:focus-within {
   border-color: var(--frag-accent);
@@ -1179,19 +1214,22 @@
 .fragments-global-search > button.is-empty {
   visibility: hidden;
 }
+/* Under the field, at least the field's width and up to 560 px, within the
+   editor pane. */
 .fragments-global-results {
   position: absolute;
-  top: calc(100% + 5px);
-  left: 50%;
-  width: min(560px, calc(100vw - 32px));
+  z-index: 10;
+  top: calc(50% + 23px);
+  inset-inline-start: 0;
+  width: max(100%, min(560px, calc(100cqi - 40px)));
   max-height: min(620px, 75vh);
+  overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--frag-popover-line);
   border-radius: var(--frag-radius-m);
   background: var(--frag-popover);
   box-shadow: var(--frag-shadow-popover);
   color: var(--frag-text);
-  transform: translateX(-50%);
 }
 .fragments-global-results-label {
   padding: 11px 13px 7px;
@@ -1720,6 +1758,7 @@
     .fragments-brand button,
     .fragments-search > button,
     .fragments-global-search > button,
+    .fragments-header-search-toggle,
     .fragments-mobile-bar button,
     .fragments-list-summary button,
     .fragments-editor-footer button,
@@ -1760,6 +1799,7 @@
     .fragments-brand button,
     .fragments-search > button,
     .fragments-global-search > button,
+    .fragments-header-search-toggle,
     .fragments-mobile-bar button,
     .fragments-small-dialog header button,
     .fragments-toast button
@@ -1793,7 +1833,7 @@
 .fragments-app :is(.fragments-filter-row, .fragments-mode-switch):has(button:focus-visible) button {
   transition-duration: 0s;
 }
-.fragments-app :is(.fragments-field :is(select, input), .fragments-title-wrap input) {
+.fragments-app :is(.fragments-field :is(select, input), .fragments-title-wrap > input) {
   transition:
     background-color var(--frag-dur-fast) ease,
     border-color var(--frag-dur-fast) ease;
@@ -2026,30 +2066,6 @@
   justify-self: center;
   text-transform: uppercase;
 }
-@media (max-width: 1400px) {
-  .fragments-editor-header {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 94px;
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
-  .fragments-title-wrap {
-    max-width: none;
-  }
-  .fragments-global-search {
-    position: relative;
-    left: auto;
-    flex: 1 1 100%;
-    width: 100%;
-    transform: none;
-  }
-  .fragments-global-results {
-    left: 0;
-    width: min(560px, 100%);
-    transform: none;
-  }
-}
 @media (max-width: 1000px) {
   .fragments-sidebar {
     flex-basis: 180px;
@@ -2132,11 +2148,16 @@
   .fragments-title-wrap {
     flex: 1 1 calc(100% - 48px);
   }
+  /* The title's column already spans the row up to the edge. */
+  .fragments-global-search,
+  .fragments-global-results {
+    width: 100%;
+  }
   .fragments-editor-header > button {
     min-height: 32px;
     padding: 5px;
   }
-  .fragments-title-wrap input {
+  .fragments-title-wrap > input {
     font-size: var(--frag-fs-title);
   }
   .fragments-highlight-editor pre,
@@ -2234,6 +2255,9 @@
 /* Back and the title share the first row; the toolbar wraps below. */
 .fragments-app[data-narrow="true"] .fragments-title-wrap {
   flex: 1 1 calc(100% - 48px);
+}
+.fragments-app[data-narrow="true"] :is(.fragments-global-search, .fragments-global-results) {
+  width: 100%;
 }
 
 /* Touch input needs 44 px targets. The mobile bar is its own row, so its

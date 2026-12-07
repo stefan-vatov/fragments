@@ -9,12 +9,17 @@ export interface KeyPress {
   shiftKey: boolean;
 }
 
-/** What a key press asks of the view: toggle Edit/Preview, or move to the next or previous pane. */
-export type ViewShortcut = "toggle-mode" | "next-pane" | "previous-pane";
+/**
+ * What a key press asks of the view: toggle Edit/Preview, move to the next or
+ * previous pane, or open the header search.
+ */
+export type ViewShortcut = "toggle-mode" | "next-pane" | "previous-pane" | "open-search";
 
 /**
- * Ctrl/Cmd+E toggles Edit and Preview; F6 and Shift+F6 cycle the panes.
- * Other modifiers leave the key to Obsidian and the system.
+ * Ctrl/Cmd+E toggles Edit and Preview; F6 and Shift+F6 cycle the panes; "/"
+ * opens the header search (Shift may be needed to type it on some layouts).
+ * Other modifiers leave the key to Obsidian and the system. Whether "/" was
+ * typed into a field is for the caller to check.
  */
 export function viewShortcut(press: KeyPress): Option.Option<ViewShortcut> {
   const command = press.ctrlKey || press.metaKey;
@@ -22,6 +27,7 @@ export function viewShortcut(press: KeyPress): Option.Option<ViewShortcut> {
     return Option.some("toggle-mode");
   if (press.key === "F6" && !command && !press.altKey)
     return Option.some(press.shiftKey ? "previous-pane" : "next-pane");
+  if (press.key === "/" && !command && !press.altKey) return Option.some("open-search");
   return Option.none();
 }
 

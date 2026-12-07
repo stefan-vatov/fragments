@@ -19,7 +19,7 @@ class ResizeObserverStub {
 const note = `---\ntitle: Note\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\nBody.\n`;
 
 describe("editor header order", () => {
-  it("puts the header search before the title, as it is drawn", async () => {
+  it("puts the title first and the header search after it, as they are drawn", async () => {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
     document.body.replaceChildren();
     const { app, addFile } = createTestVault();
@@ -45,11 +45,14 @@ describe("editor header order", () => {
     const order = [...header.querySelectorAll("input, button")].map(
       (control) => accessibleName(control) ?? control.textContent,
     );
-    expect(order.slice(0, 4)).toEqual([
-      "Search all snippets by title or tag",
-      "Clear global search",
+    // The opened field and its clear button replace the search's button.
+    expect(order.slice(0, 6)).toEqual([
       "Back to snippet list",
       "Snippet title",
+      "Search all snippets (/)",
+      "Search all snippets by title or tag",
+      "Clear global search",
+      "Star",
     ]);
     await act(async () => root.unmount());
   });

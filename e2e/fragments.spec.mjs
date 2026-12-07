@@ -157,6 +157,8 @@ test("body search stays scoped and global title or tag search crosses collection
   await search(app).fill("qa-global");
   await expect(app.getByText("No snippets match “qa-global”", { exact: true })).toBeVisible();
   await search(app).fill("saffron telescope");
+  // The header search is a button until opened.
+  await app.getByRole("button", { name: "Search all snippets (/)", exact: true }).click();
   const global = app.getByRole("combobox", {
     name: "Search all snippets by title or tag",
     exact: true,
@@ -185,6 +187,7 @@ test("body search stays scoped and global title or tag search crosses collection
     .toContain("Draft follows the out-of-filter file.");
   await expect(search(app)).toHaveValue("saffron telescope");
   await expect(row(app, "Playwright desk")).toBeVisible();
+  await app.getByRole("button", { name: "Search all snippets (/)", exact: true }).click();
   await global.fill("Playwright desk");
   await results.getByRole("option", { name: /Playwright desk/ }).click();
   await expect(title(app)).toHaveValue("Playwright desk");
