@@ -18,8 +18,8 @@ import {
 import { flushSync } from "react-dom";
 import { Component, MarkdownRenderer, Notice, Platform, TFile, type App } from "obsidian";
 import {
+  ArrowUpDown,
   Blocks,
-  ChevronDown,
   ChevronRight,
   Clock3,
   Copy,
@@ -1976,6 +1976,7 @@ function ListPane() {
   const listIdentity = JSON.stringify([scope, tagFilter, query, sort]);
   // An empty result under an active filter is not an empty library.
   const filtering = Boolean(query.trim() || tagFilter || scope.kind !== "all");
+  const searching = Boolean(query.trim());
   return (
     <>
       <section
@@ -2052,11 +2053,19 @@ function ListPane() {
           </div>
           <div className="fragments-list-summary">
             <span aria-live="polite">{filtered.length.toLocaleString()} snippets</span>
+            {/* The visible value is part of the name ("Sort: Recent"). A query
+                ranks by relevance, so sorting is off while searching. */}
             <button
-              aria-label="Sort"
-              onClick={() => setSort(sort === "recent" ? "name" : "recent")}
+              className="fragments-sort"
+              aria-disabled={searching}
+              title={searching ? "Sorted by relevance while searching" : undefined}
+              onClick={() => {
+                if (!searching) setSort(sort === "recent" ? "name" : "recent");
+              }}
             >
-              {sort === "recent" ? "Recent" : "Name"} <ChevronDown size={11} />
+              <span className="fragments-sr-only">Sort: </span>
+              {searching ? "Best match" : sort === "recent" ? "Recent" : "Name"}
+              <ArrowUpDown size={11} aria-hidden="true" />
             </button>
           </div>
         </header>

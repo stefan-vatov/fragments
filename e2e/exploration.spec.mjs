@@ -119,7 +119,7 @@ test("filters, sort and combined search stay consistent", async ({ app }) => {
   await navigation(app)
     .getByRole("button", { name: /^All Snippets/ })
     .click();
-  const sort = app.getByRole("button", { name: "Sort", exact: true });
+  const sort = app.getByRole("button", { name: /^Sort: / });
   if ((await sort.textContent()).includes("Recent")) await sort.click();
   await expect(sort).toContainText("Name");
   await expect
@@ -775,7 +775,7 @@ test("external creates appear and sort mode survives a reload", async ({ app, se
     );
   }, libraryRoot);
   await expect(row(app, "External New")).toBeVisible();
-  const sort = app.getByRole("button", { name: "Sort", exact: true });
+  const sort = app.getByRole("button", { name: /^Sort: / });
   if ((await sort.textContent()).includes("Recent")) await sort.click();
   await expect(sort).toContainText("Name");
   await session.host.evaluate(async () => {
@@ -783,7 +783,7 @@ test("external creates appear and sort mode survives a reload", async ({ app, se
     await app.plugins.enablePlugin("fragments");
   });
   const reopened = await session.openFragments();
-  await expect(reopened.getByRole("button", { name: "Sort", exact: true })).toContainText("Name");
+  await expect(reopened.getByRole("button", { name: /^Sort: / })).toContainText("Name");
 });
 
 test("an open preview refreshes on external edits", async ({ app, session }) => {
@@ -999,7 +999,7 @@ test("creating a collection with the button creates the folder", async ({ app, s
 });
 
 test("editing a note moves it to the top of Recent", async ({ app }) => {
-  const sort = app.getByRole("button", { name: "Sort", exact: true });
+  const sort = app.getByRole("button", { name: /^Sort: / });
   if ((await sort.textContent()).includes("Name")) await sort.click();
   await expect(sort).toContainText("Recent");
   await choose(app, "Playwright conflict");
@@ -1108,7 +1108,7 @@ test("the list tag chip filters the fragment list", async ({ app }) => {
 });
 
 test("rapid sort toggles stay consistent", async ({ app }) => {
-  const sort = app.getByRole("button", { name: "Sort", exact: true });
+  const sort = app.getByRole("button", { name: /^Sort: / });
   const start = (await sort.textContent()).includes("Recent") ? "Recent" : "Name";
   const other = start === "Recent" ? "Name" : "Recent";
   for (let index = 0; index < 5; index++) {

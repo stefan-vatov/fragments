@@ -46,6 +46,30 @@ describe("the fragment list", () => {
     const count = viewEl.querySelector(".fragments-list-summary span");
     expect(count?.getAttribute("aria-live")).toBe("polite");
     expect(count?.textContent ?? "").toContain("1 snippets");
+
+    // The sort control's name includes its visible value; it is off while a
+    // query ranks results by relevance.
+    const sort = viewEl.querySelector<HTMLButtonElement>(".fragments-sort") as HTMLButtonElement;
+    expect(sort.hasAttribute("aria-label")).toBe(false);
+    expect(sort.textContent).toBe("Sort: Recent");
+    await act(async () => sort.click());
+    expect(sort.textContent).toBe("Sort: Name");
+    const search = viewEl.querySelector<HTMLInputElement>(
+      'input[aria-label="Search fragments"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "no");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(sort.textContent).toBe("Sort: Best match");
+    expect(sort.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => sort.click());
+    expect(sort.textContent).toBe("Sort: Best match");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(sort.textContent).toBe("Sort: Name");
     await act(async () => root.unmount());
   });
 });
