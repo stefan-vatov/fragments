@@ -1,3 +1,28 @@
+## [1.8.1](https://github.com/stefan-vatov/fragments/compare/1.8.0...1.8.1) (2026-12-07)
+
+### Bug Fixes
+
+- **a11y:** keep the copied label swap out of live regions ([d73f926](https://github.com/stefan-vatov/fragments/commit/d73f9267e110344dd426cd85400d8f86623601b8))
+- **a11y:** keep the highlight overlay out of the tab order ([f930301](https://github.com/stefan-vatov/fragments/commit/f930301a421bbe747be1b699031a47168dbdbb48))
+- **a11y:** return focus when the toast is dismissed ([c2a350f](https://github.com/stefan-vatov/fragments/commit/c2a350f247c9ceb243e3872a1381a7825246be4d))
+- **copy:** explain file errors in plain words with a next step ([1a3827b](https://github.com/stefan-vatov/fragments/commit/1a3827bb8a29935f5229d938840cbe42e969c795))
+- **copy:** one wording for refused collection names ([d7f653e](https://github.com/stefan-vatov/fragments/commit/d7f653eb463f7e1fb8f9302e8328541658276845))
+- **copy:** pluralise counts and show friendly relative times ([c2bf64c](https://github.com/stefan-vatov/fragments/commit/c2bf64c6e621d8f9cd7f2b03af868a8174f4a49d))
+- **copy:** say "1 more tag" for a single hidden tag ([db53bdc](https://github.com/stefan-vatov/fragments/commit/db53bdcc8bf6a7aee38cf6c412448e3c5d703854))
+- **copy:** use sentence case for interface labels ([e0af182](https://github.com/stefan-vatov/fragments/commit/e0af1829c895309b14a758b6ca756a093b6c40b2))
+- **copy:** use the list's noun in its empty library state ([cdcc674](https://github.com/stefan-vatov/fragments/commit/cdcc674c27e49fb2ccfd32000a3b2843d6190f23))
+- **editor:** confirm ctrl s on a fragment that is already saved ([124897b](https://github.com/stefan-vatov/fragments/commit/124897b381c30fe9bfd73daddb83c85c0378b8a3))
+- **editor:** give the toast its own row in the editor column ([51f4588](https://github.com/stefan-vatov/fragments/commit/51f4588579809db18a4f50f6378369d242617164))
+- **list:** start a glide from where the row is drawn ([60e596f](https://github.com/stefan-vatov/fragments/commit/60e596f15d6348c10c78bc478841f87c2d40e3c0))
+- **mobile:** enlarge sort and new collection tap areas ([102888d](https://github.com/stefan-vatov/fragments/commit/102888d5478b8c285b710bf2381d0372b04443f3))
+- **mobile:** open the command palette from the single-pane bar ([a8125d0](https://github.com/stefan-vatov/fragments/commit/a8125d0af80583f364afcf46cf7a85e6bea8315c))
+- **motion:** snap chips and the edit/preview switch from the keyboard ([1b0c2ac](https://github.com/stefan-vatov/fragments/commit/1b0c2ac6b64cb91dfabd40dc04312e8cf8c724a1))
+- **palette:** label filtered results and show an empty state ([6e4c7d5](https://github.com/stefan-vatov/fragments/commit/6e4c7d520687fdc3bc3fab0b40a407c1ba866b66))
+- **search:** keep global results above the editor toolbar ([42ff6be](https://github.com/stefan-vatov/fragments/commit/42ff6bec432ade93ebe2afe97ffeed83f402f496))
+- **search:** keep highlighted matches at 4.5:1 on tinted rows ([31fb7db](https://github.com/stefan-vatov/fragments/commit/31fb7db92fe684e2edc68b98587cc4f1d627559f))
+- **search:** mark tag hits in the header search results ([a69aebe](https://github.com/stefan-vatov/fragments/commit/a69aebe332843d63ae43749cd963e93e67f63bf0))
+- **search:** name the query when the header search finds nothing ([62b1c09](https://github.com/stefan-vatov/fragments/commit/62b1c0900a856fc87c3032851d34258abf2ef7f5))
+
 # [1.8.0](https://github.com/stefan-vatov/fragments/compare/1.7.0...1.8.0) (2026-12-07)
 
 ### Bug Fixes
