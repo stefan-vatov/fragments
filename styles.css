@@ -108,7 +108,13 @@
   --frag-panel: var(--background-primary-alt);
   --frag-editor: var(--background-primary);
   --frag-popover: var(--modal-background, var(--background-primary));
-  --frag-popover-line: var(--modal-border-color, var(--background-modifier-border-hover));
+  /* Popover, dialog and banner edges: nudged toward muted text like field
+     edges, so each keeps 3:1 against its own fill and the page behind it. */
+  --frag-popover-line: color-mix(
+    in oklab,
+    var(--text-muted) 65%,
+    var(--modal-border-color, var(--background-modifier-border-hover))
+  );
   --frag-code-block: var(--code-background);
   --frag-line: var(--background-modifier-border);
   --frag-line-soft: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
@@ -2340,7 +2346,7 @@
   gap: 8px;
   margin: 12px 20px 0;
   padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--frag-danger) 40%, transparent);
+  border: 1px solid var(--frag-danger);
   border-radius: var(--frag-radius-m);
   background: var(--frag-panel);
   color: var(--frag-text);
