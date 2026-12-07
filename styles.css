@@ -10,7 +10,10 @@
    user picks, even one as light (or, in dark themes, as dark) as the page.
    Light themes cap the lightness; dark themes raise it to a floor. The accent
    is Obsidian's --interactive-accent, so a theme that sets only that is
-   followed. The host
+   followed. A fixed lightness bound cannot know the page, so the clamped
+   colour (and each syntax colour) is then mixed a little toward the theme's
+   own text colour, which keeps 4.5:1 on tinted, sepia and off-black pages
+   too. The host
    holds a colour-mix fallback for engines without relative colour syntax: the
    registered property drops the vivid value on .fragments-app at computed-value
    time and inherits this one. */
@@ -18,6 +21,7 @@
   --frag-accent-text-min-l: 0;
   --frag-accent-text-max-l: 0.47;
   --frag-accent-share: 35%;
+  --frag-legible-share: 78%;
   --frag-code-min-l: 0;
   --frag-code-max-l: 0.52;
   --frag-code-comment: var(--code-comment);
@@ -128,9 +132,14 @@
   --frag-danger: color-mix(in oklab, var(--text-error) 85%, var(--text-normal));
   /* The accent is used as a fill, bar, ring or icon, and for link-like
      actions; titles and labels keep the text colour. */
-  --frag-accent-text: oklch(
-    from var(--interactive-accent)
-      clamp(var(--frag-accent-text-min-l), l, var(--frag-accent-text-max-l)) c h
+  --frag-accent-text: color-mix(
+    in oklab,
+    oklch(
+        from var(--interactive-accent)
+          clamp(var(--frag-accent-text-min-l), l, var(--frag-accent-text-max-l)) c h
+      )
+      var(--frag-legible-share),
+    var(--text-normal)
   );
   --frag-accent: var(--frag-accent-text);
   --frag-accent-hover: color-mix(in srgb, var(--frag-accent-text) 85%, var(--frag-text));
@@ -160,38 +169,69 @@
   --frag-shadow-popover: var(--shadow-s);
   --frag-shadow-modal: var(--shadow-l);
   --frag-code: var(--code-normal);
-  /* Syntax colours: Obsidian's code tokens with the lightness clamped like
-     accent text, so each keeps 4.5:1 on the editor (Obsidian's light comment
-     and function colours are about 2:1 on white). */
-  --frag-code-comment: oklch(
-    from var(--code-comment) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  /* Syntax colours: Obsidian's code tokens with the lightness clamped and
+     mixed toward the text colour like accent text, so each keeps 4.5:1 on the
+     editor (Obsidian's light comment and function colours are about 2:1 on
+     white). */
+  --frag-code-comment: color-mix(
+    in oklab,
+    oklch(from var(--code-comment) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-keyword: oklch(
-    from var(--code-keyword) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-keyword: color-mix(
+    in oklab,
+    oklch(from var(--code-keyword) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-string: oklch(
-    from var(--code-string) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-string: color-mix(
+    in oklab,
+    oklch(from var(--code-string) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-value: oklch(
-    from var(--code-value) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-value: color-mix(
+    in oklab,
+    oklch(from var(--code-value) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-function: oklch(
-    from var(--code-function) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-function: color-mix(
+    in oklab,
+    oklch(from var(--code-function) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-property: oklch(
-    from var(--code-property) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-property: color-mix(
+    in oklab,
+    oklch(from var(--code-property) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-important: oklch(
-    from var(--code-important) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-important: color-mix(
+    in oklab,
+    oklch(from var(--code-important) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-tag: oklch(
-    from var(--code-tag) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-tag: color-mix(
+    in oklab,
+    oklch(from var(--code-tag) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-operator: oklch(
-    from var(--code-operator) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-operator: color-mix(
+    in oklab,
+    oklch(from var(--code-operator) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
-  --frag-code-punctuation: oklch(
-    from var(--code-punctuation) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  --frag-code-punctuation: color-mix(
+    in oklab,
+    oklch(from var(--code-punctuation) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h)
+      var(--frag-legible-share),
+    var(--text-normal)
   );
   /* Radii from Obsidian: controls, popovers, then dialogs. */
   --frag-radius: var(--radius-s);
