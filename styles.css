@@ -527,10 +527,13 @@
 }
 .fragments-scratchpad-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  /* The conflict actions wrap below the title and status when the pad is
+     narrow, instead of running past its edge. */
+  gap: 4px 12px;
   min-height: 44px;
-  padding: 0 20px;
+  padding: 6px 20px;
   border-bottom: 1px solid var(--frag-line);
 }
 .fragments-scratchpad-header strong {
@@ -542,6 +545,12 @@
   color: var(--frag-subtle);
   font-size: 11px;
   white-space: nowrap;
+}
+/* The two conflict actions wrap together, never one per row. */
+.fragments-scratchpad-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
 }
 .fragments-scratchpad-header button {
   height: 28px;

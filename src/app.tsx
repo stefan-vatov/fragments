@@ -2028,14 +2028,14 @@ function Scratchpad({
           {scratchpadStatusText[status]}
         </span>
         {(status === "conflict" || status === "error") && (
-          <>
+          <div className="fragments-scratchpad-actions">
             <button type="button" onClick={() => void copyText()}>
               Copy text
             </button>
             <button type="button" onClick={onReload}>
               Reload from disk
             </button>
-          </>
+          </div>
         )}
       </header>
       <textarea
