@@ -8,6 +8,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -720,6 +721,8 @@ function LanguageInput({
 function ResultRow({
   item,
   position,
+  count,
+  idPrefix,
   rowHeight,
   isSelected,
   tabbable,
@@ -729,6 +732,8 @@ function ResultRow({
 }: {
   item: Fragment;
   position: number;
+  count: number;
+  idPrefix: string;
   rowHeight: number;
   isSelected: boolean;
   tabbable: boolean;
@@ -736,26 +741,35 @@ function ResultRow({
   open: (path: string) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, position: number) => void;
 }) {
+  // Only a window of rows exists in the DOM: the set size and position tell a
+  // screen reader where this row sits in the whole list. The name is the title;
+  // tags and age are its description.
+  const id = `${idPrefix}-${position}`;
   return (
     <button
       data-path={item.path}
       role="option"
       aria-selected={isSelected}
+      aria-setsize={count}
+      aria-posinset={position + 1}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-meta`}
       className={`fragments-result ${isSelected ? "is-selected" : ""}`}
-      aria-current={isSelected ? "true" : undefined}
       tabIndex={tabbable ? 0 : -1}
       style={{ top: position * rowHeight }}
       onClick={() => open(item.path)}
       onKeyDown={(event) => onKeyDown(event, position)}
     >
       <span className="fragments-result-title">
-        <span className="fragments-result-name">{item.title}</span>
+        <span className="fragments-result-name" id={`${id}-title`}>
+          {item.title}
+        </span>
         {item.starred && <Star size={12} fill="currentColor" />}
       </span>
       <span className="fragments-result-preview">
         {item.preview || (indexing(item.path) ? "Indexing…" : "No content yet")}
       </span>
-      <span className="fragments-result-meta">
+      <span className="fragments-result-meta" id={`${id}-meta`}>
         <span>
           {item.tags.slice(0, 2).map((tag) => (
             <small key={tag}>#{tag}</small>
@@ -800,6 +814,7 @@ function VirtualList({
   indexing: (path: string) => boolean;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
+  const idPrefix = `fragments-row${useId().replace(/:/g, "")}`;
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(600);
   // The row the last navigation key moved to. Focus follows a frame later, so a
@@ -904,6 +919,8 @@ function VirtualList({
               key={item.path}
               item={item}
               position={position}
+              count={items.length}
+              idPrefix={idPrefix}
               rowHeight={rowHeight}
               isSelected={position === selectedIndex}
               tabbable={position === tabStop}

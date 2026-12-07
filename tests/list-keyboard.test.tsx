@@ -183,6 +183,31 @@ describe("the list's tab stop while it scrolls", () => {
     await act(async () => root.unmount());
   });
 
+  it("names options by title and gives their place in the whole list", async () => {
+    const { root, viewEl } = await mountMany(40);
+    const rows = [...viewEl.querySelectorAll<HTMLElement>(".fragments-result")];
+    // Only a window of the 40 rows is rendered.
+    expect(rows.length).toBeLessThan(40);
+    const row = rows[2] as HTMLElement;
+    expect(row.getAttribute("aria-setsize")).toBe("40");
+    expect(row.getAttribute("aria-posinset")).toBe("3");
+    const text = (ids: string | null): string =>
+      (ids ?? "")
+        .split(" ")
+        .map((id) => viewEl.ownerDocument.getElementById(id)?.textContent ?? "")
+        .join(" ");
+    expect(text(row.getAttribute("aria-labelledby"))).toBe("Note 02");
+    expect(text(row.getAttribute("aria-describedby"))).toMatch(/ago$/);
+    expect(row.hasAttribute("aria-current")).toBe(false);
+    await act(async () => {
+      row.click();
+      await tick(10);
+    });
+    expect(row.getAttribute("aria-selected")).toBe("true");
+    expect(row.hasAttribute("aria-current")).toBe(false);
+    await act(async () => root.unmount());
+  });
+
   it("forwards focus from the scroller to a row", async () => {
     const { root, viewEl, list } = await mountMany(10);
     expect(list.tabIndex).toBe(-1);
