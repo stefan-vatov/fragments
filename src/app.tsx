@@ -1691,7 +1691,9 @@ function usePaneFocus(pane: "nav" | "list" | "editor", view: FragmentsView, narr
         ? (view.containerEl.querySelector<HTMLElement>(".fragments-result.is-selected") ??
           view.containerEl.querySelector<HTMLElement>('input[aria-label="Search fragments"]'))
         : view.containerEl.querySelector<HTMLElement>(
-            pane === "nav" ? ".fragments-navigation button" : 'input[aria-label="Fragment title"]',
+            pane === "nav"
+              ? '.fragments-navigation button[tabindex="0"]'
+              : 'input[aria-label="Fragment title"]',
           );
     element?.focus();
   }, [pane, view, narrow]);
@@ -1757,6 +1759,25 @@ function MobileBar() {
   );
 }
 
+// The navigation is one tab stop: the current scope's row (or All Snippets when
+// that row is not shown). Arrow keys, Home and End move between its controls.
+const moveInGroup = (event: React.KeyboardEvent<HTMLElement>): void => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("button")];
+  const position = controls.findIndex((control) => control === event.target);
+  if (position < 0) return;
+  const key =
+    event.key === "ArrowRight" ? "ArrowDown" : event.key === "ArrowLeft" ? "ArrowUp" : event.key;
+  if (key === "PageDown" || key === "PageUp") return;
+  Option.match(listKeyTarget(key, position, controls.length, 1), {
+    onNone: () => undefined,
+    onSome: (target) => {
+      event.preventDefault();
+      controls[target]?.focus();
+    },
+  });
+};
+
 function SidebarPane() {
   const {
     mobilePane,
@@ -1771,6 +1792,14 @@ function SidebarPane() {
     tags,
     plugin,
   } = useAppContext();
+  const collections = library.collections();
+  const shown =
+    scope.kind === "collection"
+      ? collections.includes(scope.value ?? "")
+      : scope.kind === "tag"
+        ? tags.some(([tag]) => tag === scope.value)
+        : true;
+  const stop = (current: boolean, all = false): number => ((shown ? current : all) ? 0 : -1);
   return (
     <>
       <aside className={`fragments-sidebar ${mobilePane === "nav" ? "mobile-active" : ""}`}>
@@ -1794,11 +1823,16 @@ function SidebarPane() {
         >
           <Plus size={15} /> New Snippet
         </button>
-        <nav className="fragments-navigation" aria-label="Fragments navigation">
+        <nav
+          className="fragments-navigation"
+          aria-label="Fragments navigation"
+          onKeyDown={moveInGroup}
+        >
           <h2 className="fragments-section-label">Quick Access</h2>
           <button
             className={scope.kind === "all" ? "active" : ""}
             aria-current={scope.kind === "all" ? "true" : undefined}
+            tabIndex={stop(scope.kind === "all", true)}
             onClick={() => selectScope({ kind: "all" })}
           >
             <Blocks size={14} />
@@ -1807,6 +1841,7 @@ function SidebarPane() {
           </button>
           <button
             className={scope.kind === "starred" ? "active" : ""}
+            tabIndex={stop(scope.kind === "starred")}
             onClick={() => selectScope({ kind: "starred" })}
           >
             <Star size={14} />
@@ -1815,6 +1850,7 @@ function SidebarPane() {
           </button>
           <button
             className={scope.kind === "recent" ? "active" : ""}
+            tabIndex={stop(scope.kind === "recent")}
             onClick={() => selectScope({ kind: "recent" })}
           >
             <Clock3 size={14} />
@@ -1828,18 +1864,20 @@ function SidebarPane() {
             <button
               title="New collection"
               aria-label="New collection"
+              tabIndex={-1}
               onClick={() => setDialog("collection")}
             >
               <Plus size={14} />
             </button>
           </div>
-          {library.collections().map((collection) => (
+          {collections.map((collection) => (
             <button
               key={collection}
               className={scope.kind === "collection" && scope.value === collection ? "active" : ""}
               aria-current={
                 scope.kind === "collection" && scope.value === collection ? "true" : undefined
               }
+              tabIndex={stop(scope.kind === "collection" && scope.value === collection)}
               onClick={() => selectScope({ kind: "collection", value: collection })}
             >
               <Folder size={14} />
@@ -1863,6 +1901,7 @@ function SidebarPane() {
               key={tag}
               className={scope.kind === "tag" && scope.value === tag ? "active" : ""}
               aria-current={scope.kind === "tag" && scope.value === tag ? "true" : undefined}
+              tabIndex={stop(scope.kind === "tag" && scope.value === tag)}
               onClick={() => selectScope({ kind: "tag", value: tag })}
             >
               <Tag size={13} />

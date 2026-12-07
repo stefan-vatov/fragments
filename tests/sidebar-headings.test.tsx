@@ -45,6 +45,40 @@ describe("sidebar section labels", () => {
       (element) => element.textContent,
     );
     expect(headings).toEqual(["Quick Access", "Collections", "Tags"]);
+
+    // One tab stop: the current scope. Arrows, Home and End move inside.
+    const buttons = (): HTMLButtonElement[] => [
+      ...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-navigation button"),
+    ];
+    const stops = (): string[] =>
+      buttons()
+        .filter((button) => button.tabIndex === 0)
+        .map((button) => button.textContent ?? "");
+    expect(stops()).toEqual(["All Snippets1"]);
+    const press = async (key: string): Promise<void> => {
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+        );
+      });
+    };
+    await act(async () => buttons()[0]?.focus());
+    await press("ArrowDown");
+    expect(document.activeElement?.textContent).toBe("Starred0");
+    await press("End");
+    expect(document.activeElement).toBe(buttons().at(-1));
+    await press("Home");
+    expect(document.activeElement).toBe(buttons()[0]);
+    await press("ArrowUp");
+    expect(document.activeElement).toBe(buttons()[0]);
+    // The section's + button is reachable with the arrows, not with Tab.
+    const add = viewEl.querySelector<HTMLButtonElement>('button[aria-label="New collection"]');
+    expect(add?.tabIndex).toBe(-1);
+    await act(async () => {
+      buttons()[1]?.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(stops()).toEqual(["Starred0"]);
     await act(async () => root.unmount());
   });
 });
