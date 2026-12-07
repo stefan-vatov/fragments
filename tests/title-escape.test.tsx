@@ -56,6 +56,25 @@ describe("title field", () => {
 
     expect((input as HTMLInputElement).value).toBe("Alpha");
     expect([...vault.files.keys()]).toEqual(["Fragments/Alpha.md"]);
+    // Escape cancels the edit in place; it does not drop focus to <body>.
+    expect(document.activeElement).toBe(input);
+    await act(async () => root.unmount());
+  });
+
+  it("commits on Enter and moves focus to the fragment text", async () => {
+    const { root, viewEl, vault } = await mount();
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    await act(async () => {
+      input?.focus();
+      (input as HTMLInputElement).value = "Beta";
+      input?.dispatchEvent(enter);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    // Focus moves into the text during the keydown; its default would type a newline.
+    expect(enter.defaultPrevented).toBe(true);
+    expect([...vault.files.keys()]).toEqual(["Fragments/Beta.md"]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Fragment text");
     await act(async () => root.unmount());
   });
 });

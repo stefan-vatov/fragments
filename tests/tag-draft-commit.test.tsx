@@ -87,4 +87,59 @@ describe("tag edits across a selection change", () => {
     expect(viewEl.querySelector('input[aria-label="Edit tags"]')).toBeNull();
     await act(async () => root.unmount());
   });
+
+  it("returns focus to the add-tag button after Enter or Escape", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const vault = createTestVault();
+    vault.addFile("Fragments/Alpha.md", note("Alpha"), 1_000);
+    const library = new FragmentLibrary(vault.app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app: vault.app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await tick();
+    });
+    const addTag = (): HTMLButtonElement | undefined =>
+      [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent === "+ tag",
+      );
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    for (const [key, value] of [
+      ["Enter", "studio"],
+      ["Escape", "abandoned"],
+    ] as const) {
+      await act(async () => {
+        addTag()?.click();
+        await tick();
+      });
+      const tagInput = viewEl.querySelector<HTMLInputElement>('input[aria-label="Edit tags"]');
+      expect(document.activeElement).toBe(tagInput);
+      const press = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      await act(async () => {
+        setter?.call(tagInput, value);
+        tagInput?.dispatchEvent(new Event("input", { bubbles: true }));
+        tagInput?.dispatchEvent(press);
+        await tick(60);
+      });
+      // Enter's default would otherwise press the button focus just moved to.
+      if (key === "Enter") expect(press.defaultPrevented).toBe(true);
+      expect(viewEl.querySelector('input[aria-label="Edit tags"]')).toBeNull();
+      expect(document.activeElement).toBe(addTag());
+    }
+    const written = vault.files.get("Fragments/Alpha.md")?.text ?? "";
+    expect(written).toContain("studio");
+    expect(written).not.toContain("abandoned");
+    await act(async () => root.unmount());
+  });
 });

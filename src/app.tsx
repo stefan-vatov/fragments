@@ -44,7 +44,7 @@ import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
 import { indexFragments, matchScore, searchFragments, type SearchScope } from "./search";
 import { paintText } from "./overlay";
-import { focusFirst, focusLost } from "./focus";
+import { focusFirst, focusLost, useFocusAfterRender } from "./focus";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -642,6 +642,14 @@ function LanguageInput({
     },
     [item.language, item.path, library],
   );
+  // A committed pick changes the language under the focused field; keep the
+  // field (remounting it would drop focus) and follow outside changes only
+  // while the user is not editing it.
+  useEffect(() => {
+    const input = ref.current;
+    if (input && input === input.ownerDocument.activeElement) return;
+    setText(languageLabel(item.language));
+  }, [item.language]);
   useEffect(() => {
     if (!ref.current) return undefined;
     const suggest = new LanguageSuggest(plugin.app, ref.current, (choice) => {
@@ -2246,6 +2254,8 @@ function EditorToolbar({
     trash,
   } = useAppContext();
   const titleInput = useRef<HTMLInputElement>(null);
+  // Enter committed the title: focus must land somewhere after the rename.
+  const titleCommitted = useRef(false);
   const focusedCreation = useRef(creationRevision);
   useLayoutEffect(() => {
     if (creating || focusedCreation.current === creationRevision || !titleInput.current) return;
@@ -2284,20 +2294,37 @@ function EditorToolbar({
               onFocus={clearTitleRejected}
               onBlur={(event) => {
                 const input = event.currentTarget;
+                const committed = titleCommitted.current;
+                titleCommitted.current = false;
+                const pane = input.closest(".fragments-editor-pane");
                 void rename(input.value).then((renamed) => {
                   // The field is uncontrolled, so a rejected rename would keep
                   // showing text the fragment never received.
                   if (!renamed && input.isConnected) input.value = selectedItem.title;
+                  // Enter moves on to the fragment text once the rename has
+                  // settled: keys typed while the note moves would be dropped.
+                  // Without a text (Preview) the title keeps focus.
+                  if (!committed || !focusLost(input.ownerDocument)) return;
+                  focusFirst(
+                    () => pane?.querySelector<HTMLElement>('[aria-label="Fragment text"]'),
+                    () => titleInput.current,
+                  );
                 });
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing)
-                  event.currentTarget.blur();
+                const input = event.currentTarget;
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  // Commit through blur; focus then moves to the fragment text.
+                  // An unchanged title settles at once, so focus can land there
+                  // before this key's default would type a newline into it.
+                  event.preventDefault();
+                  titleCommitted.current = true;
+                  input.blur();
+                }
                 if (event.key === "Escape") {
-                  // Cancel the edit: restore the committed title, then blur so the
-                  // field does not keep the abandoned text (rename() sees no change).
-                  event.currentTarget.value = selectedItem.title;
-                  event.currentTarget.blur();
+                  // Cancel the edit in place: restore the committed title and
+                  // keep focus (a later blur sees no change to rename).
+                  input.value = selectedItem.title;
                   event.stopPropagation();
                 }
               }}
@@ -2420,6 +2447,8 @@ function EditorPane() {
     reloadScratchpad,
   } = useScratchpad(library, library.scratchpadPath());
   const cancelTags = useRef(false);
+  const tagButton = useRef<HTMLButtonElement>(null);
+  const focusAfterRender = useFocusAfterRender();
   // The fragment the open tag editor belongs to; a selection change must commit
   // the draft to that fragment, not to the one replacing it.
   const tagTarget = useRef<string | null>(null);
@@ -2472,7 +2501,7 @@ function EditorPane() {
                     }}
                   />
                   <LanguageInput
-                    key={`${selectedItem.path}:${selectedItem.language}`}
+                    key={selectedItem.path}
                     item={selectedItem}
                     library={library}
                     plugin={plugin}
@@ -2496,10 +2525,17 @@ function EditorPane() {
                         onChange={(event) => setTagDraft(event.target.value)}
                         onBlur={finishTags}
                         onKeyDown={(event) => {
-                          if (event.key === "Enter" && !event.nativeEvent.isComposing)
+                          // The field unmounts when it closes; hand focus to the
+                          // button that replaces it instead of <body>.
+                          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                            // Without this the key would also press that button.
+                            event.preventDefault();
+                            focusAfterRender(() => tagButton.current);
                             event.currentTarget.blur();
+                          }
                           if (event.key === "Escape") {
                             cancelTags.current = true;
+                            focusAfterRender(() => tagButton.current);
                             event.currentTarget.blur();
                             event.stopPropagation();
                           }
@@ -2508,6 +2544,7 @@ function EditorPane() {
                       />
                     ) : (
                       <button
+                        ref={tagButton}
                         onClick={() => {
                           setTagDraft(selectedItem.tags.join(", "));
                           tagTarget.current = selectedItem.path;

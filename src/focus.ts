@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
 /** A lazily resolved focus candidate: the element may only exist after a render. */
 export type FocusTarget = () => HTMLElement | null | undefined;
 
@@ -19,3 +21,22 @@ export const focusFirst = (...targets: FocusTarget[]): boolean => {
 // the focused control left the DOM.
 export const focusLost = (doc: Document): boolean =>
   !doc.activeElement || doc.activeElement === doc.body;
+
+/**
+ * Focus a target after the render the current action triggers, for controls
+ * whose replacement only exists once that render commits.
+ */
+export function useFocusAfterRender(): (...targets: FocusTarget[]) => void {
+  const queued = useRef<FocusTarget[] | null>(null);
+  const [request, setRequest] = useState(0);
+  useEffect(() => {
+    const targets = queued.current;
+    if (!targets) return;
+    queued.current = null;
+    focusFirst(...targets);
+  }, [request]);
+  return useCallback((...targets: FocusTarget[]) => {
+    queued.current = targets;
+    setRequest((current) => current + 1);
+  }, []);
+}
