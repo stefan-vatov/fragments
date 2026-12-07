@@ -60,6 +60,7 @@ import {
   matchingTag,
   matchRanges,
   paletteMatches,
+  paletteNewTitle,
   paletteStart,
   rowPreview,
   searchFragments,
@@ -1922,6 +1923,85 @@ function useAutoSelect({
   }, [selected, entries, filtered, filterKey, creating, library, setSelected, transitioning]);
 }
 
+// Creating a snippet opens it in Edit, in the current collection, with the
+// list's filters cleared so the new row is shown.
+function useCreateFragment({
+  library,
+  scope,
+  waitForMutations,
+  creationPending,
+  setCreating,
+  setCreationRevision,
+  setScope,
+  setQuery,
+  setTagFilter,
+  setSelected,
+  setMode,
+  setMobilePane,
+  setDialog,
+}: {
+  library: FragmentLibrary;
+  scope: SearchScope;
+  waitForMutations: () => Promise<void>;
+  creationPending: RefObject<boolean>;
+  setCreating: (creating: boolean) => void;
+  setCreationRevision: Dispatch<SetStateAction<number>>;
+  setScope: (scope: SearchScope) => void;
+  setQuery: (query: string) => void;
+  setTagFilter: (tag: string) => void;
+  setSelected: (path: string | null) => void;
+  setMode: (mode: "edit" | "preview") => void;
+  setMobilePane: (pane: MobilePane) => void;
+  setDialog: (dialog: Dialog) => void;
+}) {
+  // A snippet created with a title opens on its text; an untitled one on its
+  // title, ready to name.
+  const creationFocus = useRef<"title" | "text">("title");
+  const createFragment = useCallback(
+    async (title?: string) => {
+      if (creationPending.current) return;
+      creationPending.current = true;
+      setCreating(true);
+      await (async () => {
+        const result = await attempt(async () => {
+          await waitForMutations();
+          const collection = scope.kind === "collection" ? scope.value : "";
+          const path = await library.create(collection, title);
+          creationFocus.current = title === undefined ? "title" : "text";
+          setCreationRevision((current) => current + 1);
+          setScope(scope.kind === "collection" ? scope : { kind: "all" });
+          setQuery("");
+          setTagFilter("");
+          setSelected(path);
+          setMode("edit");
+          setMobilePane("editor");
+          setDialog(null);
+        });
+        if (Result.isFailure(result)) errorNotice(result.failure as Error);
+      })().finally(() => {
+        creationPending.current = false;
+        setCreating(false);
+      });
+    },
+    [
+      library,
+      scope,
+      waitForMutations,
+      creationPending,
+      setCreating,
+      setCreationRevision,
+      setScope,
+      setQuery,
+      setTagFilter,
+      setSelected,
+      setMode,
+      setMobilePane,
+      setDialog,
+    ],
+  );
+  return { createFragment, creationFocus };
+}
+
 function useController({ plugin, view, handle }: Props) {
   const library = plugin.library;
   const { entries, now } = useEntries(library);
@@ -1978,29 +2058,21 @@ function useController({ plugin, view, handle }: Props) {
     transitioning,
   });
 
-  const createFragment = useCallback(async () => {
-    if (creationPending.current) return;
-    creationPending.current = true;
-    setCreating(true);
-    await (async () => {
-      const result = await attempt(async () => {
-        await waitForMutations();
-        const path = await library.create(scope.kind === "collection" ? scope.value : "");
-        setCreationRevision((current) => current + 1);
-        setScope(scope.kind === "collection" ? scope : { kind: "all" });
-        setQuery("");
-        setTagFilter("");
-        setSelected(path);
-        setMode("edit");
-        setMobilePane("editor");
-        setDialog(null);
-      });
-      if (Result.isFailure(result)) errorNotice(result.failure as Error);
-    })().finally(() => {
-      creationPending.current = false;
-      setCreating(false);
-    });
-  }, [library, scope, waitForMutations]);
+  const { createFragment, creationFocus } = useCreateFragment({
+    library,
+    scope,
+    waitForMutations,
+    creationPending,
+    setCreating,
+    setCreationRevision,
+    setScope,
+    setQuery,
+    setTagFilter,
+    setSelected,
+    setMode,
+    setMobilePane,
+    setDialog,
+  });
 
   useEffect(() => {
     handle({
@@ -2054,7 +2126,7 @@ function useController({ plugin, view, handle }: Props) {
     setDialog,
   });
   const { paletteQuery, setPaletteQuery, paletteIndex, setPaletteIndex } = palette;
-  const { paletteItems, choosePalette } = palette;
+  const { paletteItems, choosePalette, newTitle } = palette;
   useDialogStateReset(
     dialog,
     setPaletteQuery,
@@ -2071,6 +2143,7 @@ function useController({ plugin, view, handle }: Props) {
     scope,
     selected,
     creationRevision,
+    creationFocus,
     creating,
     query,
     tagFilter,
@@ -2128,6 +2201,7 @@ function useController({ plugin, view, handle }: Props) {
     save,
     paletteItems,
     choosePalette,
+    newTitle,
     setPaletteQuery,
     setPaletteIndex,
     setNewCollection,
@@ -2153,7 +2227,7 @@ function usePalette({
   dialogReturn: RefObject<DialogReturn>;
   entries: Fragment[];
   chooseGlobal: (path: string) => void;
-  createFragment: () => Promise<void>;
+  createFragment: (title?: string) => Promise<void>;
   setDialog: (dialog: Dialog) => void;
 }) {
   const [paletteQuery, setPaletteQuery] = useState("");
@@ -2163,8 +2237,14 @@ function usePalette({
   // The palette's own result list: nothing else renders it, so it is only
   // built while the dialog is open.
   const paletteItems = dialog === "palette" ? paletteMatches(entries, paletteQuery) : [];
+  // A query that names no snippet offers to create one with that title.
+  const newTitle =
+    dialog === "palette"
+      ? paletteNewTitle(entries, paletteQuery, NEW_SNIPPET_COMMAND)
+      : Option.none<string>();
   const paletteIndex = Math.min(
-    movedIndex ?? paletteStart(paletteItems, paletteQuery, NEW_SNIPPET_COMMAND),
+    movedIndex ??
+      paletteStart(paletteItems, paletteQuery, NEW_SNIPPET_COMMAND, Option.isSome(newTitle)),
     paletteItems.length,
   );
   const choosePalette = (index: number): void => {
@@ -2178,9 +2258,10 @@ function usePalette({
       setDialog(null);
       return;
     }
-    if (index === paletteItems.length) void createFragment();
+    if (index === paletteItems.length) void createFragment(Option.getOrUndefined(newTitle));
   };
   return {
+    newTitle,
     paletteQuery,
     setPaletteQuery,
     paletteIndex,
@@ -3585,6 +3666,7 @@ function EditorToolbar({
   const {
     selectedItem,
     creationRevision,
+    creationFocus,
     creating,
     draftReady,
     setMobilePane,
@@ -3604,9 +3686,13 @@ function EditorToolbar({
   useLayoutEffect(() => {
     if (creating || focusedCreation.current === creationRevision || !titleInput.current) return;
     focusedCreation.current = creationRevision;
+    const text = titleInput.current
+      .closest(".fragments-editor-pane")
+      ?.querySelector<HTMLElement>("textarea.fragments-editor");
+    if (creationFocus.current === "text" && focusFirst(() => text)) return;
     titleInput.current.focus();
     titleInput.current.select();
-  }, [creating, creationRevision]);
+  }, [creating, creationRevision, creationFocus]);
   // Keep the uncontrolled field in sync with the committed title unless the user
   // has typed into it: remounting the input on every title change would drop
   // the text typed but not yet committed. A focused field the user has not
@@ -4127,7 +4213,7 @@ function Dialogs() {
     paletteIndex,
     paletteItems,
     choosePalette,
-    createFragment,
+    newTitle,
   } = useAppContext();
   const overlay = useRef<HTMLDialogElement>(null);
   // One highlight: the pointer moves the active option instead of adding a
@@ -4302,10 +4388,17 @@ function Dialogs() {
                     className={paletteIndex === paletteItems.length ? "active" : ""}
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseMove={(event) => pointAt(event, paletteItems.length)}
-                    onClick={() => void createFragment()}
+                    onClick={() => choosePalette(paletteItems.length)}
                   >
                     <Plus size={16} aria-hidden="true" />
-                    <span>{NEW_SNIPPET_COMMAND}</span>
+                    {Option.match(newTitle, {
+                      onNone: () => <span>{NEW_SNIPPET_COMMAND}</span>,
+                      onSome: (title) => (
+                        <span title={title}>
+                          {NEW_SNIPPET_COMMAND} “<bdi>{title}</bdi>”
+                        </span>
+                      ),
+                    })}
                   </button>
                 </div>
               </div>

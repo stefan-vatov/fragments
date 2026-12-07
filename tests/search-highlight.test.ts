@@ -190,6 +190,15 @@ describe("paletteStart", () => {
     expect(paletteStart(items, "new snippet", command)).toBe(1);
   });
 
+  it("picks a command that names the query over scattered-letter matches", () => {
+    const docker = fragment({ path: "d", title: "Docker compose" });
+    const items = (query: string) => paletteMatches([long, docker], query);
+    expect(items("fv idea")).toContain(long);
+    expect(paletteStart(items("fv idea"), "fv idea", command, true)).toBe(items("fv idea").length);
+    // A snippet that contains every term stays first.
+    expect(paletteStart(items("docker"), "docker", command, true)).toBe(0);
+  });
+
   it("starts at the first snippet when the query is not the start of the label", () => {
     expect(start([long], "")).toBe(0);
     expect(start([long], "snippet")).toBe(0);

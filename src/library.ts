@@ -508,21 +508,45 @@ export class FragmentLibrary {
     });
   }
 
-  async create(collection = ""): Promise<string> {
+  /**
+   * Creates an empty fragment and resolves with its path. Without a title it is
+   * an "Untitled fragment"; a title is read and checked the way a rename reads
+   * it, and a taken one gets a number.
+   */
+  async create(collection = "", title?: string): Promise<string> {
     const folder = collection ? `${this.folder()}/${collection}` : this.folder();
+    const named = title === undefined ? undefined : await this.newTitle(folder, title);
     await this.ensureFolder(folder);
-    const base = "Untitled fragment";
-    let path = `${folder}/${base}.md`;
-    let number = 2;
-    while (this.app.vault.getAbstractFileByPath(path)) path = `${folder}/${base} ${number++}.md`;
+    const path = named?.path ?? this.untitledPath(folder);
+    const shown = named?.title ?? path.split("/").pop()?.slice(0, -3);
     const file = await run(() =>
       this.app.vault.create(
         path,
-        `---\ntitle: ${JSON.stringify(path.split("/").pop()?.slice(0, -3))}\ntags: []\nstarred: false\nlanguage: plaintext\n---\n\n`,
+        `---\ntitle: ${JSON.stringify(shown)}\ntags: []\nstarred: false\nlanguage: plaintext\n---\n\n`,
       ),
     );
     await this.refresh(file);
     return path;
+  }
+
+  private untitledPath(folder: string): string {
+    const base = "Untitled fragment";
+    let path = `${folder}/${base}.md`;
+    let number = 2;
+    while (this.app.vault.getAbstractFileByPath(path)) path = `${folder}/${base} ${number++}.md`;
+    return path;
+  }
+
+  // A new fragment's title and a free path for it in `folder`.
+  private async newTitle(folder: string, title: string): Promise<{ path: string; title: string }> {
+    const requested = await toPromise(renameTitle(title));
+    const unique = this.availableTitle(requested, "");
+    const base = safeFileName(unique);
+    let path = `${folder}/${base}.md`;
+    for (let counter = 1; this.app.vault.getAbstractFileByPath(path); counter++)
+      path = `${folder}/${base} (${counter}).md`;
+    await toPromise(renameDestination(path, this.scratchpadPath()));
+    return { path, title: unique };
   }
 
   async saveBody(

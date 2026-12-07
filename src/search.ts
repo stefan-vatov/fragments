@@ -1,3 +1,4 @@
+import { Option } from "effect";
 import type { Fragment } from "./library";
 
 export type SearchScope = {
@@ -251,12 +252,22 @@ const containsTerms = (item: Fragment, terms: readonly string[]): boolean => {
  * `items`, or `items.length` for the command listed after them. A command
  * whose label starts with the query outranks snippets that match it only by
  * scattered letters. A label typed in full outranks every snippet except one
- * titled exactly that.
+ * titled exactly that. A command that would create a snippet named after the
+ * query (`namesSnippet`) likewise outranks scattered-letter matches.
  */
-export function paletteStart(items: readonly Fragment[], query: string, command: string): number {
+export function paletteStart(
+  items: readonly Fragment[],
+  query: string,
+  command: string,
+  namesSnippet = false,
+): number {
   const terms = searchTerms(query);
   const typed = terms.join(" ");
   const label = command.toLowerCase();
+  // The command creates a snippet titled after the query: it outranks snippets
+  // that match only by scattered letters.
+  if (namesSnippet && typed)
+    return items.some((item) => containsTerms(item, terms)) ? 0 : items.length;
   if (!typed || !label.startsWith(typed)) return 0;
   if (typed === label) {
     const titled = items.findIndex((item) => item.title.toLowerCase() === label);
@@ -286,4 +297,25 @@ export function paletteMatches(entries: readonly Fragment[], query: string, limi
       (a, b) => (scores.get(b.path) ?? 0) - (scores.get(a.path) ?? 0) || b.modified - a.modified,
     )
     .slice(0, limit);
+}
+
+/**
+ * The title the palette's create command offers for a query: the query as a
+ * rename would read it (trimmed, without ".md"), unless it is empty, already a
+ * fragment's title (ignoring case), or the start of the command's own label,
+ * which reads as looking for the command rather than naming a snippet.
+ */
+export function paletteNewTitle(
+  entries: readonly Fragment[],
+  query: string,
+  command: string,
+): Option.Option<string> {
+  const title = query.trim().replace(/\.md$/i, "").trim();
+  if (!title) return Option.none();
+  const typed = searchTerms(query).join(" ");
+  if (command.toLowerCase().startsWith(typed)) return Option.none();
+  const lower = title.toLowerCase();
+  return entries.some((item) => item.title.trim().toLowerCase() === lower)
+    ? Option.none()
+    : Option.some(title);
 }
