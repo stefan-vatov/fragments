@@ -1,3 +1,21 @@
+## [1.6.5](https://github.com/stefan-vatov/fragments/compare/1.6.4...1.6.5) (2026-12-07)
+
+### Bug Fixes
+
+- **dialogs:** restore focus when a dialog closes or a palette pick lands ([d3eb035](https://github.com/stefan-vatov/fragments/commit/d3eb035e40aac28ab58a6554df807e087081dc25))
+- **editor:** cancel a language edit on escape ([cfb1d6a](https://github.com/stefan-vatov/fragments/commit/cfb1d6a492ea2d252e4931cc00fa3292dace1555))
+- **editor:** keep a conflicted or failed draft when its file changes while away ([cdeda32](https://github.com/stefan-vatov/fragments/commit/cdeda32677b76c9fee1066b19dea027af61d30d6))
+- **editor:** keep focus after committing title, tags and language ([1c1642e](https://github.com/stefan-vatov/fragments/commit/1c1642eacf2e9c7902ba474a833b784218fb9742))
+- **editor:** stop labelling the fenced save button "save changes" during a conflict ([2fd33e2](https://github.com/stefan-vatov/fragments/commit/2fd33e26337d2fe753b4b27c5ee37b421438d8bc))
+- **editor:** truncate long tag chips and titles ([cec4e7f](https://github.com/stefan-vatov/fragments/commit/cec4e7fa1e1e06e44f7f57e58a2022b7cccc5e5d))
+- **layout:** keep the fragment body usable when the scratchpad is open ([02d6bb8](https://github.com/stefan-vatov/fragments/commit/02d6bb8b85879cae3114d310a2b30395e8b8f15c))
+- **library:** keep code characters in row previews ([c486e30](https://github.com/stefan-vatov/fragments/commit/c486e30f989c024ccbd2c0056f9f82cbe97715af))
+- **preview:** align preview code with the editor ([21ac7b7](https://github.com/stefan-vatov/fragments/commit/21ac7b75a9b6832b0f0c771c062276a21ff832ae))
+- **scratchpad:** follow external edits while the pad has no unsaved text ([cf85c07](https://github.com/stefan-vatov/fragments/commit/cf85c075fe16ce62df7b758d02b24618cbd8e81d))
+- **scratchpad:** wrap the conflict actions inside a narrow pad header ([1d3c768](https://github.com/stefan-vatov/fragments/commit/1d3c768700e3dbe1a9ee33e629bf3e296b06dd4c))
+- **search:** keep focus and clear stale queries in the header search ([1f0b737](https://github.com/stefan-vatov/fragments/commit/1f0b737907d012b1f99321e48615e74591c18957))
+- **view:** observe resizes with the popout's own resizeobserver ([8021082](https://github.com/stefan-vatov/fragments/commit/802108297b7a32ea50ff460cf4dd0b37df79d9ce))
+
 ## [1.6.4](https://github.com/stefan-vatov/fragments/compare/1.6.3...1.6.4) (2026-12-07)
 
 ### Bug Fixes
