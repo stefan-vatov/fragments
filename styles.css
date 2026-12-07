@@ -16,6 +16,16 @@
   --frag-accent-text-min-l: 0;
   --frag-accent-text-max-l: 0.47;
   --frag-accent-share: 35%;
+  --frag-code-min-l: 0;
+  --frag-code-max-l: 0.52;
+  --frag-code-comment: var(--code-comment);
+  --frag-code-keyword: var(--code-keyword);
+  --frag-code-string: var(--code-string);
+  --frag-code-value: var(--code-value);
+  --frag-code-function: var(--code-function);
+  --frag-code-property: var(--code-property);
+  --frag-code-important: var(--code-important);
+  --frag-code-tag: var(--code-tag);
   --frag-accent-text: color-mix(
     in oklab,
     var(--text-accent) var(--frag-accent-share),
@@ -26,8 +36,50 @@
   --frag-accent-text-min-l: 0.75;
   --frag-accent-text-max-l: 1;
   --frag-accent-share: 25%;
+  --frag-code-min-l: 0.72;
+  --frag-code-max-l: 1;
 }
 @property --frag-accent-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-comment {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-keyword {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-string {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-value {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-function {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-property {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-important {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-tag {
   syntax: "<color>";
   inherits: true;
   initial-value: transparent;
@@ -88,12 +140,33 @@
   --frag-shadow-popover: var(--shadow-s);
   --frag-shadow-modal: var(--shadow-l);
   --frag-code: var(--code-normal);
-  --frag-code-comment: var(--code-comment);
-  --frag-code-keyword: var(--code-keyword);
-  --frag-code-string: var(--code-string);
-  --frag-code-value: var(--code-value);
-  --frag-code-function: var(--code-function);
-  --frag-code-property: var(--code-property);
+  /* Syntax colours: Obsidian's code tokens with the lightness clamped like
+     accent text, so each keeps 4.5:1 on the editor (Obsidian's light comment
+     and function colours are about 2:1 on white). */
+  --frag-code-comment: oklch(
+    from var(--code-comment) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-keyword: oklch(
+    from var(--code-keyword) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-string: oklch(
+    from var(--code-string) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-value: oklch(
+    from var(--code-value) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-function: oklch(
+    from var(--code-function) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-property: oklch(
+    from var(--code-property) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-important: oklch(
+    from var(--code-important) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-tag: oklch(
+    from var(--code-tag) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
   --frag-radius: var(--radius-s);
   display: flex;
   width: 100%;
@@ -1128,34 +1201,46 @@
   white-space: inherit;
   overflow-wrap: inherit;
 }
-.fragments-app .hljs-comment,
-.fragments-app .hljs-quote {
+.fragments-app :is(.hljs-comment, .hljs-quote) {
   color: var(--frag-code-comment);
 }
-.fragments-app .hljs-keyword,
-.fragments-app .hljs-selector-tag,
-.fragments-app .hljs-literal {
+.fragments-app :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag) {
   color: var(--frag-code-keyword);
 }
-.fragments-app .hljs-string,
-.fragments-app .hljs-regexp,
-.fragments-app .hljs-attr {
+.fragments-app :is(.hljs-string, .hljs-regexp, .hljs-addition) {
   color: var(--frag-code-string);
 }
-.fragments-app .hljs-number,
-.fragments-app .hljs-symbol,
-.fragments-app .hljs-bullet {
+.fragments-app :is(.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link) {
   color: var(--frag-code-value);
 }
-.fragments-app .hljs-title,
-.fragments-app .hljs-built_in,
-.fragments-app .hljs-type {
+.fragments-app :is(.hljs-title, .hljs-built_in, .hljs-type) {
   color: var(--frag-code-function);
 }
-.fragments-app .hljs-variable,
-.fragments-app .hljs-params,
-.fragments-app .hljs-meta {
+.fragments-app
+  :is(
+    .hljs-variable,
+    .hljs-template-variable,
+    .hljs-params,
+    .hljs-attr,
+    .hljs-attribute,
+    .hljs-property,
+    .hljs-meta
+  ) {
   color: var(--frag-code-property);
+}
+.fragments-app :is(.hljs-name, .hljs-tag, .hljs-selector-id, .hljs-selector-class, .hljs-deletion) {
+  color: var(--frag-code-tag);
+}
+/* Markdown headings and bold text. Weight and slant stay out of the editor
+   overlay, where a wider glyph would move the text away from the caret. */
+.fragments-app :is(.hljs-section, .hljs-strong) {
+  color: var(--frag-code-important);
+}
+.fragments-preview :is(.hljs-section, .hljs-strong) {
+  font-weight: 600;
+}
+.fragments-preview .hljs-emphasis {
+  font-style: italic;
 }
 .fragments-app textarea.fragments-scratchpad-editor {
   flex: 1;
