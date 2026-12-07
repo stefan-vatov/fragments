@@ -20,6 +20,7 @@ import { Component, MarkdownRenderer, Notice, Platform, TFile, type App } from "
 import {
   ArrowUpDown,
   Blocks,
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -1445,6 +1446,69 @@ function useDelayedFlag(flag: boolean, ms: number): boolean {
   return flag && shown;
 }
 
+// One polite live region for the whole app reads confirmations such as
+// "Copied" and "Saved" without moving focus. A repeat of the same message
+// gains a trailing no-break space so it is announced again, and the region
+// empties after a few seconds so a later visit does not read stale news.
+function useAnnouncer() {
+  const [announcement, setAnnouncement] = useState("");
+  const announce = useCallback((message: string): void => {
+    setAnnouncement((current) => (current === message ? `${message}\u00a0` : message));
+  }, []);
+  useEffect(() => {
+    if (!announcement) return undefined;
+    const timer = window.setTimeout(() => setAnnouncement(""), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [announcement]);
+  return { announcement, announce };
+}
+
+// Copying confirms on the button that did it and through the live region,
+// never through an Obsidian notice; it resolves true once the text is on the
+// clipboard of the view's own window.
+function useCopyText(view: FragmentsView, announce: (message: string) => void) {
+  return useCallback(
+    async (text: string): Promise<boolean> => {
+      const result = await attempt(() => windowOf(view).navigator.clipboard.writeText(text));
+      if (Result.isFailure(result)) {
+        errorNotice(result.failure as Error);
+        return false;
+      }
+      announce("Copied");
+      return true;
+    },
+    [view, announce],
+  );
+}
+
+// A state that switches on for `ms` each time it is triggered, restarting on
+// a repeat: an action's confirmation shown on the control itself.
+function useTransientFlag(ms: number): [boolean, () => void] {
+  const [on, setOn] = useState(false);
+  const [token, setToken] = useState(0);
+  useEffect(() => {
+    if (token === 0) return undefined;
+    const timer = window.setTimeout(() => setOn(false), ms);
+    return () => window.clearTimeout(timer);
+  }, [token, ms]);
+  const trigger = useCallback((): void => {
+    setOn(true);
+    setToken((current) => current + 1);
+  }, []);
+  return [on, trigger];
+}
+
+// A text button whose label briefly reads "Copied". Both labels share one
+// grid cell, so the button keeps the width of the longer one.
+function CopyLabel({ copied, children }: { copied: boolean; children: string }) {
+  return (
+    <span className="fragments-copy-label" data-copied={copied ? "true" : undefined}>
+      <span aria-hidden={copied || undefined}>{children}</span>
+      <span aria-hidden={!copied || undefined}>Copied</span>
+    </span>
+  );
+}
+
 // The tag counts and the filtered list the panes render.
 function useListData(
   entries: Fragment[],
@@ -1492,6 +1556,7 @@ function useController({ plugin, view, handle }: Props) {
   usePersistedState(view, { selected, scope, query, tagFilter, sort, mode, mobilePane });
   const selectedItem = pickSelected(entries, selected, transitioning.current);
   const draftState = useDraft(library, selectedItem?.path ?? null, creationRevision);
+  const { announcement, announce } = useAnnouncer();
   const { body, draft, dirty, ready: draftReady, save, edit } = draftState;
   const { recovered, dismissRecovered } = draftState;
   const titleState = useTitleRejection(selectedItem?.path, dirty);
@@ -1598,15 +1663,9 @@ function useController({ plugin, view, handle }: Props) {
     // scope, tag filter or query.
     choose(path);
   };
-  const copy = async (): Promise<void> => {
-    // Nothing has loaded yet: writing now would replace the clipboard with "".
-    if (!draftReady) return;
-    const result = await attempt(async () => {
-      await windowOf(view).navigator.clipboard.writeText(draft);
-      new Notice("Copied fragment");
-    });
-    if (Result.isFailure(result)) errorNotice(result.failure as Error);
-  };
+  const copyText = useCopyText(view, announce);
+  // Nothing has loaded yet: writing now would replace the clipboard with "".
+  const copy = (): Promise<boolean> => (draftReady ? copyText(draft) : Promise.resolve(false));
 
   const palette = usePalette({
     dialog,
@@ -1676,6 +1735,9 @@ function useController({ plugin, view, handle }: Props) {
     setSort,
     setMode,
     copy,
+    copyText,
+    announcement,
+    announce,
     toggleStar,
     updateTags,
     rename,
@@ -1981,6 +2043,9 @@ export function AppShell(props: Props) {
               </button>
             </div>
           )}
+          <span className="fragments-sr-only" role="status" aria-live="polite">
+            {controller.announcement}
+          </span>
           <HiddenLabels prefix={labelPrefix} />
         </div>
       </LabelContext.Provider>
@@ -2789,7 +2854,8 @@ function Scratchpad({
   onReload: () => void;
 }) {
   const labelId = useLabelId();
-  const { view } = useAppContext();
+  const { copyText } = useAppContext();
+  const [copied, flagCopied] = useTransientFlag(1200);
   const editor = useRef<HTMLTextAreaElement>(null);
   // Reload removes its own button; the reloaded text takes focus instead.
   useFocusWhenRemoved(
@@ -2798,10 +2864,6 @@ function Scratchpad({
     status !== "loading",
     () => editor.current,
   );
-  const copyText = async (): Promise<void> => {
-    const result = await attempt(() => windowOf(view).navigator.clipboard.writeText(text));
-    if (Result.isFailure(result)) errorNotice(result.failure as Error);
-  };
   return (
     <section className="fragments-scratchpad" aria-labelledby={labelId("scratchpad")}>
       <header className="fragments-scratchpad-header">
@@ -2811,8 +2873,11 @@ function Scratchpad({
         </span>
         {(status === "conflict" || status === "error") && (
           <div className="fragments-scratchpad-actions">
-            <button type="button" onClick={() => void copyText()}>
-              Copy text
+            <button
+              type="button"
+              onClick={() => void copyText(text).then((done) => done && flagCopied())}
+            >
+              <CopyLabel copied={copied}>Copy text</CopyLabel>
             </button>
             <button type="button" onClick={onReload}>
               Reload from disk
@@ -3100,6 +3165,7 @@ function EditorToolbar({
     copy,
     trash,
   } = useAppContext();
+  const [copied, flagCopied] = useTransientFlag(1200);
   const titleInput = useRef<HTMLInputElement>(null);
   // Enter committed the title: focus must land somewhere after the rename.
   const titleCommitted = useRef(false);
@@ -3229,9 +3295,13 @@ function EditorToolbar({
             className="fragments-primary fragments-copy"
             aria-label="Copy fragment"
             disabled={!draftReady}
-            onClick={() => void copy()}
+            onClick={() => void copy().then((done) => done && flagCopied())}
           >
-            <Copy size={16} />
+            {/* The icon turns into a check in the same 16 px slot. */}
+            <span className="fragments-copy-icons" data-copied={copied ? "true" : undefined}>
+              <Copy size={16} aria-hidden="true" />
+              <Check size={16} aria-hidden="true" />
+            </span>
           </button>
           <button aria-label="Move to trash" onClick={() => void trash()}>
             <Trash2 size={16} />
@@ -3542,6 +3612,7 @@ function EditorPane() {
 // fenced the draft's saves until the user chooses a version.
 function EditorBanners() {
   const { conflicted, copy, loadFileVersion, readFailed, retryRead, view } = useAppContext();
+  const [copied, flagCopied] = useTransientFlag(1200);
   // "Load file version" and "Retry" leave with their banner; focus moves to the
   // fragment's text (or its title in Preview) instead of falling to <body>.
   const container = view.containerEl;
@@ -3557,7 +3628,9 @@ function EditorBanners() {
       {conflicted && (
         <div className="fragments-read-error fragments-conflict" role="alert">
           <span>This note changed outside Fragments.</span>
-          <button onClick={() => void copy()}>Copy my draft</button>
+          <button onClick={() => void copy().then((done) => done && flagCopied())}>
+            <CopyLabel copied={copied}>Copy my draft</CopyLabel>
+          </button>
           <button onClick={loadFileVersion}>Load file version</button>
         </div>
       )}
@@ -3575,6 +3648,8 @@ function EditorBanners() {
 // or dismisses it, instead of vanishing with the deleted fragment.
 function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => void }) {
   const labelId = useLabelId();
+  const { copyText } = useAppContext();
+  const [copied, flagCopied] = useTransientFlag(1200);
   return (
     <div className="fragments-recovered" role="status">
       <p>A deleted fragment’s unsaved draft was kept.</p>
@@ -3588,9 +3663,9 @@ function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => vo
         <button
           type="button"
           className="fragments-primary"
-          onClick={() => void navigator.clipboard?.writeText(text)}
+          onClick={() => void copyText(text).then((done) => done && flagCopied())}
         >
-          Copy draft
+          <CopyLabel copied={copied}>Copy draft</CopyLabel>
         </button>
         <button type="button" className="fragments-recovered-dismiss" onClick={onDismiss}>
           Dismiss

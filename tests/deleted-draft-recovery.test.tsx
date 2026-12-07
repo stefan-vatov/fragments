@@ -85,7 +85,9 @@ describe("deleting the open fragment externally", () => {
       },
     });
     const copy = [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "Copy draft",
+      (button) =>
+        button.querySelector(".fragments-copy-label > :not([aria-hidden])")?.textContent ===
+        "Copy draft",
     );
     await act(async () => {
       copy?.click();

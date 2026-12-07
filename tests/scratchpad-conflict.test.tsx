@@ -80,7 +80,9 @@ describe("scratchpad conflict", () => {
     expect(status?.textContent).toBe("Changed on disk");
     const button = (label: string): HTMLButtonElement | undefined =>
       [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-scratchpad-header button")].find(
-        (candidate) => candidate.textContent === label,
+        (candidate) =>
+          (candidate.querySelector(".fragments-copy-label > :not([aria-hidden])") ?? candidate)
+            .textContent === label,
       );
     expect(button("Reload from disk")).not.toBeUndefined();
     const copied: string[] = [];

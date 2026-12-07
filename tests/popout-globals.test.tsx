@@ -5,6 +5,7 @@ import { AppShell } from "../src/app";
 import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
+import { notices } from "./obsidian-stub";
 import { createTestVault } from "./vault";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,6 +22,7 @@ describe("actions in a popout window", () => {
   it("copies and confirms through the view's own window", async () => {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
     document.body.replaceChildren();
+    notices.length = 0;
 
     const ambientWrite = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -74,6 +76,11 @@ describe("actions in a popout window", () => {
     });
     expect(popoutWrite).toHaveBeenCalledWith("Body.\n");
     expect(ambientWrite).not.toHaveBeenCalled();
+    // The confirmation stays in the view: the button shows a check and the
+    // polite live region says so, with no Obsidian notice.
+    expect(viewEl.querySelector('[role="status"][aria-live="polite"]')?.textContent).toBe("Copied");
+    expect(viewEl.querySelector(".fragments-copy-icons")?.getAttribute("data-copied")).toBe("true");
+    expect(notices).toEqual([]);
 
     await act(async () => {
       viewEl.querySelector<HTMLButtonElement>('button[aria-label="Move to trash"]')?.click();
