@@ -1083,6 +1083,22 @@ function usePersistedState(
   }, [view, selected, scope, query, tagFilter, sort, mode, mobilePane]);
 }
 
+// True once `flag` has stayed on for `ms`: a state that usually resolves within
+// a frame must not flash its placeholder. While a fragment is being created,
+// the previous editor stays on screen, read-only, until then.
+function useDelayedFlag(flag: boolean, ms: number): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!flag) {
+      setShown(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setShown(true), ms);
+    return () => window.clearTimeout(timer);
+  }, [flag, ms]);
+  return flag && shown;
+}
+
 function useController({ plugin, view, handle }: Props) {
   const library = plugin.library;
   const { entries, now } = useEntries(library);
@@ -1091,6 +1107,7 @@ function useController({ plugin, view, handle }: Props) {
   const [selected, setSelected] = useState<string | null>(restored?.selected ?? null);
   const [creationRevision, setCreationRevision] = useState(0);
   const [creating, setCreating] = useState(false);
+  const showCreating = useDelayedFlag(creating, 300);
   const creationPending = useRef(false);
   const transitioning = useRef<FragmentTransitions>(new Map());
   const [query, setQuery] = useState(restored?.query ?? "");
@@ -1110,10 +1127,7 @@ function useController({ plugin, view, handle }: Props) {
   const draftState = useDraft(library, selectedItem?.path ?? null, creationRevision);
   const { body, draft, dirty, ready: draftReady, save, edit } = draftState;
   const { recovered, dismissRecovered } = draftState;
-  const { titleRejected, setTitleRejected, clearTitleRejected } = useTitleRejection(
-    selectedItem?.path,
-    dirty,
-  );
+  const titleState = useTitleRejection(selectedItem?.path, dirty);
   const { toggleStar, updateTags, rename, move, trash, waitForMutations } = useFragmentMutations({
     app: plugin.app,
     library,
@@ -1122,7 +1136,7 @@ function useController({ plugin, view, handle }: Props) {
     setSelected,
     transitioning: transitioning.current,
     view,
-    setTitleRejected,
+    setTitleRejected: titleState.setTitleRejected,
   });
   const tags = useMemo(() => countTags(entries), [entries]);
   const searchIndex = useMemo(() => indexFragments(entries), [entries]);
@@ -1266,7 +1280,8 @@ function useController({ plugin, view, handle }: Props) {
     newCollection,
     mobilePane,
     shortcut: SHORTCUT,
-    selectedItem: creating ? undefined : selectedItem,
+    showCreating,
+    selectedItem: showCreating ? undefined : selectedItem,
     body,
     draft,
     dirty,
@@ -1296,8 +1311,7 @@ function useController({ plugin, view, handle }: Props) {
     rename,
     move,
     trash,
-    titleRejected,
-    clearTitleRejected,
+    ...titleState,
     edit,
     save,
     paletteItems,
@@ -1524,7 +1538,7 @@ function SidebarPane() {
         </header>
         <button
           className="fragments-primary fragments-new"
-          disabled={creating}
+          aria-disabled={creating}
           onClick={() => void createFragment()}
         >
           <Plus size={15} /> New Snippet
@@ -2228,6 +2242,7 @@ function EditorToolbar({
               key={`${creationRevision}:${selectedItem.path}`}
               aria-label="Fragment title"
               defaultValue={selectedItem.title}
+              readOnly={creating}
               onFocus={clearTitleRejected}
               onBlur={(event) => {
                 const input = event.currentTarget;
@@ -2349,6 +2364,7 @@ function EditorPane() {
     plugin,
     createFragment,
     creating,
+    showCreating,
     recovered,
     dismissRecovered,
   } = useAppContext();
@@ -2471,7 +2487,7 @@ function EditorPane() {
                     path={selectedItem.path}
                     body={draft}
                     language={selectedItem.language}
-                    readOnly={!draftReady}
+                    readOnly={!draftReady || creating}
                     onChange={(text) => edit(selectedItem.path, text)}
                   />
                 ) : (
@@ -2496,7 +2512,7 @@ function EditorPane() {
               )}
             </div>
           </>
-        ) : creating ? (
+        ) : showCreating ? (
           <div className="fragments-welcome" role="status">
             <p>Creating fragment…</p>
           </div>

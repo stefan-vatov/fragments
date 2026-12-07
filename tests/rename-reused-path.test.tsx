@@ -132,8 +132,21 @@ describe("renaming a reused untitled filename", () => {
         void command().createFragment();
         void command().createFragment();
       });
-      expect(host.querySelector('[aria-label="Fragment title"]')).toBeNull();
+      // A creation that usually lands within a frame keeps the previous editor,
+      // read-only, instead of flashing a placeholder.
+      expect(titleInput(host).value).toBe("First note");
+      expect(titleInput(host).readOnly).toBe(true);
+      expect(host.querySelector('[aria-label="Fragment text"]')?.hasAttribute("readonly")).toBe(
+        true,
+      );
+      expect(host.textContent).not.toContain("Creating fragment…");
       expect(files.size).toBe(1);
+      // A slow creation does say so.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      });
+      expect(host.querySelector('[aria-label="Fragment title"]')).toBeNull();
+      expect(host.textContent).toContain("Creating fragment…");
       await act(async () => {
         resume();
         await creation;
@@ -289,7 +302,8 @@ describe("renaming a reused untitled filename", () => {
       }
       expect(files.get("Fragments/First note.md")?.text).toBe(previous);
       expect(staleTitle === null || staleTitle.disabled || staleTitle.readOnly).toBe(true);
-      expect(host.querySelector<HTMLButtonElement>(".fragments-new")?.disabled).toBe(true);
+      // Busy without dimming: repeat clicks are ignored rather than disabled.
+      expect(host.querySelector(".fragments-new")?.getAttribute("aria-disabled")).toBe("true");
 
       await act(async () => {
         resumeCreate();
