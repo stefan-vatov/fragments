@@ -927,8 +927,11 @@
   border: 1px solid #333;
   background: #181818 !important;
 }
+/* The pane already pads the code; Obsidian's own pre padding would shift it
+   from where the editor shows it. */
 .fragments-preview > pre {
   margin: 0;
+  padding: 0;
   border: 0;
   background: transparent !important;
   white-space: pre-wrap;
