@@ -1,3 +1,10 @@
+## [1.10.2](https://github.com/stefan-vatov/fragments/compare/1.10.1...1.10.2) (2026-12-07)
+
+### Bug Fixes
+
+- **styles:** keep the list search placeholder's ellipsis while the field has focus ([56d20d6](https://github.com/stefan-vatov/fragments/commit/56d20d616df5539be59b324216a686ea773eded9))
+- **view:** move the list off a collection whose folder vanished outside fragments ([4c7a914](https://github.com/stefan-vatov/fragments/commit/4c7a914d0ffc00eb0d22d2bce78671eb6e01e5f8))
+
 ## [1.10.1](https://github.com/stefan-vatov/fragments/compare/1.10.0...1.10.1) (2026-12-07)
 
 ### Bug Fixes
