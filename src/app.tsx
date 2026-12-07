@@ -44,6 +44,7 @@ import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
 import { indexFragments, matchScore, searchFragments, type SearchScope } from "./search";
 import { paintText } from "./overlay";
+import { focusFirst, focusLost } from "./focus";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -1115,8 +1116,6 @@ function useController({ plugin, view, handle }: Props) {
   const [sort, setSort] = useState<"recent" | "name">(restored?.sort ?? "recent");
   const [mode, setMode] = useState<"edit" | "preview">(restored?.mode ?? "edit");
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [paletteQuery, setPaletteQuery] = useState("");
-  const [paletteIndex, setPaletteIndex] = useState(0);
   const [newCollection, setNewCollection] = useState("");
   const { createCollection, collectionPending, collectionError, resetCollectionError } =
     useCollectionCreate(library, setNewCollection, setDialog);
@@ -1210,14 +1209,6 @@ function useController({ plugin, view, handle }: Props) {
 
   useKeyboard(view, save, setDialog);
 
-  useDialogStateReset(
-    dialog,
-    setPaletteQuery,
-    setPaletteIndex,
-    setNewCollection,
-    resetCollectionError,
-  );
-
   const selectScope = (next: SearchScope): void => {
     setScope(next);
     setTagFilter("");
@@ -1244,22 +1235,16 @@ function useController({ plugin, view, handle }: Props) {
     if (Result.isFailure(result)) errorNotice(result.failure as Error);
   };
 
-  const paletteItems = dialog === "palette" ? paletteResults(entries, paletteQuery) : [];
-  useEffect(() => {
-    setPaletteIndex((current) => Math.min(current, paletteItems.length));
-  }, [paletteItems.length]);
-  const choosePalette = (index: number): void => {
-    const item = paletteItems[index];
-    if (item) {
-      // The palette lists the whole library, so a pick must cross the active
-      // filter the same way the header search does; otherwise the auto-select
-      // effect replaces the pick with the first fragment still in scope.
-      chooseGlobal(item.path);
-      setDialog(null);
-      return;
-    }
-    if (index === paletteItems.length) void createFragment();
-  };
+  const palette = usePalette({ dialog, entries, chooseGlobal, createFragment, setDialog });
+  const { paletteQuery, setPaletteQuery, paletteIndex, setPaletteIndex } = palette;
+  const { paletteItems, choosePalette, dialogReturn } = palette;
+  useDialogStateReset(
+    dialog,
+    setPaletteQuery,
+    setPaletteIndex,
+    setNewCollection,
+    resetCollectionError,
+  );
 
   return {
     plugin,
@@ -1275,6 +1260,7 @@ function useController({ plugin, view, handle }: Props) {
     sort,
     mode,
     dialog,
+    dialogReturn,
     paletteQuery,
     paletteIndex,
     newCollection,
@@ -1322,6 +1308,51 @@ function useController({ plugin, view, handle }: Props) {
     createCollection,
     collectionPending,
     collectionError,
+  };
+}
+
+function usePalette({
+  dialog,
+  entries,
+  chooseGlobal,
+  createFragment,
+  setDialog,
+}: {
+  dialog: Dialog;
+  entries: Fragment[];
+  chooseGlobal: (path: string) => void;
+  createFragment: () => Promise<void>;
+  setDialog: (dialog: Dialog) => void;
+}) {
+  // Where focus goes when the open dialog closes; null returns it to the opener.
+  const dialogReturn = useRef<"editor" | null>(null);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [paletteIndex, setPaletteIndex] = useState(0);
+  const paletteItems = dialog === "palette" ? paletteResults(entries, paletteQuery) : [];
+  useEffect(() => {
+    setPaletteIndex((current) => Math.min(current, paletteItems.length));
+  }, [paletteItems.length]);
+  const choosePalette = (index: number): void => {
+    const item = paletteItems[index];
+    if (item) {
+      // The palette lists the whole library, so a pick must cross the active
+      // filter the same way the header search does; otherwise the auto-select
+      // effect replaces the pick with the first fragment still in scope.
+      chooseGlobal(item.path);
+      dialogReturn.current = "editor";
+      setDialog(null);
+      return;
+    }
+    if (index === paletteItems.length) void createFragment();
+  };
+  return {
+    dialogReturn,
+    paletteQuery,
+    setPaletteQuery,
+    paletteIndex,
+    setPaletteIndex,
+    paletteItems,
+    choosePalette,
   };
 }
 
@@ -1435,6 +1466,13 @@ function usePaneFocus(pane: "nav" | "list" | "editor", view: FragmentsView, narr
     if (previous.current === pane) return;
     previous.current = pane;
     if (!narrow) return;
+    // A control in the newly shown pane already has focus (a palette pick moved
+    // it to the fragment text); keep it there.
+    const shown = view.containerEl.querySelector(
+      pane === "nav" ? ".fragments-sidebar" : `.fragments-${pane}-pane`,
+    );
+    const active = view.containerEl.ownerDocument.activeElement;
+    if (active && shown?.contains(active)) return;
     const element =
       pane === "list"
         ? (view.containerEl.querySelector<HTMLElement>(".fragments-result.is-selected") ??
@@ -2588,7 +2626,9 @@ function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => vo
 
 function Dialogs() {
   const {
+    view,
     dialog,
+    dialogReturn,
     setDialog,
     paletteQuery,
     setPaletteQuery,
@@ -2608,10 +2648,32 @@ function Dialogs() {
   useEffect(() => {
     const element = overlay.current;
     if (!dialog || !element) return undefined;
+    const doc = element.ownerDocument;
+    // The dialog's inputs take focus only here, after the opener is recorded.
+    const opener = doc.activeElement;
     element.showModal();
     element.querySelector<HTMLInputElement>("input")?.focus();
-    return () => element.close();
-  }, [dialog]);
+    return () => {
+      element.close();
+      const target = dialogReturn.current;
+      dialogReturn.current = null;
+      // React removed the dialog before this cleanup, so the native close has
+      // no node to hand focus back from and it fell to <body>. Focus that a
+      // command already placed (New snippet focuses the title) stays.
+      if (!focusLost(doc)) return;
+      const container = view.containerEl;
+      focusFirst(
+        () =>
+          target === "editor"
+            ? container.querySelector<HTMLElement>('[aria-label="Fragment text"]')
+            : null,
+        // `instanceof HTMLElement` is false across windows (the view may live
+        // in a popout); anything focusable inside the view will take focus.
+        () => (opener && container.contains(opener) ? (opener as HTMLElement) : null),
+        () => container.querySelector<HTMLElement>('input[aria-label="Search fragments"]'),
+      );
+    };
+  }, [dialog, dialogReturn, view]);
 
   return (
     <>
@@ -2625,7 +2687,11 @@ function Dialogs() {
             setDialog(null);
           }}
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setDialog(null);
+            if (event.target !== event.currentTarget) return;
+            // The press would otherwise focus the backdrop after the dialog
+            // closes and undo the focus restored to the opener.
+            event.preventDefault();
+            setDialog(null);
           }}
         >
           {dialog === "palette" && (
@@ -2634,7 +2700,6 @@ function Dialogs() {
                 <Search size={19} />
                 <input
                   dir="auto"
-                  autoFocus
                   aria-label="Search commands and snippets"
                   value={paletteQuery}
                   onChange={(event) => {
@@ -2650,8 +2715,12 @@ function Dialogs() {
                       event.preventDefault();
                       setPaletteIndex(Math.max(paletteIndex - 1, 0));
                     }
-                    if (event.key === "Enter" && !event.nativeEvent.isComposing)
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                      // A pick moves focus to the fragment text during this
+                      // keydown; the key's default would type a newline there.
+                      event.preventDefault();
                       choosePalette(paletteIndex);
+                    }
                   }}
                   placeholder="Type a command or search…"
                 />
@@ -2698,7 +2767,6 @@ function Dialogs() {
               </header>
               <input
                 dir="auto"
-                autoFocus
                 aria-label="Collection name"
                 autoCapitalize="none"
                 autoCorrect="off"

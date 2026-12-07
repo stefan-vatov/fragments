@@ -1,0 +1,21 @@
+/** A lazily resolved focus candidate: the element may only exist after a render. */
+export type FocusTarget = () => HTMLElement | null | undefined;
+
+// Keyboard focus must not fall to <body> when the control holding it closes or
+// unmounts (a dialog React already removed, a tag field that unmounts on
+// commit). Focus the first candidate that is still in the document and can
+// take focus; a hidden pane's control refuses it, so the next one is tried.
+export const focusFirst = (...targets: FocusTarget[]): boolean => {
+  for (const target of targets) {
+    const element = target();
+    if (!element?.isConnected) continue;
+    element.focus();
+    if (element.ownerDocument.activeElement === element) return true;
+  }
+  return false;
+};
+
+// Whether focus has nowhere useful to be: nothing, or the document body after
+// the focused control left the DOM.
+export const focusLost = (doc: Document): boolean =>
+  !doc.activeElement || doc.activeElement === doc.body;
