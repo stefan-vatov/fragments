@@ -1,3 +1,16 @@
+## [1.6.4](https://github.com/stefan-vatov/fragments/compare/1.6.3...1.6.4) (2026-12-07)
+
+### Bug Fixes
+
+- **editor:** clear "title not saved" when the title is tried again ([8c639e3](https://github.com/stefan-vatov/fragments/commit/8c639e3c8c928ccb49be5262e7d41cff713a7aad))
+- **editor:** delay the creating placeholder to avoid a one-frame flash ([90ca670](https://github.com/stefan-vatov/fragments/commit/90ca670b0af1468966f323fba9ac33b88c931ef8))
+- **editor:** keep the highlight overlay scrolled with the textarea after repaint ([c9d41f3](https://github.com/stefan-vatov/fragments/commit/c9d41f3dacb2d2643f2e2a07f108b9e3fc59eaf1))
+- **editor:** offer load-file-version to end an external-edit conflict ([7256c73](https://github.com/stefan-vatov/fragments/commit/7256c73b8961c5ba32579b7d1fbb4a85a1d84d15))
+- **editor:** paint typed text immediately and debounce only highlighting ([1137af4](https://github.com/stefan-vatov/fragments/commit/1137af4db0cac67a1847129325050d0462cef67a))
+- **editor:** reload the open fragment when it changes on disk after a local save ([48308bf](https://github.com/stefan-vatov/fragments/commit/48308bf6dd8810b92ea6572b622650d9df73604a))
+- **editor:** reset save backoff when the draft owner changes ([0d6474a](https://github.com/stefan-vatov/fragments/commit/0d6474a44bd7a5cbf5c45c1ee29de1960b578078))
+- **scratchpad:** describe conflicts accurately and offer copy beside reload ([17f4c32](https://github.com/stefan-vatov/fragments/commit/17f4c32075b76701ba5c506d6acfa4881a0a2742))
+
 ## [1.6.3](https://github.com/stefan-vatov/fragments/compare/1.6.2...1.6.3) (2026-11-24)
 
 ### Bug Fixes
