@@ -307,8 +307,13 @@
   color: var(--frag-on-accent) !important;
   font-weight: 700 !important;
 }
-.fragments-primary:hover {
-  background: var(--frag-accent-hover) !important;
+/* Hover styles here and below apply only to a real pointer: on a touch
+   screen a tap would leave them stuck until the next tap elsewhere. Selected,
+   active and pressed states stay outside these blocks. */
+@media (hover: hover) and (pointer: fine) {
+  .fragments-primary:hover {
+    background: var(--frag-accent-hover) !important;
+  }
 }
 /* An accent ring on an accent fill is invisible: primary buttons get an outset
    ring, separated from the fill by a gap in the app background. */
@@ -372,8 +377,10 @@
   font-weight: 500;
   line-height: 16px;
 }
-.fragments-brand button:hover {
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-brand button:hover {
+    background: var(--frag-control-hover);
+  }
 }
 /* A narrow sidebar keeps the palette button as its search icon alone. */
 @container fragments-sidebar (max-width: 210px) {
@@ -422,9 +429,11 @@
 .fragments-navigation > button[data-collection] {
   padding-inline-start: calc(10px + 14px * var(--frag-depth, 0));
 }
-.fragments-navigation > button:hover {
-  background: var(--frag-hover);
-  color: var(--frag-text);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-navigation > button:hover {
+    background: var(--frag-hover);
+    color: var(--frag-text);
+  }
 }
 .fragments-navigation > button.active {
   color: var(--frag-text);
@@ -489,9 +498,11 @@
   height: 28px;
   color: var(--frag-muted);
 }
-.fragments-section-heading button:hover {
-  background: var(--frag-control-hover);
-  color: var(--frag-text);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-section-heading button:hover {
+    background: var(--frag-control-hover);
+    color: var(--frag-text);
+  }
 }
 .fragments-sidebar-footer {
   display: flex;
@@ -621,9 +632,11 @@
   color: var(--frag-muted);
   font-size: inherit;
 }
-.fragments-filter-row button:hover {
-  border-color: var(--frag-control-line-hover);
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-filter-row button:hover {
+    border-color: var(--frag-control-line-hover);
+    background: var(--frag-control-hover);
+  }
 }
 .fragments-filter-row button.active {
   border-color: var(--frag-accent);
@@ -679,8 +692,10 @@
   border-radius: 0;
   text-align: start;
 }
-.fragments-result:hover {
-  background: var(--frag-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-result:hover {
+    background: var(--frag-hover);
+  }
 }
 .fragments-app .fragments-result.is-selected {
   background: var(--frag-selected);
@@ -810,8 +825,10 @@
   padding: 0 8px;
   color: var(--frag-accent);
 }
-.fragments-empty button:not(.fragments-primary):hover {
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-empty button:not(.fragments-primary):hover {
+    background: var(--frag-control-hover);
+  }
 }
 .fragments-editor-pane {
   display: flex;
@@ -844,10 +861,12 @@
   color: var(--frag-muted);
   font-size: var(--frag-fs-meta);
 }
-.fragments-editor-header > button:hover {
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-editor-header > button:hover {
+    background: var(--frag-control-hover);
+    color: var(--frag-accent);
+  }
 }
-.fragments-editor-header > button:hover,
 .fragments-editor-header > button.starred,
 .fragments-editor-header > button.mode-active {
   color: var(--frag-accent);
@@ -870,9 +889,11 @@
   height: 26px;
   color: var(--frag-muted);
 }
-.fragments-mode-switch > button:hover {
-  background: var(--frag-control-hover);
-  color: var(--frag-text);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-mode-switch > button:hover {
+    background: var(--frag-control-hover);
+    color: var(--frag-text);
+  }
 }
 .fragments-mode-switch > button.mode-active {
   background: var(--frag-selected);
@@ -960,8 +981,10 @@
   font-size: var(--frag-fs-meta);
   white-space: nowrap;
 }
-.fragments-scratchpad-header button:hover {
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-scratchpad-header button:hover {
+    background: var(--frag-control-hover);
+  }
 }
 .fragments-scratchpad-header [data-status="conflict"],
 .fragments-scratchpad-header [data-status="error"] {
@@ -1020,8 +1043,10 @@
   font-size: var(--frag-fs-title);
   font-weight: 600;
 }
-.fragments-title-wrap input:hover {
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-title-wrap input:hover {
+    background: var(--frag-control-hover);
+  }
 }
 .fragments-app .fragments-title-wrap input:focus-visible {
   outline: 0;
@@ -1081,10 +1106,12 @@
   border-radius: var(--frag-radius);
   color: var(--frag-muted);
 }
-.fragments-search > button:hover,
-.fragments-global-search > button:hover {
-  background: var(--frag-control-hover);
-  color: var(--frag-text);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-search > button:hover,
+  .fragments-global-search > button:hover {
+    background: var(--frag-control-hover);
+    color: var(--frag-text);
+  }
 }
 .fragments-search > button.is-empty,
 .fragments-global-search > button.is-empty {
@@ -1123,7 +1150,12 @@
   padding: 11px 15px;
   text-align: start;
 }
-.fragments-global-results > button:hover,
+@media (hover: hover) and (pointer: fine) {
+  .fragments-global-results > button:hover {
+    border-radius: 0;
+    background: var(--frag-control-hover);
+  }
+}
 .fragments-global-results > button.is-active {
   border-radius: 0;
   background: var(--frag-control-hover);
@@ -1196,8 +1228,10 @@
   color: var(--frag-accent);
   font-size: var(--frag-fs-meta);
 }
-.fragments-read-error button:hover {
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-read-error button:hover {
+    background: var(--frag-control-hover);
+  }
 }
 .fragments-tags {
   display: flex;
@@ -1249,9 +1283,11 @@
   background: transparent;
   color: var(--frag-subtle);
 }
-.fragments-tags button:hover {
-  border-color: var(--frag-accent);
-  color: var(--frag-accent);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-tags button:hover {
+    border-color: var(--frag-accent);
+    color: var(--frag-accent);
+  }
 }
 /* The field takes the place of "+ tag" at the chips' height and shape, so
    opening it moves nothing; 140 px still fits beside the two fields at 480 px. */
@@ -1309,8 +1345,10 @@
   text-overflow: ellipsis;
   appearance: none;
 }
-.fragments-app .fragments-field :is(select, input):hover {
-  border-color: var(--frag-control-line-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-app .fragments-field :is(select, input):hover {
+    border-color: var(--frag-control-line-hover);
+  }
 }
 .fragments-highlight-editor {
   position: relative;
@@ -1535,8 +1573,10 @@
   font-size: var(--frag-fs-meta);
   font-weight: 600;
 }
-.fragments-editor-footer button:hover:not(:disabled) {
-  background: var(--frag-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-editor-footer button:hover:not(:disabled) {
+    background: var(--frag-control-hover);
+  }
 }
 /* Every property of a state change arrives together: the border fades with
    the fill and the text instead of snapping ahead of them. */
@@ -1926,8 +1966,10 @@
     width: 32px;
     height: 32px;
   }
-  .fragments-mobile-bar button:hover {
-    background: var(--frag-control-hover);
+  @media (hover: hover) and (pointer: fine) {
+    .fragments-mobile-bar button:hover {
+      background: var(--frag-control-hover);
+    }
   }
   .fragments-sidebar,
   .fragments-list-pane,
@@ -2147,7 +2189,9 @@
   padding: 0 10px;
   color: var(--frag-muted);
 }
-.fragments-recovered-actions .fragments-recovered-dismiss:hover {
-  background: var(--frag-control-hover);
-  color: var(--frag-text);
+@media (hover: hover) and (pointer: fine) {
+  .fragments-recovered-actions .fragments-recovered-dismiss:hover {
+    background: var(--frag-control-hover);
+    color: var(--frag-text);
+  }
 }
