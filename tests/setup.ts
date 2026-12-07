@@ -37,6 +37,11 @@ if (typeof Element !== "undefined") {
       return {} as Animation;
     };
   }
+  if (!(Element.prototype as Partial<Element>).getAnimations) {
+    Element.prototype.getAnimations = function getAnimations(): Animation[] {
+      return [];
+    };
+  }
   if (typeof window !== "undefined" && !(window as Partial<Window>).matchMedia) {
     window.matchMedia = (query: string): MediaQueryList =>
       ({ matches: false, media: query }) as MediaQueryList;

@@ -10,3 +10,14 @@ export const reorderOffsets = (
     const previous = before.get(path);
     return previous === undefined || previous === position ? [] : [[path, previous - position]];
   });
+
+// The vertical offset in a computed `transform` ("none", a 2D `matrix()` or a
+// `matrix3d()`), so a row caught mid-glide can start its next glide from where
+// it is drawn rather than from its old slot.
+export const translateYOf = (transform: string): number => {
+  const values = /^matrix(3d)?\(([^)]*)\)$/.exec(transform.trim());
+  if (!values) return 0;
+  const numbers = (values[2] ?? "").split(",").map(Number);
+  const y = values[1] ? numbers[13] : numbers[5];
+  return y !== undefined && Number.isFinite(y) ? y : 0;
+};

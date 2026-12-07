@@ -50,7 +50,7 @@ import type FragmentsPlugin from "./main";
 import type { FragmentsView, FragmentsViewState } from "./view";
 import { FragmentConflictError, ScratchpadConflictError, TitleWriteError } from "./library";
 import type { Fragment, FragmentLibrary } from "./library";
-import { reorderOffsets } from "./reorder";
+import { reorderOffsets, translateYOf } from "./reorder";
 import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
 import {
@@ -1077,10 +1077,15 @@ const glideReorderedRows = (
   if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   for (const [path, rows] of reorderOffsets(before, after)) {
     const row = node.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`);
-    row?.animate([{ transform: `translateY(${rows * rowHeight}px)` }, { transform: "none" }], {
-      duration: 200,
-      easing: "cubic-bezier(0.77, 0, 0.175, 1)",
-    });
+    if (!row) continue;
+    // A row still gliding from an earlier reorder starts from where it is
+    // drawn, not from its old slot, so it does not jump.
+    const drawn = translateYOf(win.getComputedStyle(row).transform);
+    for (const animation of row.getAnimations()) animation.cancel();
+    row.animate(
+      [{ transform: `translateY(${rows * rowHeight + drawn}px)` }, { transform: "none" }],
+      { duration: 200, easing: "cubic-bezier(0.77, 0, 0.175, 1)" },
+    );
   }
 };
 
