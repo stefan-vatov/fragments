@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { TFile } from "obsidian";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "../src/app";
 import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
@@ -118,6 +118,68 @@ describe("the fragment list", () => {
     });
     expect(row("Note 10")?.getAttribute("aria-posinset")).toBe("1");
     expect(inView(viewport, 0)).toBe(true);
+    await act(async () => root.unmount());
+  });
+
+  it("glides the rows a save reorders when the list stays put", async () => {
+    const { root, viewport, scroll, row, files, library } = await mount();
+    // At the top of Recent order, Note 25 is the sixth row.
+    await act(async () => row("Note 25")?.click());
+    const animate = vi.spyOn(Element.prototype, "animate");
+    const entry = files.get("Fragments/Note 25.md");
+    await act(async () => {
+      if (!entry) return;
+      entry.file.stat.mtime = 9_000;
+      await library.refresh(entry.file);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(viewport.scrollTop).toBe(0);
+    const glides = new Map(
+      animate.mock.contexts.map((element, call) => [
+        (element as HTMLElement).querySelector(".fragments-result-name")?.textContent,
+        (animate.mock.calls[call]?.[0] as Keyframe[])[0]?.transform,
+      ]),
+    );
+    // The saved row rises five rows; the five above it each step down one.
+    expect(glides).toEqual(
+      new Map([
+        ["Note 25", "translateY(440px)"],
+        ["Note 30", "translateY(-88px)"],
+        ["Note 29", "translateY(-88px)"],
+        ["Note 28", "translateY(-88px)"],
+        ["Note 27", "translateY(-88px)"],
+        ["Note 26", "translateY(-88px)"],
+      ]),
+    );
+    // Selection, filtering and scrolling never glide.
+    animate.mockClear();
+    await act(async () => row("Note 30")?.click());
+    await act(async () => {
+      row("Note 30")?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await scroll(300);
+    expect(animate).not.toHaveBeenCalled();
+    animate.mockRestore();
+    await act(async () => root.unmount());
+  });
+
+  it("does not glide when the list scrolls to keep the saved row in place", async () => {
+    const { root, scroll, row, files, library } = await mount();
+    await scroll(1500);
+    await act(async () => row("Note 10")?.click());
+    const animate = vi.spyOn(Element.prototype, "animate");
+    const entry = files.get("Fragments/Note 10.md");
+    await act(async () => {
+      if (!entry) return;
+      entry.file.stat.mtime = 9_000;
+      await library.refresh(entry.file);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(animate).not.toHaveBeenCalled();
+    animate.mockRestore();
     await act(async () => root.unmount());
   });
 

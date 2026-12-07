@@ -49,6 +49,7 @@ import type FragmentsPlugin from "./main";
 import type { FragmentsView, FragmentsViewState } from "./view";
 import { FragmentConflictError, ScratchpadConflictError, TitleWriteError } from "./library";
 import type { Fragment, FragmentLibrary } from "./library";
+import { reorderOffsets } from "./reorder";
 import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
 import {
@@ -1016,6 +1017,28 @@ function ResultRow({
 const keepInList = (value: number, count: number, rowHeight: number, viewHeight: number): number =>
   Math.round(Math.max(0, Math.min(value, count * rowHeight - viewHeight)));
 
+// Rows that a save or rename reordered slide from their old place to the new
+// one, the moved row above the rest. Called only when the list did not scroll
+// for the reorder, so the movement in the content is what the eye sees; none
+// under reduced motion. The rows keep their layout position; the glide is a
+// transform animation over it.
+const glideReorderedRows = (
+  node: HTMLElement,
+  before: ReadonlyMap<string, number>,
+  after: ReadonlyArray<readonly [string, number]>,
+  rowHeight: number,
+): void => {
+  const win = node.ownerDocument.defaultView ?? window;
+  if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const [path, rows] of reorderOffsets(before, after)) {
+    const row = node.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`);
+    row?.animate([{ transform: `translateY(${rows * rowHeight}px)` }, { transform: "none" }], {
+      duration: 200,
+      easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+    });
+  }
+};
+
 // Rows outside the viewport are not rendered, except the selected one: it keeps
 // the list's tab stop and keyboard focus while the list scrolls.
 const renderedRows = (start: number, end: number, selectedIndex: number): number[] => {
@@ -1073,10 +1096,18 @@ function VirtualList({
   };
   // The selected row's last place, to tell a reorder from a new list.
   const anchor = useRef<{ resetKey: string; path: string | null; index: number } | null>(null);
+  // Where each rendered row was in the last commit, for the reorder glide.
+  const shownRows = useRef<ReadonlyMap<string, number>>(new Map());
   useLayoutEffect(() => {
     const node = viewport.current;
     const previous = anchor.current;
     const current = { resetKey, path: selected, index: selectedIndex };
+    const shownBefore = shownRows.current;
+    const shown = rendered.flatMap((position): Array<[string, number]> => {
+      const item = items[position];
+      return item ? [[item.path, position]] : [];
+    });
+    shownRows.current = new Map(shown);
     if (!node) {
       anchor.current = current;
       return;
@@ -1111,7 +1142,16 @@ function VirtualList({
     const top = node.scrollTop;
     const wasVisible =
       (previous.index + 1) * rowHeight > top && previous.index * rowHeight < top + viewHeight;
-    if (wasVisible) scrollTo(node, top + (selectedIndex - previous.index) * rowHeight);
+    const target = wasVisible
+      ? keepInList(
+          top + (selectedIndex - previous.index) * rowHeight,
+          items.length,
+          rowHeight,
+          viewHeight,
+        )
+      : top;
+    if (target !== top) scrollTo(node, target);
+    else glideReorderedRows(node, shownBefore, shown, rowHeight);
   });
   useEffect(() => {
     const node = viewport.current;
@@ -1129,6 +1169,7 @@ function VirtualList({
   const overscan = Math.max(4, Math.ceil(height / rowHeight));
   const start = Math.max(0, Math.floor(offset / rowHeight) - overscan);
   const end = Math.min(items.length, Math.ceil((offset + height) / rowHeight) + overscan);
+  const rendered = renderedRows(start, end, selectedIndex);
   // One row is always in the tab order: the selected one, else the first shown.
   const tabStop = selectedIndex >= 0 ? selectedIndex : start;
   const rowAt = (path: string): HTMLButtonElement | null | undefined =>
@@ -1207,7 +1248,7 @@ function VirtualList({
       }}
     >
       <div style={{ height: items.length * rowHeight, position: "relative" }}>
-        {renderedRows(start, end, selectedIndex).map((position) => {
+        {rendered.map((position) => {
           const item = items[position];
           if (!item) return null;
           return (

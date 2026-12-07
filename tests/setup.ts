@@ -30,6 +30,18 @@ if (typeof Element !== "undefined") {
     Element.prototype.scrollIntoView = function scrollIntoView(): void {};
   }
 
+  // Nor does it animate: the list's reorder glide calls the Web Animations API
+  // and asks whether the user prefers reduced motion. Tests spy on animate.
+  if (!(Element.prototype as Partial<Element>).animate) {
+    Element.prototype.animate = function animate(): Animation {
+      return {} as Animation;
+    };
+  }
+  if (typeof window !== "undefined" && !(window as Partial<Window>).matchMedia) {
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({ matches: false, media: query }) as MediaQueryList;
+  }
+
   // Obsidian augments DOM elements with helpers the view code relies on.
   type CreateOptions = { text?: string; cls?: string };
   type ObsidianElement = Element & {

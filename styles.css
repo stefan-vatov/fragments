@@ -739,6 +739,8 @@
   }
 }
 .fragments-app .fragments-result.is-selected {
+  /* Above its neighbours while a reorder glides it past them. */
+  z-index: 1;
   background: var(--frag-selected);
 }
 .fragments-app .fragments-result.is-selected::before {
