@@ -530,6 +530,7 @@ function useRecoveries(
             : [...current, { path, text: failed.text }],
         );
   }, [library, owner, revision]);
+
   // Dismissing discards the draft for good: nothing kept for that note returns.
   const dismissRecovered = useCallback((): void => {
     setRecoveries(([first, ...rest]) => {
@@ -538,11 +539,24 @@ function useRecoveries(
     });
   }, []);
 
+  // A note Fragments creates at the path of a deleted one is not that note
+  // re-created: it opens empty, and a kept draft stays in the recovery block.
+  const forgetCreated = useCallback(
+    (path: string): void => {
+      const failed = failedDrafts.current.get(path);
+      if (!failed) return;
+      failedDrafts.current.delete(path);
+      setRecovered({ path, text: failed.text });
+    },
+    [setRecovered],
+  );
+
   return {
     recovered: recoveries[0] ?? null,
     setRecovered,
     dropRecovered,
     dismissRecovered,
+    forgetCreated,
   };
 }
 
@@ -571,7 +585,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // A draft whose save failed must survive the owner change that follows a
   // switch; the path plus the file object identify the file it belongs to.
   const failedDrafts = useRef<FailedDrafts>(new Map());
-  const { recovered, setRecovered, dropRecovered, dismissRecovered } = useRecoveries(
+  const { recovered, setRecovered, dropRecovered, dismissRecovered, forgetCreated } = useRecoveries(
     library,
     owner,
     failedDrafts,
@@ -797,6 +811,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     edit,
     recovered,
     dismissRecovered,
+    forgetCreated,
   };
 }
 
@@ -2000,6 +2015,7 @@ function useCreateFragment({
   setMode,
   setMobilePane,
   setDialog,
+  forgetCreated,
 }: {
   library: FragmentLibrary;
   scope: SearchScope;
@@ -2014,6 +2030,7 @@ function useCreateFragment({
   setMode: (mode: "edit" | "preview") => void;
   setMobilePane: (pane: MobilePane) => void;
   setDialog: (dialog: Dialog) => void;
+  forgetCreated: (path: string) => void;
 }) {
   // A snippet created with a title opens on its text; an untitled one on its
   // title, ready to name.
@@ -2028,6 +2045,7 @@ function useCreateFragment({
           await waitForMutations();
           const collection = scope.kind === "collection" ? scope.value : "";
           const path = await library.create(collection, title);
+          forgetCreated(path);
           creationFocus.current = title === undefined ? "title" : "text";
           setCreationRevision((current) => current + 1);
           setScope(scope.kind === "collection" ? scope : { kind: "all" });
@@ -2058,6 +2076,7 @@ function useCreateFragment({
       setMode,
       setMobilePane,
       setDialog,
+      forgetCreated,
     ],
   );
   return { createFragment, creationFocus };
@@ -2133,6 +2152,7 @@ function useController({ plugin, view, handle }: Props) {
     setMode,
     setMobilePane,
     setDialog,
+    forgetCreated: draftState.forgetCreated,
   });
 
   useEffect(() => {

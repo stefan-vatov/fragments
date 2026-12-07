@@ -50,7 +50,7 @@ const mount = async (path = "Fragments/A.md", title = "Alpha") => {
     viewEl.querySelector<HTMLTextAreaElement>(".fragments-editor");
   const button = (label: string): HTMLButtonElement | undefined =>
     [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
-      (candidate) => candidate.textContent === label,
+      (candidate) => candidate.textContent?.trim() === label,
     );
   const open = async (name: string): Promise<void> => {
     await act(async () => {
@@ -176,6 +176,23 @@ describe("a kept draft", () => {
     await ui.open("Alpha");
     expect(ui.editor()?.value).toBe("Re-created body\n");
     expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
+
+  it("is not attached to a new snippet Fragments creates at the deleted note's path", async () => {
+    const ui = await mount("Fragments/Untitled fragment.md", "Untitled fragment");
+    await ui.open("Untitled fragment");
+    ui.failSaves();
+    await ui.type("Old body D1");
+    await ui.open("Beta");
+    await ui.remove();
+    expect(ui.recovery()).toBe("Old body D1");
+
+    await ui.click("New snippet");
+    expect(ui.vault.files.has("Fragments/Untitled fragment.md")).toBe(true);
+    expect(ui.editor()?.value).toBe("");
+    expect(ui.banner()).toBeNull();
+    expect(ui.recovery()).toBe("Old body D1");
     await act(async () => ui.root.unmount());
   });
 });

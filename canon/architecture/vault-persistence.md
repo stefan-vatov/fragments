@@ -74,7 +74,9 @@ fragment's draft in the recovery block, whether the note was open or another
 note was; kept drafts for several deleted notes are offered one after
 another. A draft offered this way is still kept for its note until dismissed,
 so an external re-creation before dismissal returns it as the conflict above
-and the recovery block stops offering it. Copying the
+and the recovery block stops offering it. A new note that Fragments itself
+creates at that path is not a re-creation: it opens empty, without a
+conflict, and the draft stays in the recovery block. Copying the
 draft out is offered beside an explicit "Load file version", which discards
 the draft and adopts the file as it is on disk once queued saves for that note
 have settled. Saves resume against the adopted file. Dismissing the recovery
