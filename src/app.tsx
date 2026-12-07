@@ -1077,6 +1077,18 @@ function LanguageInput({
           cancelled.current = false;
           setText(event.target.value);
         }}
+        onKeyDown={(event) => {
+          // With no suggestion to pick (the list is closed), Enter commits the
+          // typed text, so an unknown language is reported now, not on blur.
+          // A pick the suggester just made already committed.
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || event.defaultPrevented)
+            return;
+          if (selected.current) return;
+          event.preventDefault();
+          commit(text);
+          // The blur that follows has nothing new to commit.
+          selected.current = text;
+        }}
         onBlur={() => {
           if (cancelled.current) {
             cancelled.current = false;
