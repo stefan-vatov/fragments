@@ -60,6 +60,7 @@ import {
   matchingTag,
   matchRanges,
   paletteMatches,
+  paletteStart,
   rowPreview,
   searchFragments,
   type SearchScope,
@@ -1951,6 +1952,9 @@ function useController({ plugin, view, handle }: Props) {
 /** Where focus lands when a dialog closes: the fragment text, a new collection's row, or (null) the opener. */
 type DialogReturn = "editor" | { collection: string } | null;
 
+// The palette command that creates a snippet; its label is also matched.
+const NEW_SNIPPET_COMMAND = "New snippet";
+
 function usePalette({
   dialog,
   dialogReturn,
@@ -1967,13 +1971,16 @@ function usePalette({
   setDialog: (dialog: Dialog) => void;
 }) {
   const [paletteQuery, setPaletteQuery] = useState("");
-  const [paletteIndex, setPaletteIndex] = useState(0);
+  // The option the arrows or the pointer moved to. Until then (null) Enter
+  // picks the query's best match, which can be the command after the snippets.
+  const [movedIndex, setPaletteIndex] = useState<number | null>(null);
   // The palette's own result list: nothing else renders it, so it is only
   // built while the dialog is open.
   const paletteItems = dialog === "palette" ? paletteMatches(entries, paletteQuery) : [];
-  useEffect(() => {
-    setPaletteIndex((current) => Math.min(current, paletteItems.length));
-  }, [paletteItems.length]);
+  const paletteIndex = Math.min(
+    movedIndex ?? paletteStart(paletteItems, paletteQuery, NEW_SNIPPET_COMMAND),
+    paletteItems.length,
+  );
   const choosePalette = (index: number): void => {
     const item = paletteItems[index];
     if (item) {
@@ -2065,14 +2072,14 @@ function pickSelected(
 function useDialogStateReset(
   dialog: Dialog,
   setPaletteQuery: (value: string) => void,
-  setPaletteIndex: (value: number) => void,
+  setPaletteIndex: (value: number | null) => void,
   setNewCollection: (value: string) => void,
   resetCollectionError: () => void,
 ): void {
   useEffect(() => {
     if (dialog === "palette") {
       setPaletteQuery("");
-      setPaletteIndex(0);
+      setPaletteIndex(null);
     }
     // The collection form is cleared as it closes: a refusal left over from
     // the last session would pull focus into the reopened field before the
@@ -4008,7 +4015,7 @@ function Dialogs() {
                   value={paletteQuery}
                   onChange={(event) => {
                     setPaletteQuery(event.target.value);
-                    setPaletteIndex(0);
+                    setPaletteIndex(null);
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "ArrowDown") {
@@ -4086,7 +4093,7 @@ function Dialogs() {
                     onClick={() => void createFragment()}
                   >
                     <Plus size={16} aria-hidden="true" />
-                    <span>New snippet</span>
+                    <span>{NEW_SNIPPET_COMMAND}</span>
                   </button>
                 </div>
               </div>

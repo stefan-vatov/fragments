@@ -4,6 +4,7 @@ import {
   matchingTag,
   matchRanges,
   paletteMatches,
+  paletteStart,
   PREVIEW_LENGTH,
   previewWindow,
   rowPreview,
@@ -146,5 +147,53 @@ describe("paletteMatches", () => {
       "g",
       "f",
     ]);
+  });
+});
+
+describe("paletteStart", () => {
+  const long = fragment({
+    path: "l",
+    title:
+      "A very long fragment title that keeps going to see how the list and the editor header handle wrapping and truncation in narrow panes",
+    tags: ["edge-case", "a-really-long-tag-name-for-testing-overflow"],
+  });
+  const command = "New snippet";
+  const start = (titles: Fragment[], query: string): number =>
+    paletteStart(paletteMatches(titles, query), query, command);
+
+  it("picks the command typed in full over scattered-letter title matches", () => {
+    expect(paletteMatches([long], "New snippet")).toHaveLength(1);
+    expect(start([long], "New snippet")).toBe(1);
+    expect(start([long], "new  SNIPPET ")).toBe(1);
+  });
+
+  it("picks a command the query starts when no title contains the terms", () => {
+    expect(start([long], "new snip")).toBe(1);
+    expect(start([long], "new")).toBe(1);
+  });
+
+  it("keeps a title that contains the typed terms first for a partial label", () => {
+    const letter = fragment({ path: "n", title: "Newsletter template" });
+    expect(start([long, letter], "new")).toBe(0);
+    expect(start([long, letter], "n")).toBe(0);
+  });
+
+  it("prefers the full label to titles that only contain it", () => {
+    const ideas = fragment({ path: "i", title: "New snippet ideas" });
+    expect(start([ideas], "New snippet")).toBe(1);
+  });
+
+  it("keeps a title equal to the full label", () => {
+    const ideas = fragment({ path: "i", title: "New snippet ideas", modified: 9 });
+    const same = fragment({ path: "s", title: "New Snippet", modified: 1 });
+    const items = [ideas, same];
+    expect(paletteStart(items, "new snippet", command)).toBe(1);
+  });
+
+  it("starts at the first snippet when the query is not the start of the label", () => {
+    expect(start([long], "")).toBe(0);
+    expect(start([long], "snippet")).toBe(0);
+    expect(start([fragment({ path: "d", title: "Docker" })], "docker")).toBe(0);
+    expect(start([], "zzqx")).toBe(0);
   });
 });

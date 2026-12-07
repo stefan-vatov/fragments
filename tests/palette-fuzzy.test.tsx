@@ -29,6 +29,17 @@ describe("the palette filter", () => {
     document.body.replaceChildren();
     const { app, addFile } = createTestVault();
     addFile("Fragments/Alpha Beta.md", note, 1_000);
+    // Holds the letters of "new snippet" scattered across its title and tags.
+    addFile(
+      "Fragments/Long.md",
+      note
+        .replace(
+          "Alpha Beta",
+          "A long title that keeps going to see how the editor header handles wrapping and truncation in narrow panes",
+        )
+        .replace("tags: []", "tags: [edge-case, a-really-long-tag-name-for-testing-overflow]"),
+      500,
+    );
     const library = new FragmentLibrary(app, { folder: "Fragments" });
     await library.load();
     const plugin = {
@@ -88,6 +99,29 @@ describe("the palette filter", () => {
       "Recent snippets",
     );
     expect(viewEl.querySelector(".fragments-palette-empty")).toBeNull();
+
+    // The command typed out is what Enter picks, even when a title matches
+    // its letters scattered; the arrows still reach that title.
+    const selected = (): string | null | undefined =>
+      viewEl.querySelector('.fragments-palette [role="option"][aria-selected="true"]')?.textContent;
+    await act(async () => {
+      type(input as HTMLInputElement, "alpha");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(selected()).toContain("Alpha Beta");
+    await act(async () => {
+      type(input as HTMLInputElement, "New snippet");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(viewEl.querySelector(".fragments-palette-results")?.textContent).toContain(
+      "A long title that keeps going",
+    );
+    expect(selected()).toBe("New snippet");
+    await act(async () => {
+      input?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(selected()).toContain("A long title that keeps going");
     await act(async () => root.unmount());
   });
 });

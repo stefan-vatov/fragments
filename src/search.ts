@@ -239,6 +239,32 @@ export function matchingTag(tags: readonly string[], query: string): string | un
   return tags.find((tag) => terms.some((term) => tag.toLowerCase().includes(term))) ?? tags[0];
 }
 
+// Whether a fragment's title and tags contain every term as typed, rather
+// than only its scattered letters.
+const containsTerms = (item: Fragment, terms: readonly string[]): boolean => {
+  const lower = `${item.title} ${item.tags.join(" ")}`.toLowerCase();
+  return terms.every((term) => lower.includes(term));
+};
+
+/**
+ * The palette option Enter picks until the arrows move: an index into
+ * `items`, or `items.length` for the command listed after them. A command
+ * whose label starts with the query outranks snippets that match it only by
+ * scattered letters. A label typed in full outranks every snippet except one
+ * titled exactly that.
+ */
+export function paletteStart(items: readonly Fragment[], query: string, command: string): number {
+  const terms = searchTerms(query);
+  const typed = terms.join(" ");
+  const label = command.toLowerCase();
+  if (!typed || !label.startsWith(typed)) return 0;
+  if (typed === label) {
+    const titled = items.findIndex((item) => item.title.toLowerCase() === label);
+    return titled >= 0 ? titled : items.length;
+  }
+  return items.some((item) => containsTerms(item, terms)) ? 0 : items.length;
+}
+
 /**
  * The palette's snippet results: fuzzy matches on title and tags, best first,
  * then most recently edited. When any fragment contains every term as typed,
@@ -249,12 +275,10 @@ export function paletteMatches(entries: readonly Fragment[], query: string, limi
   const scores = new Map<string, number>();
   const whole = new Set<string>();
   for (const item of entries) {
-    const haystack = `${item.title} ${item.tags.join(" ")}`;
-    const score = matchScore(haystack, query);
+    const score = matchScore(`${item.title} ${item.tags.join(" ")}`, query);
     if (score < 0) continue;
     scores.set(item.path, score);
-    const lower = haystack.toLowerCase();
-    if (terms.every((term) => lower.includes(term))) whole.add(item.path);
+    if (containsTerms(item, terms)) whole.add(item.path);
   }
   return entries
     .filter((item) => (whole.size > 0 ? whole.has(item.path) : scores.has(item.path)))
