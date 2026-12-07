@@ -142,4 +142,59 @@ describe("tag edits across a selection change", () => {
     expect(written).not.toContain("abandoned");
     await act(async () => root.unmount());
   });
+
+  it("leaves the file untouched when the tags are committed unchanged", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const vault = createTestVault();
+    const alpha = note("Alpha");
+    const beta = note("Beta").replace("tags: []", "tags: [shell, git]");
+    vault.addFile("Fragments/Alpha.md", alpha, 2_000);
+    vault.addFile("Fragments/Beta.md", beta, 1_000);
+    const library = new FragmentLibrary(vault.app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app: vault.app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await tick();
+    });
+    const commitUnchanged = async (title: string): Promise<void> => {
+      await act(async () => {
+        [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-result")]
+          .find((button) => button.textContent?.includes(title))
+          ?.click();
+        await tick();
+      });
+      await act(async () => {
+        [...viewEl.querySelectorAll<HTMLButtonElement>("button")]
+          .find((button) => button.textContent === "+ tag")
+          ?.click();
+        await tick();
+      });
+      const input = viewEl.querySelector<HTMLInputElement>("input.fragments-tag-input");
+      expect(input).not.toBeNull();
+      await act(async () => {
+        input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        await tick(60);
+      });
+      expect(viewEl.querySelector("input.fragments-tag-input")).toBeNull();
+    };
+
+    // An empty draft on a note without tags, and an untouched draft on one with tags.
+    await commitUnchanged("Alpha");
+    expect(vault.files.get("Fragments/Alpha.md")?.text).toBe(alpha);
+    await commitUnchanged("Beta");
+    expect(vault.files.get("Fragments/Beta.md")?.text).toBe(beta);
+    await act(async () => root.unmount());
+  });
 });

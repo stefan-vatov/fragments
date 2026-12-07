@@ -1063,6 +1063,18 @@ function useTitleRejection(path: string | undefined, dirty: boolean) {
   return { titleRejected, setTitleRejected, clearTitleRejected, titleSaving, setTitleSaving };
 }
 
+// Collapse repeats so "Work, work" stores one tag and renders one chip.
+const parseTags = (value: string): string[] => [
+  ...new Set(
+    value
+      .split(",")
+      .map((tag) => tag.trim().replace(/^#/, "").toLowerCase())
+      .filter(Boolean),
+  ),
+];
+const sameTags = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((tag, index) => tag === b[index]);
+
 function useFragmentMutations({
   app,
   library,
@@ -1156,15 +1168,11 @@ function useFragmentMutations({
   const updateTags = async (value: string, path?: string): Promise<void> => {
     const source = path ?? selectedItem?.path;
     if (!source) return;
-    // Collapse repeats so "Work, work" stores one tag and renders one chip.
-    const tags = [
-      ...new Set(
-        value
-          .split(",")
-          .map((tag) => tag.trim().replace(/^#/, "").toLowerCase())
-          .filter(Boolean),
-      ),
-    ];
+    const tags = parseTags(value);
+    // Committing the tags the note already has writes nothing: a frontmatter
+    // write would reformat the YAML without changing what it says.
+    const current = library.entries().find((item) => item.path === source)?.tags;
+    if (current && sameTags(current, tags)) return;
     const result = await attempt(async () => {
       const file = await Result.match(captureFile(source), {
         onFailure: (error) => Promise.reject(error),
