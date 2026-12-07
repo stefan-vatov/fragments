@@ -871,6 +871,11 @@ function ResultRow({
   );
 }
 
+// A scroll offset clamped to the list: never above its first row or past the
+// point where its last row reaches the bottom of the viewport.
+const keepInList = (value: number, count: number, rowHeight: number, viewHeight: number): number =>
+  Math.round(Math.max(0, Math.min(value, count * rowHeight - viewHeight)));
+
 // Rows outside the viewport are not rendered, except the selected one: it keeps
 // the list's tab stop and keyboard focus while the list scrolls.
 const renderedRows = (start: number, end: number, selectedIndex: number): number[] => {
@@ -917,14 +922,39 @@ function VirtualList({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
+  const selectedIndex = selected ? items.findIndex((item) => item.path === selected) : -1;
+  const scrollTo = (node: HTMLElement, value: number): void => {
+    const next = keepInList(value, items.length, rowHeight, node.clientHeight || height);
+    node.scrollTop = next;
+    setScrollTop(next);
+  };
+  // The selected row's last place, to tell a reorder from a new list.
+  const anchor = useRef<{ resetKey: string; path: string | null; index: number } | null>(null);
+  useLayoutEffect(() => {
     const node = viewport.current;
+    const previous = anchor.current;
+    anchor.current = { resetKey, path: selected, index: selectedIndex };
     if (!node) return;
-    // A new scope, tag, query or sort is a new list: start at its first row
-    // instead of keeping the previous offset.
-    node.scrollTop = 0;
-    setScrollTop(0);
-  }, [resetKey]);
+    const viewHeight = node.clientHeight || height;
+    if (previous?.resetKey !== resetKey) {
+      // A new scope, tag, query or sort is a new list. The open fragment stays
+      // open across it, so centre its row; a list without it starts at the top.
+      scrollTo(
+        node,
+        selectedIndex < 0 ? 0 : selectedIndex * rowHeight - (viewHeight - rowHeight) / 2,
+      );
+      return;
+    }
+    // A save can move the open fragment (Recent order). When its row was in
+    // view, keep it at the same place in the viewport instead of letting the
+    // list slide past it.
+    if (previous.path !== selected || previous.index === selectedIndex) return;
+    if (previous.index < 0 || selectedIndex < 0) return;
+    const top = node.scrollTop;
+    const wasVisible =
+      (previous.index + 1) * rowHeight > top && previous.index * rowHeight < top + viewHeight;
+    if (wasVisible) scrollTo(node, top + (selectedIndex - previous.index) * rowHeight);
+  });
   useEffect(() => {
     const node = viewport.current;
     if (!node) return;
@@ -938,7 +968,6 @@ function VirtualList({
   const offset = Math.min(scrollTop, Math.max(0, items.length * rowHeight - height));
   const start = Math.max(0, Math.floor(offset / rowHeight) - 4);
   const end = Math.min(items.length, Math.ceil((offset + height) / rowHeight) + 4);
-  const selectedIndex = selected ? items.findIndex((item) => item.path === selected) : -1;
   // One row is always in the tab order: the selected one, else the first shown.
   const tabStop = selectedIndex >= 0 ? selectedIndex : start;
   const rowAt = (path: string): HTMLButtonElement | null | undefined =>

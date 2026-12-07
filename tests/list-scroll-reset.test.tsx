@@ -24,47 +24,99 @@ const type = (input: HTMLInputElement, value: string): void => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
-describe("the fragment list", () => {
-  it("returns to the top when the filter changes", async () => {
-    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
-    document.body.replaceChildren();
-    const { app, addFile } = createTestVault();
-    for (let index = 1; index <= 30; index++) {
-      addFile(`Fragments/Note ${index}.md`, note(index), 1_000 + index);
-    }
-    const library = new FragmentLibrary(app, { folder: "Fragments" });
-    await library.load();
-    const plugin = {
-      app,
-      library,
-      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
-      subscribeSettings: () => () => undefined,
-      settingsSnapshot: () => 0,
-    } as unknown as FragmentsPlugin;
-    const viewEl = document.createElement("div");
-    document.body.append(viewEl);
-    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
-    const root = createRoot(viewEl);
+const mount = async () => {
+  globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  document.body.replaceChildren();
+  const vault = createTestVault();
+  for (let index = 1; index <= 30; index++) {
+    vault.addFile(`Fragments/Note ${index}.md`, note(index), 1_000 + index);
+  }
+  const library = new FragmentLibrary(vault.app, { folder: "Fragments" });
+  await library.load();
+  const plugin = {
+    app: vault.app,
+    library,
+    settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+    subscribeSettings: () => () => undefined,
+    settingsSnapshot: () => 0,
+  } as unknown as FragmentsPlugin;
+  const viewEl = document.createElement("div");
+  document.body.append(viewEl);
+  const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+  const root = createRoot(viewEl);
+  await act(async () => {
+    root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  const viewport = viewEl.querySelector<HTMLElement>(".fragments-results") as HTMLElement;
+  const scroll = async (top: number): Promise<void> => {
     await act(async () => {
-      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-
-    const viewport = viewEl.querySelector<HTMLElement>(".fragments-results");
-    expect(viewport).not.toBeNull();
-    await act(async () => {
-      (viewport as HTMLElement).scrollTop = 400;
-      viewport?.dispatchEvent(new Event("scroll"));
+      viewport.scrollTop = top;
+      viewport.dispatchEvent(new Event("scroll"));
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    expect((viewport as HTMLElement).scrollTop).toBe(400);
-
-    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-search-input");
+  };
+  const row = (title: string): HTMLButtonElement | undefined =>
+    [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-result")].find(
+      (candidate) => candidate.querySelector(".fragments-result-name")?.textContent === title,
+    );
+  const search = viewEl.querySelector<HTMLInputElement>("input.fragments-search-input");
+  const typeQuery = async (value: string): Promise<void> => {
     await act(async () => {
-      type(search as HTMLInputElement, "note");
+      type(search as HTMLInputElement, value);
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect((viewport as HTMLElement).scrollTop).toBe(0);
+  };
+  return { ...vault, library, root, viewport, scroll, row, typeQuery };
+};
+
+// Rows are 88 px tall; the stubbed viewport is 600 px tall.
+const ROW = 88;
+const VIEW = 600;
+const inView = (viewport: HTMLElement, index: number): boolean =>
+  (index + 1) * ROW > viewport.scrollTop && index * ROW < viewport.scrollTop + VIEW;
+
+describe("the fragment list", () => {
+  it("returns to the top when the filter drops the open fragment", async () => {
+    const { root, viewport, scroll, typeQuery } = await mount();
+    await scroll(400);
+    expect(viewport.scrollTop).toBe(400);
+    // "Note 30" is open and does not match "note 1".
+    await typeQuery("note 1");
+    expect(viewport.scrollTop).toBe(0);
+    await act(async () => root.unmount());
+  });
+
+  it("centres the open fragment when a search is cleared", async () => {
+    const { root, viewport, scroll, row, typeQuery } = await mount();
+    await typeQuery("note 12");
+    await act(async () => row("Note 12")?.click());
+    await typeQuery("");
+    // Recent order: Note 12 is the 19th row (index 18).
+    const index = 18;
+    expect(row("Note 12")?.getAttribute("aria-posinset")).toBe(String(index + 1));
+    expect(viewport.scrollTop).toBe(Math.round(index * ROW - (VIEW - ROW) / 2));
+    expect(inView(viewport, index)).toBe(true);
+    await scroll(0);
+    await act(async () => root.unmount());
+  });
+
+  it("keeps the open row in view when a save moves it to the top", async () => {
+    const { root, viewport, scroll, row, files, library } = await mount();
+    // Note 10 sits at index 20 in Recent order; scroll it into view and open it.
+    await scroll(1500);
+    await act(async () => row("Note 10")?.click());
+    expect(inView(viewport, 20)).toBe(true);
+    const entry = files.get("Fragments/Note 10.md");
+    expect(entry).toBeDefined();
+    await act(async () => {
+      if (!entry) return;
+      entry.file.stat.mtime = 9_000;
+      await library.refresh(entry.file);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(row("Note 10")?.getAttribute("aria-posinset")).toBe("1");
+    expect(inView(viewport, 0)).toBe(true);
     await act(async () => root.unmount());
   });
 });
