@@ -1933,12 +1933,44 @@
   flex: 1 1 calc(100% - 48px);
 }
 
-/* Touch input needs comfortable hit areas; the desktop sizes below 44 px are
-   fine for a mouse. */
+/* Touch input needs 44 px targets. The mobile bar is its own row, so its
+   buttons grow for real; elsewhere a transparent ::after extends the target
+   past the control, so chips and the header keep their drawn size and the
+   layout does not move. Horizontal insets stay within half of each row's gap,
+   so neighbouring targets never overlap. */
 @media (pointer: coarse) {
-  .fragments-app button {
-    min-width: 44px;
-    min-height: 44px;
+  .fragments-app[data-narrow="true"] {
+    padding-top: 44px;
+  }
+  .fragments-app[data-narrow="true"] .fragments-mobile-bar {
+    height: 44px;
+    padding: 0 2px;
+  }
+  .fragments-app[data-narrow="true"] .fragments-mobile-bar button {
+    width: 44px;
+    height: 44px;
+  }
+  .fragments-app :is(.fragments-editor-header, .fragments-filter-row, .fragments-tags) button {
+    position: relative;
+  }
+  .fragments-app :is(.fragments-editor-header, .fragments-filter-row, .fragments-tags) button::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
+  .fragments-app .fragments-tags button::after {
+    inset-inline: -3px;
+  }
+  .fragments-app .fragments-mode-switch > button::after {
+    inset-inline: -1px;
+  }
+  /* The chip row scrolls, which clips anything outside its padding box. */
+  .fragments-filter-row {
+    margin-block: 4px -8px;
+    padding-block: 8px;
+  }
+  .fragments-app button:not(.fragments-primary):active {
+    background: var(--frag-control-hover);
   }
   .fragments-app .fragments-result {
     min-height: 44px;
