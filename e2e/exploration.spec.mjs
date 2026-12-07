@@ -4,11 +4,11 @@ import { test, expect, libraryRoot } from "./fixtures.mjs";
 
 const title = (page) => page.getByRole("textbox", { name: "Fragment title", exact: true });
 const editor = (page) => page.getByRole("textbox", { name: "Fragment text", exact: true });
-const search = (page) => page.getByRole("textbox", { name: "Search fragments", exact: true });
+const search = (page) => page.getByRole("textbox", { name: "Search snippets", exact: true });
 const navigation = (page) => page.getByRole("navigation", { name: "Fragments navigation" });
 const row = (page, name) =>
   page
-    .getByRole("listbox", { name: "Fragments", exact: true })
+    .getByRole("listbox", { name: "Snippets", exact: true })
     .getByRole("option")
     .filter({
       has: page.locator(".fragments-result-name").getByText(name, { exact: true }),
@@ -97,7 +97,7 @@ test("filters, sort and combined search stay consistent", async ({ app }) => {
     .click();
   await expect(row(app, "Playwright desk")).toBeVisible();
   await expect(
-    app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option"),
+    app.getByRole("listbox", { name: "Snippets", exact: true }).getByRole("option"),
   ).toHaveCount(1);
   await navigation(app)
     .getByRole("button", { name: /^Recent/ })
@@ -110,7 +110,7 @@ test("filters, sort and combined search stay consistent", async ({ app }) => {
   await expect(row(app, "Playwright desk")).toBeVisible();
   await navigation(app).getByRole("button", { name: "#qa-desk 1" }).click();
   await expect(
-    app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option"),
+    app.getByRole("listbox", { name: "Snippets", exact: true }).getByRole("option"),
   ).toHaveCount(1);
   await search(app).fill("no-such-fragment");
   await expect(
@@ -128,7 +128,7 @@ test("filters, sort and combined search stay consistent", async ({ app }) => {
     .poll(
       async () =>
         (await app
-          .getByRole("listbox", { name: "Fragments", exact: true })
+          .getByRole("listbox", { name: "Snippets", exact: true })
           .getByRole("option")
           .first()
           .textContent()) ?? "",
@@ -232,7 +232,7 @@ test("collection names reject whitespace and duplicates without side effects", a
 
 test("keyboard arrows move the selection and Enter opens the fragment", async ({ app }) => {
   await search(app).fill("Playwright");
-  const rows = app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option");
+  const rows = app.getByRole("listbox", { name: "Snippets", exact: true }).getByRole("option");
   const names = app.locator(".fragments-result-name");
   const before = await names.first().textContent();
   await rows.first().click();
@@ -590,7 +590,7 @@ test("a note ending at the frontmatter fence keeps a separator and a clean body"
   });
   const reopened = await session.openFragments();
   await reopened
-    .getByRole("textbox", { name: "Search fragments", exact: true })
+    .getByRole("textbox", { name: "Search snippets", exact: true })
     .fill("Custom Matter Title");
   await expect(row(reopened, "Custom Matter Title")).toBeVisible();
   await row(reopened, "Custom Matter Title").click();
@@ -1107,14 +1107,14 @@ test("the list tag chip filters the fragment list", async ({ app }) => {
     .getByRole("button", { name: /^All snippets/ })
     .click();
   const chip = app
-    .getByRole("region", { name: "Fragment list" })
+    .getByRole("region", { name: "Snippet list" })
     .getByRole("button", { name: /^#qa-desk/ })
     .first();
   await expect(chip).toBeVisible();
   await chip.click();
   await expect(row(app, "Playwright desk")).toBeVisible();
   await expect(
-    app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option"),
+    app.getByRole("listbox", { name: "Snippets", exact: true }).getByRole("option"),
   ).toHaveCount(1);
 });
 
@@ -1221,7 +1221,7 @@ test("the list search matches tag queries", async ({ app }) => {
   await search(app).fill("#qa-desk");
   await expect(row(app, "Playwright desk")).toBeVisible();
   await expect(
-    app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option"),
+    app.getByRole("listbox", { name: "Snippets", exact: true }).getByRole("option"),
   ).toHaveCount(1);
 });
 

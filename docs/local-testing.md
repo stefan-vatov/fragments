@@ -217,9 +217,9 @@ const session = await attachObsidian();
 try {
   const page = await session.openFragments();
   console.log(await page.locator('.fragments-app').ariaSnapshot());
-  const search = page.getByLabel('Search fragments', { exact: true });
+  const search = page.getByLabel('Search snippets', { exact: true });
   await search.fill('Welcome');
-  const welcome = page.getByRole('listbox', { name: 'Fragments', exact: true })
+  const welcome = page.getByRole('listbox', { name: 'Snippets', exact: true })
     .getByRole('option', { name: /Welcome/ });
   await expect(welcome).toBeVisible();
   await welcome.click();

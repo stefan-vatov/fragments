@@ -224,7 +224,7 @@ describe("dialog focus", () => {
       key(document.activeElement, "Escape");
       await tick();
     });
-    expect(accessibleName(document.activeElement)).toBe("Search fragments");
+    expect(accessibleName(document.activeElement)).toBe("Search snippets");
     await act(async () => root.unmount());
   });
 });

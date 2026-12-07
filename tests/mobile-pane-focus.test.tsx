@@ -62,9 +62,7 @@ describe("mobile pane focus", () => {
     expect(document.activeElement).toBe(viewEl.querySelector("input.fragments-title-input"));
 
     await act(async () => {
-      viewEl
-        .querySelector<HTMLButtonElement>('button[aria-label="Back to fragment list"]')
-        ?.click();
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Back to snippet list"]')?.click();
       await tick();
     });
     expect(document.activeElement).toBe(viewEl.querySelector(".fragments-result.is-selected"));

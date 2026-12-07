@@ -73,9 +73,9 @@ describe("region and field names", () => {
       ].map((selector) => [selector, accessibleName(viewEl.querySelector(selector))]),
     );
     expect(names).toEqual({
-      ".fragments-results": "Fragments",
-      ".fragments-list-pane": "Fragment list",
-      ".fragments-search-input": "Search fragments",
+      ".fragments-results": "Snippets",
+      ".fragments-list-pane": "Snippet list",
+      ".fragments-search-input": "Search snippets",
       ".fragments-filter-row": "Filter by tag",
       ".fragments-navigation": "Fragments navigation",
       ".fragments-title-input": "Fragment title",

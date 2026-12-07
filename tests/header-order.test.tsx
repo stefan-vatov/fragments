@@ -48,7 +48,7 @@ describe("editor header order", () => {
     expect(order.slice(0, 4)).toEqual([
       "Search all fragments by title or tag",
       "Clear global search",
-      "Back to fragment list",
+      "Back to snippet list",
       "Fragment title",
     ]);
     await act(async () => root.unmount());

@@ -4,12 +4,12 @@ import { test, expect, libraryRoot } from "./fixtures.mjs";
 
 const title = (page) => page.getByRole("textbox", { name: "Fragment title", exact: true });
 const editor = (page) => page.getByRole("textbox", { name: "Fragment text", exact: true });
-const search = (page) => page.getByRole("textbox", { name: "Search fragments", exact: true });
+const search = (page) => page.getByRole("textbox", { name: "Search snippets", exact: true });
 const navigation = (page) => page.getByRole("navigation", { name: "Fragments navigation" });
 const notePath = (page) => page.locator(".fragments-title-wrap small").getAttribute("title");
 const row = (page, name) =>
   page
-    .getByRole("listbox", { name: "Fragments", exact: true })
+    .getByRole("listbox", { name: "Snippets", exact: true })
     .getByRole("option")
     .filter({
       has: page.locator(".fragments-result-name").getByText(name, { exact: true }),
@@ -152,7 +152,7 @@ test("body search stays scoped and global title or tag search crosses collection
   await search(app).fill("saffron telescope");
   await expect(row(app, "Playwright desk")).toBeVisible();
   await expect(
-    app.getByRole("listbox", { name: "Fragments", exact: true }).getByRole("option"),
+    app.getByRole("listbox", { name: "Snippets", exact: true }).getByRole("option"),
   ).toHaveCount(1);
   await search(app).fill("qa-global");
   await expect(app.getByText("No snippets match “qa-global”", { exact: true })).toBeVisible();

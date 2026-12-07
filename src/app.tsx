@@ -2392,9 +2392,9 @@ const AppContext = createContext<Controller | null>(null);
 // every aria-label into a hover tooltip, so these elements point at hidden
 // text with aria-labelledby instead; aria-label stays on icon-only buttons.
 const hiddenLabels = {
-  results: "Fragments",
-  list: "Fragment list",
-  search: "Search fragments",
+  results: "Snippets",
+  list: "Snippet list",
+  search: "Search snippets",
   filter: "Filter by tag",
   nav: "Fragments navigation",
   title: "Fragment title",
@@ -3830,7 +3830,7 @@ function EditorToolbar({
       <GlobalSearch />
       <button
         className="fragments-back"
-        aria-label="Back to fragment list"
+        aria-label="Back to snippet list"
         onClick={() => setMobilePane("list")}
       >
         <ChevronRight size={16} />

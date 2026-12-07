@@ -43,7 +43,7 @@ describe("the fragment list", () => {
     });
 
     const list = viewEl.querySelector(".fragments-list-pane");
-    expect(accessibleName(list)).toBe("Fragment list");
+    expect(accessibleName(list)).toBe("Snippet list");
     const count = viewEl.querySelector(".fragments-list-summary span");
     expect(count?.getAttribute("aria-live")).toBe("polite");
     expect(count?.textContent ?? "").toBe("1 snippet");
