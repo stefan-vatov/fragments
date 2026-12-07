@@ -1,3 +1,27 @@
+# [1.9.0](https://github.com/stefan-vatov/fragments/compare/1.8.3...1.9.0) (2026-12-07)
+
+### Bug Fixes
+
+- **a11y:** give sidebar collection names, tags and tag chips an automatic direction ([ab7d071](https://github.com/stefan-vatov/fragments/commit/ab7d0715f0ed3751ccba9218fd82d511aa885837))
+- **editor:** commit the typed language on enter and report an unknown one at once ([a76e950](https://github.com/stefan-vatov/fragments/commit/a76e95093c6b55f99e823ffd80026f41f7e607ab))
+- **editor:** drop every kept draft for a note once one is dismissed or the file version is loaded ([590e18c](https://github.com/stefan-vatov/fragments/commit/590e18c17bb9ad66250158fae2640e86eda68657))
+- **editor:** give the tag note its own line under the chips and keep it four seconds ([88ba47c](https://github.com/stefan-vatov/fragments/commit/88ba47c14c72392596bf04aa0b3fa1e592524e30))
+- **editor:** keep a deleted note's draft out of a new snippet created at its path ([204cbe3](https://github.com/stefan-vatov/fragments/commit/204cbe34f21e635f19471b11a6c1cd600895de29))
+- **editor:** keep a deleted note's draft out of a snippet renamed or moved onto its path ([bf354d2](https://github.com/stefan-vatov/fragments/commit/bf354d2edb60acc0446cec9d69748b424ca456c9))
+- **editor:** name the numbered title a move into a taken collection gave ([72b6016](https://github.com/stefan-vatov/fragments/commit/72b6016aaa88b41b31643f24cfa9ad83a4f964e1))
+- **editor:** offer a kept draft in the recovery block when its file is deleted while away ([00b9d64](https://github.com/stefan-vatov/fragments/commit/00b9d64acc2518bcff48bc9abcab68b206be48bc))
+- **library:** treat a title taken in another case as taken on rename, move and create ([e547e73](https://github.com/stefan-vatov/fragments/commit/e547e7327805ac540f3426bcea85222b3b50defc))
+- **list:** keep indented code verbatim in markdown row previews ([88db15b](https://github.com/stefan-vatov/fragments/commit/88db15ba9457a8c0ec83011de827d817c9304fcb))
+- **tags:** name an unquoted year in a note's tags as removed when a commit drops it ([fb0e8d6](https://github.com/stefan-vatov/fragments/commit/fb0e8d65316f7ecd3206ca0c9f3c2806144edc07))
+
+### Features
+
+- **a11y:** cycle focus between panes with f6 and shift+f6 ([032607d](https://github.com/stefan-vatov/fragments/commit/032607d3925321ecfafa3166648c5508beba22bd))
+- **editor:** start the scratchpad collapsed in windows under 520 px tall ([09dc53b](https://github.com/stefan-vatov/fragments/commit/09dc53bdfe13ecdf81aeb9e5dcf4bf621c6c5691))
+- **editor:** toggle edit and preview with ctrl/cmd+e inside fragments ([80c3f5d](https://github.com/stefan-vatov/fragments/commit/80c3f5dcb130bc0b2d90382a316e2cff0c41197c))
+- **palette:** offer to create a snippet titled after the query ([4f09e61](https://github.com/stefan-vatov/fragments/commit/4f09e611e6acfe0cacd6882f1cbe445b191666c1))
+- **sidebar:** switch to a newly created collection and focus its row ([63c6b76](https://github.com/stefan-vatov/fragments/commit/63c6b76fcbe6ce10e5ed0547eb9af1dad6b66d9d))
+
 ## [1.8.3](https://github.com/stefan-vatov/fragments/compare/1.8.2...1.8.3) (2026-12-07)
 
 ### Bug Fixes
