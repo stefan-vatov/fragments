@@ -1,3 +1,19 @@
+## [1.6.7](https://github.com/stefan-vatov/fragments/compare/1.6.6...1.6.7) (2026-12-07)
+
+### Bug Fixes
+
+- **editor:** store tags in a form obsidian recognises ([eeba9c9](https://github.com/stefan-vatov/fragments/commit/eeba9c95410de6cba168af567a28c4ab5595d69a))
+- **library:** reject duplicate, reserved and invalid collection names ([8ce2ffd](https://github.com/stefan-vatov/fragments/commit/8ce2ffdb32bc6344340f39aebaea6fee64578bd5))
+- **list:** describe empty collections and starred accurately ([05f3561](https://github.com/stefan-vatov/fragments/commit/05f35610a8195dd4b5ab771be2b838ea5757177c))
+- **list:** keep the open fragment in view after a new filter or a save ([2be01d6](https://github.com/stefan-vatov/fragments/commit/2be01d6299e31c73472c485bb7fdf38cb4d46622))
+- **list:** overscan a viewport to avoid blank frames ([619a879](https://github.com/stefan-vatov/fragments/commit/619a87948847cce1d7a40e04b7837bf2336af057))
+- **list:** scroll the tag chip row with a mouse wheel and show overflow ([d2f9789](https://github.com/stefan-vatov/fragments/commit/d2f97893bb96382c72109b04dd293f9d89bd944a))
+- **palette:** toggle with ctrl k and leave an open form alone ([42f36d8](https://github.com/stefan-vatov/fragments/commit/42f36d8af0916483ebecbf3715a7071c57576432))
+- **palette:** truncate long titles, pin the input and keep one highlight in view ([6da267f](https://github.com/stefan-vatov/fragments/commit/6da267f242f2c3e3a325fa31df25e0e2be9c6a75))
+- **search:** sort names naturally ([3d9618d](https://github.com/stefan-vatov/fragments/commit/3d9618d22cca9287c7c66022306517c8bb9cef46))
+- **sidebar:** reveal and focus a newly created collection ([2797bb2](https://github.com/stefan-vatov/fragments/commit/2797bb2f2137a4a61af6d0e3d73be99bc6fc9a8d))
+- **tags:** count list chips within the scope and list every sidebar tag ([5689009](https://github.com/stefan-vatov/fragments/commit/56890096d422f8ba6cb54fe8b0c66b13d140aba5))
+
 ## [1.6.6](https://github.com/stefan-vatov/fragments/compare/1.6.5...1.6.6) (2026-12-07)
 
 ### Bug Fixes
