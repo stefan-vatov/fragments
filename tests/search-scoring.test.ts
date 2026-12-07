@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Fragment } from "../src/library";
-import { indexFragments, matchScore, searchFragments } from "../src/search";
+import { compareNames, indexFragments, matchScore, searchFragments } from "../src/search";
 
 const fragment = (patch: Partial<Fragment> & { path: string }): Fragment => ({
   title: patch.path,
@@ -139,5 +139,32 @@ describe("body search and limits", () => {
       limit: 2,
     });
     expect(results.map((item) => item.title)).toEqual(["Alpha", "Balph"]);
+  });
+});
+
+describe("name order", () => {
+  it("compares numbers by value and ignores case", () => {
+    const names = ["Note 10", "note 2", "Note 1", "Hot fix 121", "Hot fix 21", "alpha"];
+    expect([...names].sort(compareNames)).toEqual([
+      "alpha",
+      "Hot fix 21",
+      "Hot fix 121",
+      "Note 1",
+      "note 2",
+      "Note 10",
+    ]);
+  });
+
+  it("keeps a stable order for names that differ only by case", () => {
+    expect(compareNames("Shell", "shell")).not.toBe(0);
+    expect(compareNames("Shell", "shell")).toBe(-compareNames("shell", "Shell"));
+  });
+
+  it("sorts the name view naturally", () => {
+    const items = ["Note 100", "Note 9", "Note 10"].map((title) =>
+      fragment({ path: `Fragments/${title}.md`, title }),
+    );
+    const results = searchFragments(indexFragments(items), { query: "", sort: "name" });
+    expect(results.map((item) => item.title)).toEqual(["Note 9", "Note 10", "Note 100"]);
   });
 });

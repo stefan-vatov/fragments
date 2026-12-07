@@ -109,10 +109,17 @@ function entryScore(entry: SearchEntry, terms: string[], includeBody: boolean): 
   return total;
 }
 
+// Names sort the way people count: "Note 2" before "Note 10", case aside.
+const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** Natural, case-insensitive order for titles and collection names. */
+export const compareNames = (left: string, right: string): number =>
+  nameCollator.compare(left, right) || (left < right ? -1 : left > right ? 1 : 0);
+
 function compare(left: RankedFragment, right: RankedFragment, sort: "recent" | "name"): number {
   if (left.score !== right.score) return right.score - left.score;
   return sort === "name"
-    ? left.fragment.title.localeCompare(right.fragment.title)
+    ? compareNames(left.fragment.title, right.fragment.title)
     : right.fragment.modified - left.fragment.modified;
 }
 
