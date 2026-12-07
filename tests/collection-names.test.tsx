@@ -110,7 +110,10 @@ describe("collectionPath", () => {
 
   it("keeps the traversal and length limits", () => {
     expect(path("a/../b")).toMatch(/segments/);
-    expect(path("x".repeat(201))).toMatch(/200 characters/);
+    expect(path("x".repeat(201))).toMatch(/200 bytes/);
+    // The limit is in bytes: 67 Japanese letters are 201 bytes.
+    expect(path("あ".repeat(67))).toMatch(/200 bytes/);
+    expect(path("あ".repeat(66))).not.toMatch(/^error/);
     expect(path("x".repeat(200))).toBe("x".repeat(200));
   });
 });

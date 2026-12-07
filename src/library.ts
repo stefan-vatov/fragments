@@ -120,7 +120,11 @@ const checkSegment = (segment: string): Result.Result<string, Error> => {
   if (RESERVED_NAMES.has((segment.split(".")[0] ?? "").toLowerCase()))
     return Result.fail(new Error(`“${segment}” is reserved on Windows.`));
   if (utf8Length(segment) > 200)
-    return Result.fail(new Error("Collection names must be 200 characters or fewer per folder."));
+    return Result.fail(
+      new Error(
+        "Each folder in a collection name must fit in 200 bytes; accented and non-Latin letters take 2–4 bytes each.",
+      ),
+    );
   return Result.succeed(segment);
 };
 
