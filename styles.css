@@ -11,18 +11,41 @@
   height: 100%;
 }
 .fragments-app {
-  --frag-bg: #141414;
+  /* Every colour in the stylesheet goes through these tokens. */
+  --frag-bg: #1a1a1a;
   --frag-panel: #1c1c1c;
   --frag-editor: #212121;
+  --frag-popover: #212121;
+  --frag-code-block: #181818;
   --frag-line: #303030;
+  --frag-line-soft: #292929;
   --frag-text: #eee;
   --frag-muted: #aaa;
   --frag-subtle: #929292;
+  --frag-danger: #f08076;
   --frag-accent: #f0a500;
+  --frag-accent-hover: #ffbd2b;
+  --frag-on-accent: #171717;
+  --frag-accent-tint: #3a301d;
+  --frag-accent-line: #936616;
   --frag-control: #242424;
   --frag-control-hover: #303030;
   --frag-control-line: #3b3b3b;
+  --frag-control-line-hover: #5a5a5a;
+  --frag-hover: #252525;
+  --frag-selected: #292929;
   --frag-chip: #292929;
+  --frag-selection: #f0a50088;
+  --frag-overlay: #000b;
+  --frag-shadow-popover: 0 12px 30px #0008;
+  --frag-shadow-modal: 0 22px 80px #0008;
+  --frag-code: #d3d3d3;
+  --frag-code-comment: #8d9a89;
+  --frag-code-keyword: #d59ad8;
+  --frag-code-string: #b6d58d;
+  --frag-code-value: #dfaf77;
+  --frag-code-function: #8bc8e8;
+  --frag-code-property: #e3bd7b;
   --frag-radius: 6px;
   display: flex;
   width: 100%;
@@ -62,21 +85,21 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid var(--frag-danger, #e5534b);
+  border: 1px solid var(--frag-danger);
   border-radius: 8px;
   background: var(--frag-panel);
   color: var(--frag-text);
-  box-shadow: 0 6px 24px #0008;
+  box-shadow: var(--frag-shadow-modal);
 }
 .fragments-error-notice span {
   flex: 1;
 }
 .fragments-app ::selection {
-  background: #f0a50088;
-  color: #fff;
+  background: var(--frag-selection);
+  color: inherit;
 }
 .fragments-app * {
-  scrollbar-color: #4a4a4a transparent;
+  scrollbar-color: var(--frag-control-line-hover) transparent;
   scrollbar-width: thin;
 }
 .fragments-app :where(button, input, select, textarea) {
@@ -115,11 +138,11 @@
   padding: 0 14px !important;
   border-radius: var(--frag-radius) !important;
   background: var(--frag-accent) !important;
-  color: #171717 !important;
+  color: var(--frag-on-accent) !important;
   font-weight: 700 !important;
 }
 .fragments-primary:hover {
-  background: #ffbd2b !important;
+  background: var(--frag-accent-hover) !important;
 }
 /* An accent ring on an accent fill is invisible: primary buttons get an outset
    ring, separated from the fill by a gap in the app background. */
@@ -136,7 +159,7 @@
   flex: 0 0 clamp(220px, 16vw, 252px);
   flex-direction: column;
   min-width: 0;
-  background: #1a1a1a;
+  background: var(--frag-bg);
   border-right: 1px solid var(--frag-line);
 }
 .fragments-brand {
@@ -160,7 +183,7 @@
   width: 20px;
   height: 20px;
   background: var(--frag-accent);
-  color: #171717;
+  color: var(--frag-on-accent);
   font-weight: 800;
 }
 .fragments-brand kbd {
@@ -212,13 +235,13 @@
   border-radius: 4px;
 }
 .fragments-navigation > button:hover {
-  background: #252525;
-  color: #ddd;
+  background: var(--frag-hover);
+  color: var(--frag-text);
 }
 .fragments-navigation > button.active {
   border-left-color: var(--frag-accent);
   color: var(--frag-accent);
-  background: #252525;
+  background: var(--frag-selected);
 }
 .fragments-navigation > button span {
   flex: 1;
@@ -284,7 +307,7 @@
   flex-direction: column;
   min-width: 0;
   border-right: 1px solid var(--frag-line);
-  background: #1b1b1b;
+  background: var(--frag-bg);
 }
 .fragments-list-header {
   padding: 12px;
@@ -299,7 +322,7 @@
   border: 1px solid var(--frag-control-line);
   border-radius: var(--frag-radius);
   color: var(--frag-subtle);
-  background: #171717;
+  background: var(--frag-control);
 }
 .fragments-search,
 .fragments-global-search {
@@ -324,7 +347,7 @@
 }
 .fragments-search input::placeholder,
 .fragments-editor::placeholder {
-  color: #999;
+  color: var(--frag-subtle);
 }
 .fragments-filter-row {
   display: flex;
@@ -335,17 +358,17 @@
 }
 /* Faded edges show chips past either end of the row. */
 .fragments-filter-row[data-overflow-end] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
 }
 .fragments-filter-row[data-overflow-start] {
-  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to left, black calc(100% - 28px), transparent);
 }
 .fragments-filter-row[data-overflow-start][data-overflow-end] {
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 28px,
-    #000 calc(100% - 28px),
+    black 28px,
+    black calc(100% - 28px),
     transparent
   );
 }
@@ -355,18 +378,18 @@
   padding: 0 10px;
   border: 1px solid var(--frag-control-line);
   border-radius: 999px;
-  color: #cacaca;
+  color: var(--frag-text);
   background: var(--frag-chip);
   font-size: 11px;
 }
 .fragments-filter-row button:hover {
-  border-color: #666;
+  border-color: var(--frag-control-line-hover);
   background: var(--frag-control-hover);
 }
 .fragments-filter-row button.active {
-  border-color: #936616;
-  background: #403219;
-  color: #f6bd4b;
+  border-color: var(--frag-accent-line);
+  background: var(--frag-accent-tint);
+  color: var(--frag-accent);
 }
 .fragments-list-summary {
   display: flex;
@@ -413,17 +436,17 @@
   width: 100%;
   height: 88px;
   padding: 12px 14px;
-  border-bottom: 1px solid #292929;
+  border-bottom: 1px solid var(--frag-line-soft);
   border-radius: 0;
   text-align: start;
 }
 .fragments-result:hover {
-  background: #242424;
+  background: var(--frag-hover);
 }
 .fragments-app .fragments-result.is-selected {
   padding-inline-start: 12px;
   border-inline-start: 2px solid var(--frag-accent);
-  background: #292929;
+  background: var(--frag-selected);
 }
 .fragments-result-title {
   display: flex;
@@ -431,7 +454,7 @@
   justify-content: space-between;
   gap: 5px;
   overflow: hidden;
-  color: #e9e9e9;
+  color: var(--frag-text);
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
@@ -485,7 +508,7 @@
   border: 1px solid var(--frag-control-line);
   border-radius: 999px;
   background: var(--frag-chip);
-  color: #c6c6c6;
+  color: var(--frag-muted);
   font-size: 10px;
   line-height: 17px;
   text-overflow: ellipsis;
@@ -562,7 +585,7 @@
   color: var(--frag-accent);
 }
 .fragments-editor-header > button.mode-active:not(.fragments-primary) {
-  background: #3a301d;
+  background: var(--frag-accent-tint);
 }
 .fragments-editor-header > .fragments-back {
   display: none;
@@ -647,7 +670,7 @@
 }
 .fragments-scratchpad-header [data-status="conflict"],
 .fragments-scratchpad-header [data-status="error"] {
-  color: #f08076;
+  color: var(--frag-danger);
 }
 /* A narrow editor pane stacks the pad under the fragment. The fragment keeps
    three quarters, so its body (not just the block with its properties and
@@ -712,7 +735,7 @@
   padding: 0 12px;
   border: 1px solid var(--frag-control-line);
   border-radius: var(--frag-radius);
-  background: #1a1a1a;
+  background: var(--frag-bg);
   color: var(--frag-subtle);
   transform: translateX(-50%);
 }
@@ -768,8 +791,8 @@
   overflow-y: auto;
   border: 1px solid var(--frag-control-line);
   border-radius: 8px;
-  background: #202020;
-  box-shadow: 0 12px 30px #0008;
+  background: var(--frag-popover);
+  box-shadow: var(--frag-shadow-popover);
   color: var(--frag-text);
   transform: translateX(-50%);
 }
@@ -824,7 +847,7 @@
   bottom: 0;
   padding: 9px 15px;
   border-top: 1px solid var(--frag-line);
-  background: #202020;
+  background: var(--frag-popover);
   color: var(--frag-subtle);
   font-size: 11px;
 }
@@ -842,7 +865,7 @@
   gap: 8px;
   min-height: 52px;
   padding: 8px 20px;
-  border-bottom: 1px solid #292929;
+  border-bottom: 1px solid var(--frag-line-soft);
 }
 /* Inline banners above the editor: a failed read or an external-edit conflict. */
 .fragments-read-error {
@@ -851,7 +874,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 20px;
-  border-bottom: 1px solid var(--frag-danger, #e5534b);
+  border-bottom: 1px solid var(--frag-danger);
   color: var(--frag-text);
   font-size: 12px;
 }
@@ -889,7 +912,7 @@
   border: 1px solid var(--frag-control-line);
   border-radius: 999px;
   background: var(--frag-chip);
-  color: #d0d0d0;
+  color: var(--frag-text);
   font-size: 11px;
 }
 /* A long tag stays inside the editor column; its full text is in the tooltip. */
@@ -918,7 +941,7 @@
   color: var(--frag-subtle);
 }
 .fragments-tags button:hover {
-  border-color: #7a651f;
+  border-color: var(--frag-accent-line);
   color: var(--frag-accent);
 }
 .fragments-properties .fragments-tag-input {
@@ -940,7 +963,7 @@
   font-size: 12px;
 }
 .fragments-properties :is(select, input):hover {
-  border-color: #5a5a5a;
+  border-color: var(--frag-control-line-hover);
 }
 .fragments-highlight-editor {
   position: relative;
@@ -972,7 +995,7 @@
 }
 .fragments-highlight-editor pre {
   pointer-events: none;
-  color: #d3d3d3;
+  color: var(--frag-code);
 }
 .fragments-highlight-editor code {
   display: block;
@@ -993,7 +1016,7 @@
   -webkit-text-fill-color: var(--frag-subtle);
 }
 .fragments-app textarea.fragments-editor::selection {
-  background: #f0a50066;
+  background: var(--frag-selection);
   -webkit-text-fill-color: transparent;
 }
 .fragments-preview {
@@ -1002,7 +1025,7 @@
   min-height: 0;
   overflow: auto;
   padding: 26px 30px;
-  color: #ddd;
+  color: var(--frag-text);
   font-family: var(--frag-snippet-font, var(--font-monospace));
   font-size: 14px;
   line-height: 1.75;
@@ -1014,8 +1037,8 @@
   max-width: 75ch;
 }
 .fragments-preview pre {
-  border: 1px solid #333;
-  background: #181818 !important;
+  border: 1px solid var(--frag-line);
+  background: var(--frag-code-block) !important;
 }
 /* The pane already pads the code; Obsidian's own pre padding would shift it
    from where the editor shows it. */
@@ -1039,32 +1062,32 @@
 }
 .fragments-app .hljs-comment,
 .fragments-app .hljs-quote {
-  color: #8d9a89;
+  color: var(--frag-code-comment);
 }
 .fragments-app .hljs-keyword,
 .fragments-app .hljs-selector-tag,
 .fragments-app .hljs-literal {
-  color: #d59ad8;
+  color: var(--frag-code-keyword);
 }
 .fragments-app .hljs-string,
 .fragments-app .hljs-regexp,
 .fragments-app .hljs-attr {
-  color: #b6d58d;
+  color: var(--frag-code-string);
 }
 .fragments-app .hljs-number,
 .fragments-app .hljs-symbol,
 .fragments-app .hljs-bullet {
-  color: #dfaf77;
+  color: var(--frag-code-value);
 }
 .fragments-app .hljs-title,
 .fragments-app .hljs-built_in,
 .fragments-app .hljs-type {
-  color: #8bc8e8;
+  color: var(--frag-code-function);
 }
 .fragments-app .hljs-variable,
 .fragments-app .hljs-params,
 .fragments-app .hljs-meta {
-  color: #e3bd7b;
+  color: var(--frag-code-property);
 }
 .fragments-app textarea.fragments-scratchpad-editor {
   flex: 1;
@@ -1089,7 +1112,7 @@
   gap: 10px;
   min-height: 34px;
   padding: 0 20px;
-  border-top: 1px solid #292929;
+  border-top: 1px solid var(--frag-line-soft);
   color: var(--frag-subtle);
   font-size: 11px;
 }
@@ -1120,7 +1143,7 @@
 }
 .fragments-welcome h2 {
   margin: 16px 0 0;
-  color: #ccc;
+  color: var(--frag-text);
   font-size: 18px;
 }
 .fragments-welcome p {
@@ -1144,7 +1167,7 @@
   margin: 0;
   padding: 20px;
   border: 0;
-  background: #000b;
+  background: var(--frag-overlay);
   color: inherit;
   backdrop-filter: blur(3px);
 }
@@ -1163,9 +1186,9 @@
   width: min(600px, 100%);
   max-height: min(600px, 100%);
   overflow: hidden;
-  border: 1px solid #b27816;
-  background: #212121;
-  box-shadow: 0 22px 80px #0008;
+  border: 1px solid var(--frag-accent-line);
+  background: var(--frag-popover);
+  box-shadow: var(--frag-shadow-modal);
 }
 .fragments-palette-search {
   flex-shrink: 0;
@@ -1174,7 +1197,7 @@
   gap: 12px;
   height: 58px;
   padding: 0 18px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--frag-line);
   color: var(--frag-accent);
 }
 .fragments-palette-search:focus-within {
@@ -1191,7 +1214,7 @@
   border: 0;
   outline: 0;
   background: none;
-  color: #eee;
+  color: var(--frag-text);
   /* 16px keeps mobile browsers from zooming the field on focus. */
   font-size: 16px;
 }
@@ -1224,7 +1247,7 @@
   box-shadow: none;
 }
 .fragments-palette-results button.active {
-  background: #303030;
+  background: var(--frag-selected);
   color: var(--frag-accent);
 }
 .fragments-palette-results button span {
@@ -1251,8 +1274,8 @@
   gap: 16px;
   width: min(400px, 100%);
   padding: 20px;
-  border: 1px solid #444;
-  background: #212121;
+  border: 1px solid var(--frag-control-line);
+  background: var(--frag-popover);
 }
 .fragments-small-dialog header {
   display: flex;
@@ -1265,22 +1288,22 @@
 }
 .fragments-dialog-error {
   margin: 0;
-  color: var(--frag-danger, #e5534b);
+  color: var(--frag-danger);
   font-size: 13px;
 }
 .fragments-small-dialog input {
   height: 36px;
   padding: 0 10px;
-  border: 1px solid #444;
+  border: 1px solid var(--frag-control-line);
   border-radius: var(--frag-radius);
-  background: #171717;
-  color: #eee;
+  background: var(--frag-control);
+  color: var(--frag-text);
 }
 .fragments-small-dialog input[aria-invalid="true"] {
-  border-color: var(--frag-danger, #e5534b);
+  border-color: var(--frag-danger);
 }
 .fragments-app .fragments-small-dialog input[aria-invalid="true"]:focus-visible {
-  outline-color: var(--frag-danger, #e5534b);
+  outline-color: var(--frag-danger);
 }
 .fragments-dialog-hint {
   margin: 0;
@@ -1364,8 +1387,8 @@
     width: 100%;
     height: 42px;
     padding: 0 10px;
-    border-bottom: 1px solid #333;
-    background: #1a1a1a;
+    border-bottom: 1px solid var(--frag-line);
+    background: var(--frag-bg);
     color: var(--frag-accent);
     font-size: 11px;
     font-weight: 700;
@@ -1448,8 +1471,8 @@
   width: 100%;
   height: 42px;
   padding: 0 10px;
-  border-bottom: 1px solid #333;
-  background: #1a1a1a;
+  border-bottom: 1px solid var(--frag-line);
+  background: var(--frag-bg);
   color: var(--frag-accent);
   font-size: 11px;
   font-weight: 700;
@@ -1519,9 +1542,9 @@
   gap: 8px;
   margin: 12px;
   padding: 12px;
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--frag-line);
   border-radius: 8px;
-  background: var(--background-secondary);
+  background: var(--frag-panel);
 }
 
 .fragments-recovered textarea {
