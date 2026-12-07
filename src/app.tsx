@@ -1870,6 +1870,11 @@ function usePaneFocus(pane: "nav" | "list" | "editor", view: FragmentsView, narr
     if (previous.current === pane) return;
     previous.current = pane;
     if (!narrow) return;
+    // The navigation reopens on the current scope's row, not at the top.
+    if (pane === "nav")
+      view.containerEl
+        .querySelector<HTMLElement>('.fragments-navigation [aria-current="page"]')
+        ?.scrollIntoView?.({ block: "nearest" });
     // A control in the newly shown pane already has focus (a palette pick moved
     // it to the fragment text); keep it there.
     const shown = view.containerEl.querySelector(
@@ -1955,22 +1960,27 @@ function MobileBar() {
           <Menu size={16} />
         </button>
         <span>FRAGMENTS</span>
-        <button
-          aria-label="Search all fragments"
-          onClick={() => {
-            setMobilePane("editor");
-            window.requestAnimationFrame(() => {
-              view.contentEl
-                .querySelector<HTMLInputElement>(".fragments-global-search input")
-                ?.focus();
-            });
-          }}
-        >
-          <Search size={16} />
-        </button>
-        <button aria-label="New fragment" onClick={() => void createFragment()}>
-          <Plus size={16} />
-        </button>
+        <div className="fragments-mobile-actions">
+          {/* The editor pane shows the global search itself. */}
+          {mobilePane !== "editor" && (
+            <button
+              aria-label="Search all fragments"
+              onClick={() => {
+                setMobilePane("editor");
+                window.requestAnimationFrame(() => {
+                  view.contentEl
+                    .querySelector<HTMLInputElement>(".fragments-global-search input")
+                    ?.focus();
+                });
+              }}
+            >
+              <Search size={16} />
+            </button>
+          )}
+          <button aria-label="New fragment" onClick={() => void createFragment()}>
+            <Plus size={16} />
+          </button>
+        </div>
       </div>
     </>
   );

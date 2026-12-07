@@ -296,6 +296,7 @@
   transform: scale(0.975);
 }
 .fragments-sidebar {
+  container: fragments-sidebar / inline-size;
   display: flex;
   flex: 0 0 clamp(220px, 16vw, 252px);
   flex-direction: column;
@@ -351,6 +352,12 @@
 }
 .fragments-brand button:hover {
   background: var(--frag-control-hover);
+}
+/* A narrow sidebar keeps the palette button as its search icon alone. */
+@container fragments-sidebar (max-width: 210px) {
+  .fragments-brand kbd {
+    display: none;
+  }
 }
 .fragments-new {
   margin: 16px 12px 0;
@@ -1642,6 +1649,15 @@
 .fragments-back {
   display: none;
 }
+/* The bar's label sits at its true centre: menu left, actions right. */
+.fragments-mobile-actions {
+  display: flex;
+  justify-self: end;
+  gap: 4px;
+}
+.fragments-mobile-bar > span {
+  justify-self: center;
+}
 @media (max-width: 1400px) {
   .fragments-editor-header {
     flex-wrap: wrap;
@@ -1682,8 +1698,9 @@
     gap: 2px 8px;
     padding: 6px 12px;
   }
+  /* The toolbar stays on the title's row while the title keeps 200 px. */
   .fragments-title-wrap {
-    flex: 1 1 100%;
+    flex: 1 1 200px;
   }
   .fragments-editor-header > button {
     min-height: 32px;
@@ -1700,9 +1717,9 @@
   .fragments-mobile-bar {
     position: absolute;
     top: 0;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
     width: 100%;
     height: 42px;
     padding: 0 10px;
@@ -1734,12 +1751,16 @@
   .fragments-editor-pane.mobile-active {
     display: flex;
   }
+  /* The bar already carries the brand. */
+  .fragments-brand {
+    display: none;
+  }
   .fragments-editor-header > .fragments-back {
     display: grid;
     transform: rotate(180deg);
   }
   .fragments-title-wrap {
-    flex-basis: calc(100% - 44px);
+    flex: 1 1 calc(100% - 48px);
   }
   .fragments-editor-header > button {
     min-height: 32px;
@@ -1784,9 +1805,9 @@
 .fragments-app[data-narrow="true"] .fragments-mobile-bar {
   position: absolute;
   top: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   width: 100%;
   height: 42px;
   padding: 0 10px;
@@ -1815,6 +1836,9 @@
 .fragments-app[data-narrow="true"] .fragments-editor-pane.mobile-active {
   display: flex;
 }
+.fragments-app[data-narrow="true"] .fragments-brand {
+  display: none;
+}
 .fragments-app[data-narrow="true"] .fragments-editor-header {
   flex-wrap: wrap;
   height: auto;
@@ -1826,8 +1850,9 @@
   display: grid;
   transform: rotate(180deg);
 }
+/* Back and the title share the first row; the toolbar wraps below. */
 .fragments-app[data-narrow="true"] .fragments-title-wrap {
-  flex: 1 1 100%;
+  flex: 1 1 calc(100% - 48px);
 }
 
 /* Touch input needs comfortable hit areas; the desktop sizes below 44 px are
