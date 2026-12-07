@@ -24,6 +24,7 @@ import {
   ChevronRight,
   ChevronUp,
   Clock3,
+  Code2,
   Copy,
   Eye,
   FilePlus2,
@@ -785,31 +786,33 @@ function LanguageInput({
     return () => suggest.close();
   }, [plugin.app]);
   return (
-    <input
-      dir="auto"
-      ref={ref}
-      className="fragments-language-input"
-      aria-labelledby={labelId("language")}
-      value={text}
-      placeholder="Language"
-      autoComplete="off"
-      onChange={(event) => {
-        selected.current = null;
-        cancelled.current = false;
-        setText(event.target.value);
-      }}
-      onBlur={() => {
-        if (cancelled.current) {
-          cancelled.current = false;
-          return;
-        }
-        if (selected.current) {
+    <PropertyField icon={<Code2 size={14} />}>
+      <input
+        dir="auto"
+        ref={ref}
+        className="fragments-language-input"
+        aria-labelledby={labelId("language")}
+        value={text}
+        placeholder="Language"
+        autoComplete="off"
+        onChange={(event) => {
           selected.current = null;
-          return;
-        }
-        commit(text);
-      }}
-    />
+          cancelled.current = false;
+          setText(event.target.value);
+        }}
+        onBlur={() => {
+          if (cancelled.current) {
+            cancelled.current = false;
+            return;
+          }
+          if (selected.current) {
+            selected.current = null;
+            return;
+          }
+          commit(text);
+        }}
+      />
+    </PropertyField>
   );
 }
 
@@ -3172,20 +3175,36 @@ function CollectionPicker({
 }) {
   const labelId = useLabelId();
   return (
-    <select
-      className="fragments-collection-select"
-      aria-labelledby={labelId("collection")}
-      title={collection || "No collection"}
-      value={collection}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="">No collection</option>
-      {collections.map((name) => (
-        <option key={name} value={name} title={name}>
-          {name}
-        </option>
-      ))}
-    </select>
+    <PropertyField icon={<Folder size={14} />}>
+      <select
+        className="fragments-collection-select"
+        aria-labelledby={labelId("collection")}
+        title={collection || "No collection"}
+        value={collection}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">No collection</option>
+        {collections.map((name) => (
+          <option key={name} value={name} title={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </PropertyField>
+  );
+}
+
+// A property control with a leading icon that says what it holds (folder or
+// language) and a trailing chevron that says it opens a list.
+function PropertyField({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span className="fragments-field">
+      <span className="fragments-field-icon" aria-hidden="true">
+        {icon}
+      </span>
+      {children}
+      <ChevronDown className="fragments-field-chevron" size={12} aria-hidden="true" />
+    </span>
   );
 }
 

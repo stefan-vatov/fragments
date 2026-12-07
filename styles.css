@@ -1131,13 +1131,8 @@
 .fragments-properties .fragments-tag-input {
   flex: 0 0 150px;
   width: 150px;
-  height: 30px;
-}
-.fragments-properties select,
-.fragments-properties input {
-  width: 120px;
   min-width: 0;
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
   border: 1px solid var(--frag-control-line);
   border-radius: var(--frag-radius);
@@ -1146,7 +1141,48 @@
   color: var(--frag-text);
   font-size: var(--frag-fs-ui);
 }
-.fragments-properties :is(select, input):hover {
+/* Collection and language: a leading icon tells them apart, a trailing
+   chevron shows that each opens a list. Both icons let clicks through. */
+.fragments-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.fragments-field-icon,
+.fragments-field-chevron {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+  color: var(--frag-subtle);
+}
+.fragments-field-icon {
+  inset-inline-start: 9px;
+}
+.fragments-field-chevron {
+  inset-inline-end: 9px;
+}
+.fragments-field:focus-within .fragments-field-icon {
+  color: var(--frag-accent);
+}
+.fragments-app .fragments-field :is(select, input) {
+  width: 136px;
+  min-width: 0;
+  height: 32px;
+  padding-block: 0;
+  padding-inline: 29px 25px;
+  border: 1px solid var(--frag-control-line);
+  border-radius: var(--frag-radius);
+  box-shadow: none;
+  background-color: var(--frag-control);
+  background-image: none;
+  color: var(--frag-text);
+  font-size: var(--frag-fs-ui);
+  text-overflow: ellipsis;
+  appearance: none;
+}
+.fragments-app .fragments-field :is(select, input):hover {
   border-color: var(--frag-control-line-hover);
 }
 .fragments-highlight-editor {
