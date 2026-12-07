@@ -107,6 +107,27 @@ describe("deleting the open fragment externally", () => {
       await tick();
     });
     expect(viewEl.querySelector("textarea.fragments-recovered-text")).toBeNull();
+
+    // The dead note's draft no longer belongs to anything: Ctrl+S on a clean
+    // note still confirms instead of going silent.
+    await act(async () => {
+      [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-result")]
+        .find((button) => button.textContent?.includes("Beta"))
+        ?.click();
+      await tick();
+    });
+    const beta = vault.files.get("Fragments/B.md")?.text;
+    await act(async () => {
+      editor()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }),
+      );
+      await tick();
+    });
+    expect(viewEl.querySelector(".fragments-save-status")?.getAttribute("data-flash")).toBe("true");
+    expect(viewEl.querySelector('[role="status"][aria-live="polite"]')?.textContent?.trim()).toBe(
+      "Saved",
+    );
+    expect(vault.files.get("Fragments/B.md")?.text).toBe(beta);
     await act(async () => root.unmount());
   });
 });

@@ -392,6 +392,10 @@ function useFlushOnLeave(
           .saveBody(writing.path, writing.text, writing.expected, writing.owner)
           .then(() => saved(writing))
           .catch((error: Error) => {
+            // The text moves to the recovery block or the failed-draft store
+            // below; the pending slot no longer holds anything this editor
+            // can write, so it must not keep blocking the next note's saves.
+            if (pendingDraft.current === writing) pendingDraft.current = null;
             if (library.fileStamp(writing.path) === undefined) {
               // The file was deleted while the editor was open: surface the text
               // for recovery instead of stranding it under a dead path.
@@ -595,13 +599,14 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
       let writing = pendingDraft.current;
       // Nothing to write: an explicit save of a clean, loaded fragment still
       // confirms, so a habitual Ctrl+S after autosave is not met with silence.
-      if (!writing) {
+      // A draft left by another fragment (still flushing as the editor left
+      // it) is not this fragment's to write.
+      if (writing?.owner !== owner) {
         if (notify && owner.path && ready && !dirty && !conflicted && !readFailed) {
           setSavedTick((current) => current + 1);
         }
         return;
       }
-      if (writing.owner !== owner) return;
       // The banner already offers the way out; a user save cannot succeed
       // against the changed file. Internal callers still see the rejection.
       if (conflicted && notify) return;
