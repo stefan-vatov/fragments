@@ -942,7 +942,9 @@ function VirtualList({
   const rowAt = (path: string): HTMLButtonElement | null | undefined =>
     viewport.current?.querySelector<HTMLButtonElement>(`[data-path="${CSS.escape(path)}"]`);
   const move = (event: React.KeyboardEvent<HTMLButtonElement>, position: number): void => {
-    const item = items[position];
+    // A key can arrive before focus follows the last arrow: act on the row the
+    // arrows reached, not the one still holding focus.
+    const item = items[cursor.current ?? position];
     if (event.key === "Enter" && !event.nativeEvent.isComposing && item) {
       // Without this the key would also click the row.
       event.preventDefault();

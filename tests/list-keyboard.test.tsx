@@ -183,6 +183,27 @@ describe("the list's tab stop while it scrolls", () => {
     await act(async () => root.unmount());
   });
 
+  it("opens the row the arrows reached when Enter follows before focus moves", async () => {
+    const { root, viewEl } = await mountMany(20);
+    const first = viewEl.querySelector<HTMLButtonElement>(".fragments-result");
+    await act(async () => {
+      first?.click();
+      first?.focus();
+      await tick(10);
+    });
+    await act(async () => {
+      for (const key of ["ArrowDown", "Enter"])
+        first?.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+        );
+      await tick(40);
+    });
+    expect(viewEl.querySelector<HTMLInputElement>(".fragments-title-wrap input")?.value).toBe(
+      "Note 01",
+    );
+    await act(async () => root.unmount());
+  });
+
   it("names options by title and gives their place in the whole list", async () => {
     const { root, viewEl } = await mountMany(40);
     const rows = [...viewEl.querySelectorAll<HTMLElement>(".fragments-result")];
