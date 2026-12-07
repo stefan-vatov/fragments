@@ -27,8 +27,8 @@ related:
 
 # Vault persistence
 
-The README's published product contract makes each fragment
-an ordinary Markdown note under the selected vault folder. YAML frontmatter
+The README's published product contract makes each fragment (a snippet in
+the interface) an ordinary Markdown note under the selected vault folder. YAML frontmatter
 stores `tags`, `starred`, `language`, and an optional `title`; the Markdown body
 is the fragment. These files remain editable in Obsidian or another editor.
 Tags committed in the editor are written in a form Obsidian reads as tags:
@@ -99,7 +99,7 @@ editor to another note.
 
 The scratchpad is shared across fragments and persists in
 `_fragments-scratchpad.md` inside the selected library folder. It survives
-closing the window and is excluded from the fragment list. That reserved
+closing the window and is excluded from the snippet list. That reserved
 path cannot become a fragment through creation, rename, or move. While the
 open pad holds no unsaved local text, an external edit to its file is adopted
 in place and becomes the new baseline; an external delete is not adopted (the

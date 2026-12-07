@@ -55,7 +55,7 @@ node scripts/prepare-e2e-fixture.mjs
 ```
 
 Expected result: a new `/tmp/fragments-ui.…/Fragments Test` vault with synthetic
-Welcome and Desk fragments, an Examples collection, and a separate `profile`
+Welcome and Desk snippets, an Examples collection, and a separate `profile`
 directory. Preparation refuses an existing vault/profile; do not run it again to
 update a running session. Its profile JSON bootstrap uses Obsidian's desktop
 implementation; if the format changes, open this fixture through the vault chooser.
@@ -242,7 +242,7 @@ Playwright locators are the default for interaction.
 Exercise flows relevant to the change:
 
 1. Open Fragments repeatedly and concurrently. One app window should remain.
-2. Create a fragment through the UI, edit and save its body, rename it, add tags,
+2. Create a snippet through the UI, edit and save its body, rename it, add tags,
    star it, move it into Examples, and preview it. Read the saved `.md` file and
    verify valid YAML frontmatter and ordinary Markdown content.
 3. Search by title, tag, and body text. Check Starred, Recent, collection

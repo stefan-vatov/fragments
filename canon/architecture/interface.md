@@ -35,7 +35,7 @@ accent and its interface font.
   fixed colour.
 - The accent marks fills, bars, rings, icons and link-like actions. Titles and
   labels keep the theme's text colour, including on the current scope and the
-  selected fragment.
+  selected snippet.
 
 ## Fonts
 
