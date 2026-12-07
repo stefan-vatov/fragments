@@ -2175,12 +2175,15 @@ function SidebarPane() {
           </div>
           <SidebarTags tags={tags} scope={scope} selectScope={selectScope} stop={stop} />
         </nav>
+        {/* One line, the height of the editor footer; the full names are in
+            the tooltip. */}
         <footer className="fragments-sidebar-footer">
-          <span className="fragments-vault-name" title={plugin.app.vault.getName()}>
-            Vault · {plugin.app.vault.getName()}
-          </span>
-          <span className="fragments-library-folder" title={library.folder()}>
-            Folder · {library.folder()}
+          <span
+            className="fragments-library-location"
+            title={`Vault: ${plugin.app.vault.getName()}\nFolder: ${library.folder()}`}
+          >
+            <span className="fragments-vault-name">{plugin.app.vault.getName()}</span>
+            <span className="fragments-library-folder"> · /{library.folder()}</span>
           </span>
           {!library.folderExists() && (
             <span className="fragments-folder-missing" role="alert">

@@ -46,7 +46,8 @@ describe("the sidebar footer", () => {
   it("shows the library folder", async () => {
     const { root, viewEl } = await mount(true);
     const footer = viewEl.querySelector(".fragments-sidebar-footer");
-    expect(footer?.textContent ?? "").toContain("Folder · Fragments");
+    expect(footer?.textContent ?? "").toContain("· /Fragments");
+    expect(footer?.querySelector("[title]")?.getAttribute("title")).toContain("Folder: Fragments");
     expect(footer?.querySelector(".fragments-folder-missing")).toBeNull();
     await act(async () => root.unmount());
   });

@@ -168,6 +168,9 @@
     from var(--code-tag) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
   );
   --frag-radius: var(--radius-s);
+  /* Pane rules line up across columns: one header and one footer height. */
+  --frag-header-h: 56px;
+  --frag-footer-h: 36px;
   /* Type scale: four steps on Obsidian's UI sizes plus one micro label. */
   --frag-fs-micro: 11px;
   --frag-fs-meta: var(--font-ui-smaller, 12px);
@@ -301,7 +304,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  height: var(--frag-header-h);
   padding: 0 16px;
   border-bottom: 1px solid var(--frag-line);
 }
@@ -449,20 +452,33 @@
   flex-shrink: 0;
   justify-content: center;
   gap: 2px;
-  min-height: 44px;
-  padding: 5px 16px;
+  min-height: var(--frag-footer-h);
+  padding: 4px 16px;
   border-top: 1px solid var(--frag-line);
   color: var(--frag-subtle);
   font-size: var(--frag-fs-meta);
   line-height: 1.4;
 }
-.fragments-vault-name,
-.fragments-library-folder {
+/* The vault name gives way before the folder path does. */
+.fragments-library-location {
+  display: flex;
   min-width: 0;
   max-width: 100%;
+  white-space: nowrap;
+}
+.fragments-vault-name,
+.fragments-library-folder {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.fragments-vault-name {
+  flex: 0 1 auto;
+  min-width: 3ch;
+}
+.fragments-library-folder {
+  flex: 0 0 auto;
+  max-width: 75%;
+  white-space: pre;
 }
 .fragments-folder-missing {
   overflow-wrap: anywhere;
@@ -741,7 +757,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 56px;
+  height: var(--frag-header-h);
   padding: 0 20px;
   border-bottom: 1px solid var(--frag-line);
   z-index: 5;
@@ -1075,7 +1091,6 @@
   gap: 8px;
   min-height: 52px;
   padding: 8px 20px;
-  border-bottom: 1px solid var(--frag-line-soft);
 }
 /* Inline banners above the editor: a failed read or an external-edit conflict. */
 .fragments-read-error {
@@ -1380,7 +1395,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 34px;
+  min-height: var(--frag-footer-h);
   padding: 0 20px;
   border-top: 1px solid var(--frag-line-soft);
   color: var(--frag-subtle);
