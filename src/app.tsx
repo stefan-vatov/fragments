@@ -2097,7 +2097,14 @@ function FragmentFooter() {
             : `Last edited ${age(selectedItem.modified)}`}
       </span>
       <button disabled={!dirty || conflicted} onClick={() => void save()}>
-        {dirty ? "Save changes" : titleRejected ? "Title not saved" : "Saved"}
+        {/* A conflict fences saves; the disabled control must not offer one. */}
+        {conflicted
+          ? "Not saved"
+          : dirty
+            ? "Save changes"
+            : titleRejected
+              ? "Title not saved"
+              : "Saved"}
       </button>
     </footer>
   );
