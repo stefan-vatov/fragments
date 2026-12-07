@@ -1,3 +1,17 @@
+# [1.8.0](https://github.com/stefan-vatov/fragments/compare/1.7.0...1.8.0) (2026-12-07)
+
+### Bug Fixes
+
+- **a11y:** keep colour fades under reduced motion ([743a555](https://github.com/stefan-vatov/fragments/commit/743a5555b1391fa061efce11f4b97054da86cadd))
+- **editor:** anchor the error toast above the footer with enter and exit transitions ([0662d9b](https://github.com/stefan-vatov/fragments/commit/0662d9bbc9f3753093a4f546c5b7c19d269dcb3a))
+- **editor:** keep save and language feedback inside the view ([6af207d](https://github.com/stefan-vatov/fragments/commit/6af207d8e1f0763f0238b1f7a7c1d135d5327840))
+- **motion:** snap keyboard highlights in palette, search and nav ([1267ce1](https://github.com/stefan-vatov/fragments/commit/1267ce19cbafc4c6734935f874f1b74267e71062))
+- **style:** limit hover styles to fine pointers ([5447f85](https://github.com/stefan-vatov/fragments/commit/5447f859582cefe3f80358355247f47cd9ef78ee))
+
+### Features
+
+- **editor:** confirm copy in place and announce it ([8831996](https://github.com/stefan-vatov/fragments/commit/8831996e904f4ab015e954d92316654791ece5d5))
+
 # [1.7.0](https://github.com/stefan-vatov/fragments/compare/1.6.9...1.7.0) (2026-12-07)
 
 ### Bug Fixes
