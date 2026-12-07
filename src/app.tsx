@@ -2405,6 +2405,9 @@ const AppContext = createContext<Controller | null>(null);
 // Names for regions and fields that have no visible label. Obsidian turns
 // every aria-label into a hover tooltip, so these elements point at hidden
 // text with aria-labelledby instead; aria-label stays on icon-only buttons.
+// A button whose tooltip shows its shortcut keeps that in aria-label for the
+// tooltip and takes its name from hidden text here (aria-labelledby wins), so
+// the shortcut is announced once, from aria-keyshortcuts.
 const hiddenLabels = {
   results: "Snippets",
   list: "Snippet list",
@@ -2422,6 +2425,10 @@ const hiddenLabels = {
   globalSearch: "Search all snippets by title or tag",
   globalResults: "Snippet search results",
   mode: "View mode",
+  palette: "Command palette",
+  editMode: "Edit snippet",
+  previewMode: "Preview snippet",
+  searchToggle: "Search all snippets",
 } as const;
 type HiddenLabel = keyof typeof hiddenLabels;
 const LabelContext = createContext("fragments-label");
@@ -2670,6 +2677,7 @@ export function AppShell(props: Props) {
 function MobileBar() {
   const { mobilePane, setMobilePane, createFragment, setDialog, shortcut, openSearch } =
     useAppContext();
+  const labelId = useLabelId();
   return (
     <>
       <div className="fragments-mobile-bar">
@@ -2686,6 +2694,7 @@ function MobileBar() {
               wide layout, is hidden here; a touch user still needs a way in. */}
           <button
             aria-label={`Command palette (${shortcut})`}
+            aria-labelledby={labelId("palette")}
             aria-keyshortcuts={Platform.isMacOS ? "Meta+K" : "Control+K"}
             onClick={() => setDialog("palette")}
           >
@@ -2822,6 +2831,7 @@ function SidebarPane() {
           </div>
           <button
             aria-label={`Command palette (${shortcut})`}
+            aria-labelledby={labelId("palette")}
             aria-keyshortcuts={Platform.isMacOS ? "Meta+K" : "Control+K"}
             onClick={() => setDialog("palette")}
           >
@@ -3731,6 +3741,7 @@ function GlobalSearch() {
         type="button"
         className="fragments-header-search-toggle"
         aria-label="Search all snippets (/)"
+        aria-labelledby={labelId("searchToggle")}
         aria-keyshortcuts="/"
         aria-expanded={searchOpen}
         onFocus={(event) => {
@@ -3997,6 +4008,7 @@ function EditorToolbar({
             <button
               className={mode === "edit" ? "mode-active" : ""}
               aria-label={`Edit snippet (${MODE_SHORTCUT})`}
+              aria-labelledby={labelId("editMode")}
               aria-keyshortcuts={Platform.isMacOS ? "Meta+E" : "Control+E"}
               aria-pressed={mode === "edit"}
               onClick={() => setMode("edit")}
@@ -4006,6 +4018,7 @@ function EditorToolbar({
             <button
               className={mode === "preview" ? "mode-active" : ""}
               aria-label={`Preview snippet (${MODE_SHORTCUT})`}
+              aria-labelledby={labelId("previewMode")}
               aria-keyshortcuts={Platform.isMacOS ? "Meta+E" : "Control+E"}
               aria-pressed={mode === "preview"}
               onClick={() => setMode("preview")}

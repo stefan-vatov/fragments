@@ -111,7 +111,7 @@ describe("global search focus", () => {
     expect(document.activeElement).toBe(input);
     await press(input, "Escape");
     // Opened from the field itself, focus goes to the search's button.
-    expect(accessibleName(document.activeElement)).toBe("Search all snippets (/)");
+    expect(accessibleName(document.activeElement)).toBe("Search all snippets");
     expect(viewEl.querySelector(".fragments-header-search.is-open")).toBeNull();
     await act(async () => root.unmount());
   });

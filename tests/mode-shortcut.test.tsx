@@ -5,6 +5,7 @@ import { AppShell } from "../src/app";
 import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
+import { accessibleName } from "./accessible-name";
 import { createTestVault } from "./vault";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -127,6 +128,28 @@ describe("Ctrl/Cmd+E", () => {
       "Control+E",
       "Control+E",
     ]);
+    await act(async () => root.unmount());
+  });
+
+  it("announces shortcuts once: in aria-keyshortcuts and the tooltip, not the name", async () => {
+    const { root, viewEl } = await mount();
+    const shortcutButtons = [...viewEl.querySelectorAll("button[aria-keyshortcuts]")].map(
+      (button) => ({
+        name: accessibleName(button),
+        keys: button.getAttribute("aria-keyshortcuts"),
+        // Obsidian draws its hover tooltip from aria-label.
+        tooltip: button.getAttribute("aria-label"),
+      }),
+    );
+    expect(shortcutButtons).toEqual(
+      expect.arrayContaining([
+        { name: "Command palette", keys: "Control+K", tooltip: "Command palette (Ctrl K)" },
+        { name: "Search all snippets", keys: "/", tooltip: "Search all snippets (/)" },
+        { name: "Edit snippet", keys: "Control+E", tooltip: "Edit snippet (Ctrl E)" },
+        { name: "Preview snippet", keys: "Control+E", tooltip: "Preview snippet (Ctrl E)" },
+      ]),
+    );
+    for (const button of shortcutButtons) expect(button.name).not.toMatch(/\(/);
     await act(async () => root.unmount());
   });
 });

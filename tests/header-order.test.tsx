@@ -49,7 +49,7 @@ describe("editor header order", () => {
     expect(order.slice(0, 6)).toEqual([
       "Back to snippet list",
       "Snippet title",
-      "Search all snippets (/)",
+      "Search all snippets",
       "Search all snippets by title or tag",
       "Clear global search",
       "Star",
