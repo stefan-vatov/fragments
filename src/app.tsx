@@ -3018,10 +3018,15 @@ function Dialogs() {
           {dialog === "palette" && (
             <div className="fragments-palette">
               <div className="fragments-palette-search">
-                <Search size={19} />
+                <Search size={19} aria-hidden="true" />
                 <input
                   dir="auto"
+                  role="combobox"
                   aria-label="Search commands and snippets"
+                  aria-autocomplete="list"
+                  aria-expanded="true"
+                  aria-controls="fragments-palette-results"
+                  aria-activedescendant={`fragments-palette-option-${paletteIndex}`}
                   value={paletteQuery}
                   onChange={(event) => {
                     setPaletteQuery(event.target.value);
@@ -3046,26 +3051,55 @@ function Dialogs() {
                   placeholder="Type a command or search…"
                 />
               </div>
-              <p>Recent snippets</p>
-              {paletteItems.map((item, index) => (
-                <button
-                  className={paletteIndex === index ? "active" : ""}
-                  key={item.path}
-                  onClick={() => choosePalette(index)}
-                >
-                  <FilePlus2 size={15} />
-                  <span>{item.title}</span>
-                  <small>{item.tags[0] ? `#${item.tags[0]}` : ""}</small>
-                </button>
-              ))}
-              <p>Commands</p>
-              <button
-                className={paletteIndex === paletteItems.length ? "active" : ""}
-                onClick={() => void createFragment()}
+              {/* Options are not tab stops: focus stays in the field, and the
+                  arrows move the active option. */}
+              <div
+                id="fragments-palette-results"
+                role="listbox"
+                aria-label="Commands and snippets"
+                className="fragments-palette-results"
               >
-                <Plus size={15} />
-                <span>New snippet</span>
-              </button>
+                {paletteItems.length > 0 && (
+                  <div role="group" aria-labelledby="fragments-palette-snippets">
+                    <p id="fragments-palette-snippets" aria-hidden="true">
+                      Recent snippets
+                    </p>
+                    {paletteItems.map((item, index) => (
+                      <button
+                        id={`fragments-palette-option-${index}`}
+                        role="option"
+                        tabIndex={-1}
+                        aria-selected={paletteIndex === index}
+                        className={paletteIndex === index ? "active" : ""}
+                        key={item.path}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => choosePalette(index)}
+                      >
+                        <FilePlus2 size={15} aria-hidden="true" />
+                        <span dir="auto">{item.title}</span>
+                        <small>{item.tags[0] ? `#${item.tags[0]}` : ""}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div role="group" aria-labelledby="fragments-palette-commands">
+                  <p id="fragments-palette-commands" aria-hidden="true">
+                    Commands
+                  </p>
+                  <button
+                    id={`fragments-palette-option-${paletteItems.length}`}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={paletteIndex === paletteItems.length}
+                    className={paletteIndex === paletteItems.length ? "active" : ""}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => void createFragment()}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    <span>New snippet</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
           {dialog === "collection" && (

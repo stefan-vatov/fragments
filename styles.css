@@ -1122,14 +1122,14 @@
   /* 16px keeps mobile browsers from zooming the field on focus. */
   font-size: 16px;
 }
-.fragments-palette > p {
+.fragments-palette-results p {
   margin: 16px 18px 8px;
   color: var(--frag-subtle);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.fragments-palette > button {
+.fragments-palette-results button {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1138,15 +1138,15 @@
   padding: 0 18px;
   text-align: left;
 }
-.fragments-palette > button:hover,
-.fragments-palette > button.active {
+.fragments-palette-results button:hover,
+.fragments-palette-results button.active {
   background: #303030;
   color: var(--frag-accent);
 }
-.fragments-palette > button span {
+.fragments-palette-results button span {
   flex: 1;
 }
-.fragments-palette > button small {
+.fragments-palette-results button small {
   color: var(--frag-subtle);
 }
 .fragments-small-dialog {
