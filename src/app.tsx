@@ -47,6 +47,7 @@ import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./l
 import { indexFragments, matchScore, searchFragments, type SearchScope } from "./search";
 import { paintText } from "./overlay";
 import { focusFirst, focusLost, useFocusAfterRender } from "./focus";
+import { isElement, isNode } from "./dom";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -158,7 +159,8 @@ function useKeyboard(
     const onKey = (event: KeyboardEvent): void => {
       // The listener sits on the window document so it survives focus moves,
       // but only keys aimed at the Fragments view belong to Fragments.
-      if (event.target instanceof Node && !view.containerEl.contains(event.target)) return;
+      const target = event.target;
+      if (isNode(target) && !view.containerEl.contains(target)) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         // Obsidian's own keymap listens on the bubble phase; claiming the key
@@ -169,8 +171,8 @@ function useKeyboard(
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (!(event.target instanceof HTMLElement && event.target.closest(".fragments-scratchpad")))
-          void save();
+        // The scratchpad saves itself; its Ctrl+S must not save the fragment.
+        if (!(isElement(target) && target.closest(".fragments-scratchpad"))) void save();
       }
       if (event.key === "Escape") setDialog(null);
     };
@@ -2194,12 +2196,12 @@ function GlobalSearch() {
     if (!open) return undefined;
     const node = root.current;
     const closeOutside = (event: PointerEvent): void => {
-      if (event.target instanceof Node && !node?.contains(event.target)) setOpen(false);
+      if (isNode(event.target) && !node?.contains(event.target)) setOpen(false);
     };
     // Leaving the field with the keyboard (Tab, programmatic focus) must close the
     // listbox too; a pointerdown listener alone only covers mouse users.
     const closeOnFocusOut = (event: FocusEvent): void => {
-      if (event.relatedTarget instanceof Node && node?.contains(event.relatedTarget)) return;
+      if (isNode(event.relatedTarget) && node?.contains(event.relatedTarget)) return;
       setOpen(false);
     };
     const doc = view.containerEl.ownerDocument;
@@ -2237,9 +2239,8 @@ function GlobalSearch() {
         // Leaving without a pick drops the query, so refocusing the field
         // does not reopen stale results. A blur from switching windows keeps
         // it, and so does moving within the search (its clear button).
-        // (`instanceof Node` is false for a popout's nodes.)
-        const next = event.relatedTarget as Node | null;
-        const kept = next
+        const next = event.relatedTarget;
+        const kept = isNode(next)
           ? root.current?.contains(next)
           : !view.containerEl.ownerDocument.hasFocus();
         if (!kept) setQuery("");
@@ -2841,8 +2842,7 @@ function Dialogs() {
           target === "editor"
             ? container.querySelector<HTMLElement>('[aria-label="Fragment text"]')
             : null,
-        // `instanceof HTMLElement` is false across windows (the view may live
-        // in a popout); anything focusable inside the view will take focus.
+        // Anything focusable inside the view will take focus.
         () => (opener && container.contains(opener) ? (opener as HTMLElement) : null),
         () => container.querySelector<HTMLElement>('input[aria-label="Search fragments"]'),
       );
