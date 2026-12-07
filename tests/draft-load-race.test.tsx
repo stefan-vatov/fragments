@@ -82,7 +82,7 @@ describe("draft load racing with typing", () => {
     expect(release).toBeDefined();
 
     await typeInto(host, "USER TYPED THIS");
-    expect(footerOf(host)).toContain("Unsaved changes");
+    expect(footerOf(host)).toContain("Unsaved");
 
     // The stale read now resolves with the on-disk body.
     await act(async () => {
@@ -91,7 +91,7 @@ describe("draft load racing with typing", () => {
     });
 
     expect(editorOf(host)?.value).toBe("USER TYPED THIS");
-    expect(footerOf(host)).toContain("Unsaved changes");
+    expect(footerOf(host)).toContain("Unsaved");
 
     // The draft autosaves, but against an external edit it must conflict rather
     // than overwrite: the file keeps the other leaf's text and the typed draft

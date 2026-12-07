@@ -96,9 +96,7 @@ describe("fragments keyboard shortcuts", () => {
       setValue?.call(editor, "MY DRAFT");
       editor?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(viewEl.querySelector(".fragments-editor-footer")?.textContent).toContain(
-      "Unsaved changes",
-    );
+    expect(viewEl.querySelector(".fragments-editor-footer")?.textContent).toContain("Unsaved");
 
     await act(async () => {
       expect(key(outside, { key: "s", ctrlKey: true })).toBe(true);

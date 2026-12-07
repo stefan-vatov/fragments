@@ -188,8 +188,8 @@ describe("an external-edit conflict on a fragment", () => {
     expect(ui.editor()?.value).toBe("my draft more");
     expect(ui.banner()).not.toBeNull();
     // The fenced save control does not offer a write.
-    expect(ui.button("Save changes")).toBeUndefined();
-    expect(ui.button("Not saved")?.disabled).toBe(true);
+    expect(ui.button("Save")).toBeUndefined();
+    expect(ui.footer()).toContain("not saved");
     await wait(1_000);
     expect(ui.disk()).toBe(`${header}external B while away\n`);
     await act(async () => ui.root.unmount());

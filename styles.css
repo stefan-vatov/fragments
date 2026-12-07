@@ -1464,14 +1464,33 @@
   color: var(--frag-subtle);
   font-size: var(--frag-fs-meta);
 }
-.fragments-editor-footer span:nth-child(2) {
+.fragments-editor-footer > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fragments-save-status {
+  min-width: 0;
   margin-left: auto;
+}
+.fragments-save-status[data-state="dirty"] {
+  color: var(--frag-muted);
+}
+.fragments-save-status[data-state="problem"] {
+  color: var(--frag-danger);
+}
+/* A fixed slot for Save, so the status keeps its place as Save comes and goes. */
+.fragments-save-action {
+  display: flex;
+  flex: 0 0 44px;
+  justify-content: flex-end;
 }
 .fragments-editor-footer button {
   height: 28px;
   padding: 0 8px;
   color: var(--frag-accent);
   font-size: var(--frag-fs-meta);
+  font-weight: 600;
 }
 .fragments-editor-footer button:hover:not(:disabled) {
   background: var(--frag-control-hover);

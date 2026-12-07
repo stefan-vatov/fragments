@@ -47,7 +47,7 @@ test("deleting the file externally keeps the draft and offers recovery", async (
   const path = `${libraryRoot}/Conflict.md`;
   const draft = "Unsaved draft kept after external delete.";
   await editor(app).fill(draft);
-  await expect(app.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await session.host.evaluate(async (path) => {
     const file = app.vault.getAbstractFileByPath(path);
     if (file) await app.vault.delete(file);
@@ -164,7 +164,7 @@ test("moving a note with a dirty draft keeps the draft in the new collection", a
 }) => {
   await choose(app, "Playwright global target");
   await editor(app).fill("Draft travels with the collection move.");
-  await expect(app.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await app.getByRole("combobox", { name: "Collection", exact: true }).selectOption("Examples");
   await expect.poll(() => readNote(disk(session, "Other/Global target.md"))).toBe("");
   await expect
@@ -457,7 +457,7 @@ test("a stale second window cannot overwrite a newer save", async ({ app, sessio
     // refresh to A's text before typing and its save would be legitimate).
     await editor(other).fill("B TEXT OVERWRITES");
     await editor(app).fill("A TEXT WINS");
-    await app.getByRole("button", { name: "Save changes", exact: true }).click();
+    await app.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => readNote(disk(session, "XWindow.md"))).toContain("A TEXT WINS");
     await other.waitForTimeout(1500);
     await expect.poll(() => readNote(disk(session, "XWindow.md"))).toContain("A TEXT WINS");
@@ -530,7 +530,7 @@ test("a dirty draft in another window survives a trash there", async ({ app, ses
     await choose(app, "XTrashDraft");
     await choose(other, "XTrashDraft");
     await editor(other).fill("B REGISTERED DRAFT");
-    await expect(other.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+    await expect(other.getByRole("button", { name: "Save", exact: true })).toBeVisible();
     await app.evaluate(() => {
       window.__fragmentsQaConfirm = window.confirm;
       window.confirm = () => true;
@@ -632,7 +632,7 @@ test("moving the open file between folders externally keeps the draft", async ({
   }, note);
   await choose(app, "MoveExternal");
   await editor(app).fill("MOVE DRAFT CONTENT");
-  await expect(app.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await session.host.evaluate(
     async ({ path, next }) => {
       const file = app.vault.getFileByPath(path);
@@ -946,7 +946,7 @@ test("trashing a dirty note flushes the draft first", async ({ app, session }) =
   }, note);
   await choose(app, "Trash Flush");
   await editor(app).fill("TRASH FLUSH DRAFT");
-  await expect(app.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await session.host.evaluate(() => {
     window.__fragmentsQaTrashOriginal = app.fileManager.trashFile;
     window.__fragmentsQaTrashCapture = null;
@@ -1015,7 +1015,7 @@ test("editing a note moves it to the top of Recent", async ({ app }) => {
   await expect(sort).toContainText("Recent");
   await choose(app, "Playwright conflict");
   await editor(app).fill("recent bump body");
-  await expect(app.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  await expect(app.locator(".fragments-save-status")).toHaveText(/^Saved · /);
   await navigation(app)
     .getByRole("button", { name: /^All Snippets/ })
     .click();
@@ -1308,7 +1308,7 @@ test("a collection created in one window appears in the other", async ({ app, se
 test("renaming a collection folder while dirty keeps the draft", async ({ app, session }) => {
   await choose(app, "Playwright desk");
   await editor(app).fill("UNSAVED FOLDER DRAFT");
-  await expect(app.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   try {
     await session.host.evaluate(async (root) => {
       const folder = app.vault.getAbstractFileByPath(`${root}/Examples`);
@@ -1391,7 +1391,7 @@ test("clearing the title does not report Saved for an unpersisted state", async 
   await title(app).fill("");
   await editor(app).click();
   await expect.poll(() => title(app).inputValue()).toBe("Playwright desk");
-  await expect(app.getByRole("button", { name: "Saved", exact: true })).toHaveCount(0);
+  await expect(app.locator(".fragments-save-status")).not.toHaveText(/^Saved/);
 });
 
 test("an over-long collection name reports failure in the dialog", async ({ app }) => {

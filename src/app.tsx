@@ -2821,32 +2821,40 @@ function countWords(text: string): number {
   return words;
 }
 
+// One status and at most one action: the status says where the fragment
+// stands, and Save appears only while there is something to save. The action
+// keeps a fixed slot so the status never moves as the state changes.
 function FragmentFooter() {
-  const { draft, dirty, conflicted, selectedItem, save, titleRejected } = useAppContext();
+  const { draft, dirty, conflicted, selectedItem, save, titleRejected, view } = useAppContext();
   const counts = useMemo(() => ({ chars: draft.length, words: countWords(draft) }), [draft]);
+  const offerSave = dirty && !conflicted;
+  // Save leaves once the write lands; keep a keyboard user in the text.
+  useFocusWhenRemoved(
+    () => view.containerEl.ownerDocument,
+    offerSave,
+    true,
+    () => view.containerEl.querySelector<HTMLElement>("textarea.fragments-editor"),
+  );
   if (!selectedItem) return null;
+  // A conflict fences saves, so no action is offered while it lasts.
+  const [state, status] = conflicted
+    ? ["problem", "Changed on disk · not saved"]
+    : dirty
+      ? ["dirty", "Unsaved"]
+      : titleRejected
+        ? ["problem", "Title not saved"]
+        : ["saved", `Saved · edited ${age(selectedItem.modified)}`];
   return (
     <footer className="fragments-editor-footer">
       <span>
         {counts.chars.toLocaleString()} chars · {counts.words} words
       </span>
-      <span>
-        {conflicted
-          ? "Changed on disk"
-          : dirty
-            ? "Unsaved changes"
-            : `Last edited ${age(selectedItem.modified)}`}
+      <span className="fragments-save-status" data-state={state}>
+        {status}
       </span>
-      <button disabled={!dirty || conflicted} onClick={() => void save()}>
-        {/* A conflict fences saves; the disabled control must not offer one. */}
-        {conflicted
-          ? "Not saved"
-          : dirty
-            ? "Save changes"
-            : titleRejected
-              ? "Title not saved"
-              : "Saved"}
-      </button>
+      <span className="fragments-save-action">
+        {offerSave && <button onClick={() => void save()}>Save</button>}
+      </span>
     </footer>
   );
 }

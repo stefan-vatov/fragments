@@ -82,9 +82,7 @@ describe("acting on the open fragment while editing", () => {
     expect(titleOf(host)).toBe("Alpha");
 
     await typeInto(host, "Alpha body text.\n PLUS-MY-DRAFT");
-    expect(host.querySelector(".fragments-editor-footer")?.textContent).toContain(
-      "Unsaved changes",
-    );
+    expect(host.querySelector(".fragments-editor-footer")?.textContent).toContain("Unsaved");
 
     // Un-star the fragment the user is editing; it drops out of the Starred
     // scope, but the editor must stay on it.

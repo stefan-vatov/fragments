@@ -75,16 +75,18 @@ describe("rejected rename", () => {
 
     // The footer reports the refusal until the next attempt at the title or
     // the next saved body edit; it must not outlive both.
+    const footerStatus = (): string | null | undefined =>
+      host.querySelector(".fragments-save-status")?.textContent;
     const footerButton = (): string | null | undefined =>
       host.querySelector(".fragments-editor-footer button")?.textContent;
-    expect(footerButton()).toBe("Title not saved");
+    expect(footerStatus()).toBe("Title not saved");
     await act(async () => {
       titleInput(host)?.focus();
     });
-    expect(footerButton()).toBe("Saved");
+    expect(footerStatus()).toMatch(/^Saved · edited /);
 
     await setTitle(titleInput(host)!, "_fragments-scratchpad");
-    expect(footerButton()).toBe("Title not saved");
+    expect(footerStatus()).toBe("Title not saved");
     const editor = host.querySelector<HTMLTextAreaElement>(".fragments-editor")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
@@ -93,12 +95,14 @@ describe("rejected rename", () => {
       );
       editor.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(footerButton()).toBe("Save changes");
+    expect(footerStatus()).toBe("Unsaved");
+    expect(footerButton()).toBe("Save");
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 900));
     });
     expect(files.get("Fragments/Alpha.md")?.text).toContain("Alpha body, edited.");
-    expect(footerButton()).toBe("Saved");
+    expect(footerStatus()).toMatch(/^Saved · edited /);
+    expect(footerButton()).toBeUndefined();
     await act(async () => root.unmount());
   });
 });
