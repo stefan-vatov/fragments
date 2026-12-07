@@ -69,6 +69,19 @@ describe("saving with Ctrl+S", () => {
     expect(status?.getAttribute("data-flash")).toBe("true");
     await wait(700);
     expect(status?.hasAttribute("data-flash")).toBe(false);
+
+    // Ctrl+S again with nothing left to write still confirms.
+    const writes = vault.files.get("Fragments/Note.md")?.text;
+    await act(async () => {
+      editor?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }),
+      );
+    });
+    await wait(20);
+    expect(status?.getAttribute("data-flash")).toBe("true");
+    expect(live?.textContent?.trim()).toBe("Saved");
+    expect(vault.files.get("Fragments/Note.md")?.text).toBe(writes);
+    expect(notices).toEqual([]);
     await act(async () => root.unmount());
   });
 });

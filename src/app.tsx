@@ -413,6 +413,28 @@ function useFlushOnLeave(
   );
 }
 
+// A write landed: the buffer's baseline becomes the written text, and it stays
+// dirty only if newer edits are already queued behind it.
+function useSavedWrite(
+  failedDrafts: RefObject<FailedDrafts>,
+  pendingDraft: RefObject<PendingDraft | null>,
+  setBuffer: Dispatch<SetStateAction<DraftBuffer | null>>,
+) {
+  return useCallback(
+    (writing: PendingDraft): void => {
+      failedDrafts.current.delete(writing.path);
+      const latest = pendingDraft.current;
+      if (latest === writing) pendingDraft.current = null;
+      setBuffer((current) =>
+        current?.owner === writing.owner
+          ? { ...current, body: writing.text, dirty: latest !== writing && current.dirty }
+          : current,
+      );
+    },
+    [failedDrafts, pendingDraft, setBuffer],
+  );
+}
+
 function useDraft(library: FragmentLibrary, selected: string | null, creationRevision: number) {
   // Returning to a path, or reusing an untitled filename, starts a new buffer.
   const owner = useMemo<DraftOwner>(
@@ -452,16 +474,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     if (conflicted) withdrawSaveFailure();
   }, [conflicted]);
 
-  const saved = useCallback((writing: PendingDraft): void => {
-    failedDrafts.current.delete(writing.path);
-    const latest = pendingDraft.current;
-    if (latest === writing) pendingDraft.current = null;
-    setBuffer((current) =>
-      current?.owner === writing.owner
-        ? { ...current, body: writing.text, dirty: latest !== writing && current.dirty }
-        : current,
-    );
-  }, []);
+  const saved = useSavedWrite(failedDrafts, pendingDraft, setBuffer);
 
   useEffect(() => {
     if (!owner.path) {
@@ -580,7 +593,15 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   const save = useCallback(
     async (notify = true) => {
       let writing = pendingDraft.current;
-      if (!writing || writing.owner !== owner) return;
+      // Nothing to write: an explicit save of a clean, loaded fragment still
+      // confirms, so a habitual Ctrl+S after autosave is not met with silence.
+      if (!writing) {
+        if (notify && owner.path && ready && !dirty && !conflicted && !readFailed) {
+          setSavedTick((current) => current + 1);
+        }
+        return;
+      }
+      if (writing.owner !== owner) return;
       // The banner already offers the way out; a user save cannot succeed
       // against the changed file. Internal callers still see the rejection.
       if (conflicted && notify) return;
@@ -609,7 +630,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
         if (!conflictedSave) saveFailureNotice(error as Error);
       }
     },
-    [owner, conflicted, library, saved],
+    [owner, ready, dirty, conflicted, readFailed, library, saved],
   );
 
   // The explicit exit from a conflict: drop the draft and adopt the file as it
