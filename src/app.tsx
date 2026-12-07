@@ -225,8 +225,30 @@ function useInViewMessages() {
   };
 }
 
-function InViewToast({ toast }: { toast: ReturnType<typeof useInViewMessages> }) {
-  const { message, closing, dismiss, setHovered, setFocused } = toast;
+type Toast = ReturnType<typeof useInViewMessages>;
+const NO_TOAST: Toast = {
+  message: null,
+  closing: false,
+  dismiss: () => undefined,
+  setHovered: () => undefined,
+  setFocused: () => undefined,
+};
+const ToastContext = createContext<Toast | null>(null);
+
+// Where the toast renders: in the editor column above its footer while the
+// fragment is on screen, so it covers neither the text nor the scratchpad
+// beside or below it; over the app otherwise (the list or navigation pane
+// in the single-pane layout, or no fragment open).
+const toastInEditor = (controller: {
+  selectedItem: Fragment | undefined;
+  narrow: boolean;
+  mobilePane: MobilePane;
+}): boolean =>
+  Boolean(controller.selectedItem) && (!controller.narrow || controller.mobilePane === "editor");
+
+function InViewToast({ placement }: { placement: "editor" | "app" }) {
+  const toast = useContext(ToastContext);
+  const { message, closing, dismiss, setHovered, setFocused } = toast ?? NO_TOAST;
   const { view } = useAppContext();
   const box = useRef<HTMLDivElement>(null);
   // Where keyboard focus was before it entered the toast. A dismissed or
@@ -247,6 +269,7 @@ function InViewToast({ toast }: { toast: ReturnType<typeof useInViewMessages> })
   return (
     <div
       ref={box}
+      data-placement={placement}
       className="fragments-toast"
       role={closing ? undefined : error ? "alert" : "status"}
       aria-hidden={closing || undefined}
@@ -2154,33 +2177,35 @@ export function AppShell(props: Props) {
   } as CSSProperties;
   return (
     <AppContext.Provider value={controller}>
-      <LabelContext.Provider value={labelPrefix}>
-        <div
-          className="fragments-app"
-          style={style}
-          data-narrow={narrow ? "true" : undefined}
-          onKeyDown={(event) => {
-            // Escape steps back to the list in a single-pane layout: from the
-            // navigation, and from the editor when it would not cancel typing.
-            const { mobilePane, dialog, setMobilePane } = controller;
-            if (event.key !== "Escape" || !narrow || dialog || event.defaultPrevented) return;
-            if (mobilePane === "list") return;
-            if (mobilePane === "editor" && isTextEntry(event.target)) return;
-            setMobilePane("list");
-          }}
-        >
-          <MobileBar />
-          <SidebarPane />
-          <ListPane />
-          <EditorPane />
-          <Dialogs />
-          <InViewToast toast={toast} />
-          <span className="fragments-sr-only" role="status" aria-live="polite">
-            {controller.announcement}
-          </span>
-          <HiddenLabels prefix={labelPrefix} />
-        </div>
-      </LabelContext.Provider>
+      <ToastContext.Provider value={toast}>
+        <LabelContext.Provider value={labelPrefix}>
+          <div
+            className="fragments-app"
+            style={style}
+            data-narrow={narrow ? "true" : undefined}
+            onKeyDown={(event) => {
+              // Escape steps back to the list in a single-pane layout: from the
+              // navigation, and from the editor when it would not cancel typing.
+              const { mobilePane, dialog, setMobilePane } = controller;
+              if (event.key !== "Escape" || !narrow || dialog || event.defaultPrevented) return;
+              if (mobilePane === "list") return;
+              if (mobilePane === "editor" && isTextEntry(event.target)) return;
+              setMobilePane("list");
+            }}
+          >
+            <MobileBar />
+            <SidebarPane />
+            <ListPane />
+            <EditorPane />
+            <Dialogs />
+            {!toastInEditor(controller) && <InViewToast placement="app" />}
+            <span className="fragments-sr-only" role="status" aria-live="polite">
+              {controller.announcement}
+            </span>
+            <HiddenLabels prefix={labelPrefix} />
+          </div>
+        </LabelContext.Provider>
+      </ToastContext.Provider>
     </AppContext.Provider>
   );
 }
@@ -3597,6 +3622,7 @@ function EditorPane() {
     recovered,
     dismissRecovered,
     titleSaving,
+    narrow,
   } = useAppContext();
   const tagEditor = useTagEditor(selectedItem, updateTags);
   const { editingTags, setEditingTags, tagDraft, setTagDraft, cancelTags, tagTarget } = tagEditor;
@@ -3720,6 +3746,9 @@ function EditorPane() {
                     plugin={plugin}
                     language={selectedItem.language}
                   />
+                )}
+                {toastInEditor({ selectedItem, narrow, mobilePane }) && (
+                  <InViewToast placement="editor" />
                 )}
                 <FragmentFooter />
               </div>

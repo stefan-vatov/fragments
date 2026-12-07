@@ -90,6 +90,15 @@ describe("the in-view toast", () => {
     await act(async () => ui.root.unmount());
   });
 
+  it("takes its own row above the footer beside an open fragment", async () => {
+    const ui = await mountWithFailedCopy();
+    const toast = ui.toast();
+    expect(toast?.dataset.placement).toBe("editor");
+    expect(toast?.parentElement?.classList.contains("fragments-fragment-content")).toBe(true);
+    expect(toast?.nextElementSibling?.classList.contains("fragments-editor-footer")).toBe(true);
+    await act(async () => ui.root.unmount());
+  });
+
   it("pauses while focus is inside it", async () => {
     const ui = await mountWithFailedCopy();
     const dismiss = ui.toast()?.querySelector("button");

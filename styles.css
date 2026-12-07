@@ -247,8 +247,9 @@
   white-space: nowrap;
   border: 0;
 }
-/* The toast sits at the bottom right, above the pane footers, so it never
-   covers Save or the status it may be explaining. It rises in on enter and
+/* Without an open fragment beside it, the toast sits at the bottom right,
+   above the pane footers, so it never covers Save or the status it may be
+   explaining. It rises in on enter and
    drops away a little faster on exit; transitions, not keyframes, so a new
    message retargets cleanly. */
 .fragments-toast {
@@ -270,6 +271,19 @@
   transition:
     opacity var(--frag-dur-toast) var(--frag-ease-out),
     translate var(--frag-dur-toast) var(--frag-ease-out);
+}
+/* Beside an open fragment the toast takes its own row in the editor column,
+   right above the footer: the text shortens instead of being covered, and
+   the scratchpad beside or below it stays clear. */
+.fragments-toast[data-placement="editor"] {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin: 8px 16px 10px;
+  box-shadow: var(--frag-shadow-popover);
 }
 @starting-style {
   .fragments-toast {
