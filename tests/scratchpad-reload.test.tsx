@@ -110,7 +110,7 @@ describe("scratchpad save recovery", () => {
       });
       expect(status()).toBe("conflict");
       const notice = (): string | null | undefined =>
-        viewEl.querySelector(".fragments-error-notice")?.textContent;
+        viewEl.querySelector('.fragments-toast:not([data-state="closing"])')?.textContent;
       expect(notice()).toContain("choose Reload from disk");
 
       expect(document.activeElement).toBe(pad());

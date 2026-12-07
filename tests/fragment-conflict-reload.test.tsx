@@ -74,7 +74,8 @@ const mount = async () => {
     // An external editor's write moves the file's mtime; the file stays the same.
     entry.file.stat = { ...entry.file.stat, mtime: entry.file.stat.mtime + 1_000 };
   };
-  const notice = (): HTMLElement | null => viewEl.querySelector(".fragments-error-notice");
+  const notice = (): HTMLElement | null =>
+    viewEl.querySelector('.fragments-toast:not([data-state="closing"])');
   return {
     root,
     viewEl,

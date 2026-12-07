@@ -247,23 +247,63 @@
   white-space: nowrap;
   border: 0;
 }
-.fragments-error-notice {
+/* The toast sits at the bottom right, above the pane footers, so it never
+   covers Save or the status it may be explaining. It rises in on enter and
+   drops away a little faster on exit; transitions, not keyframes, so a new
+   message retargets cleanly. */
+.fragments-toast {
   position: absolute;
-  inset-inline: 16px;
-  bottom: 16px;
+  right: 16px;
+  bottom: calc(var(--frag-footer-h) + 10px);
   z-index: 40;
   display: flex;
   align-items: center;
   gap: 10px;
+  max-width: min(480px, calc(100% - 32px));
   padding: 10px 12px;
   border: 1px solid var(--frag-danger);
   border-radius: var(--frag-radius-m);
   background: var(--frag-panel);
   color: var(--frag-text);
   box-shadow: var(--frag-shadow-modal);
+  font-size: var(--frag-fs-ui);
+  transition:
+    opacity var(--frag-dur-toast) var(--frag-ease-out),
+    translate var(--frag-dur-toast) var(--frag-ease-out);
 }
-.fragments-error-notice span {
+@starting-style {
+  .fragments-toast {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.fragments-toast[data-state="closing"] {
+  opacity: 0;
+  translate: 0 4px;
+  pointer-events: none;
+  transition-duration: 150ms;
+}
+.fragments-toast[data-tone="info"] {
+  border-color: var(--frag-control-line);
+}
+.fragments-toast span {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fragments-toast button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--frag-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fragments-toast button:hover {
+    background: var(--frag-control-hover);
+    color: var(--frag-text);
+  }
 }
 .fragments-app ::selection {
   background: var(--frag-selection);
@@ -1646,7 +1686,8 @@
     .fragments-empty button,
     .fragments-recovered-dismiss,
     .fragments-welcome button,
-    .fragments-small-dialog button
+    .fragments-small-dialog button,
+    .fragments-toast button
   ) {
   transition:
     color var(--frag-dur-fast) ease,
@@ -1678,7 +1719,8 @@
     .fragments-search > button,
     .fragments-global-search > button,
     .fragments-mobile-bar button,
-    .fragments-small-dialog header button
+    .fragments-small-dialog header button,
+    .fragments-toast button
   ):active:not(:disabled) {
   scale: 0.95;
 }
@@ -2053,6 +2095,10 @@
   }
   .fragments-app :is(:active, :active svg) {
     scale: none !important;
+  }
+  /* The toast fades in and out without moving. */
+  .fragments-toast {
+    translate: none !important;
   }
   /* The copy confirmation becomes a plain crossfade. */
   .fragments-app :is(.fragments-copy-icons, .fragments-copy-label) > * {

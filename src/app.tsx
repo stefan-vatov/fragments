@@ -132,21 +132,26 @@ const windowOf = (view: FragmentsView): Window =>
 const observerFor = (node: Element): typeof ResizeObserver =>
   (node.ownerDocument.defaultView ?? window).ResizeObserver;
 
-type ErrorSink = (update: (current: string | null) => string | null) => void;
-// Notices created by Obsidian belong to the host window, but the user may be
-// working in a popout. Mounted views register a sink so the error renders
-// beside the editor; the host Notice stays as the fallback when no view is up.
-const errorSinks = new Set<ErrorSink>();
-const errorNotice = (error: Error): void => {
-  if (errorSinks.size > 0) {
-    for (const sink of errorSinks) sink(() => error.message);
+// A message shown in the view's toast: an error is an alert, an info note is
+// a polite status.
+type InViewMessage = { text: string; tone: "error" | "info" };
+type MessageSink = (update: (current: InViewMessage | null) => InViewMessage | null) => void;
+// Obsidian puts a Notice in the window it last saw focused, which is the host
+// window until the Fragments popout has received focus. Mounted views
+// register a sink so the message renders beside the editor whichever window
+// has focus; the Notice stays as the fallback when no view is up.
+const messageSinks = new Set<MessageSink>();
+const inViewNotice = (message: InViewMessage): void => {
+  if (messageSinks.size > 0) {
+    for (const sink of messageSinks) sink(() => message);
     return;
   }
-  new Notice(error.message);
+  new Notice(message.text);
 };
+const errorNotice = (error: Error): void => inViewNotice({ text: error.message, tone: "error" });
 // Takes back an alert that no longer applies, unless another one replaced it.
 const withdrawNotice = (message: string): void => {
-  for (const sink of errorSinks) sink((current) => (current === message ? null : current));
+  for (const sink of messageSinks) sink((current) => (current?.text === message ? null : current));
 };
 // The alert raised by the last failed fragment save. When that draft then hits
 // an external-edit conflict, the banner explains why it is not on disk and the
@@ -169,21 +174,87 @@ const refusalNotice = (error: Error): void => {
   errorNotice(error);
 };
 
-function useInViewErrors() {
-  const [message, setMessage] = useState<string | null>(null);
+const TOAST_MS = 10_000;
+const TOAST_EXIT_MS = 150;
+
+// The view's toast. A message stays for ten seconds of unattended time: the
+// clock pauses while the pointer or focus is on the toast, so it never
+// expires mid-read. A message that ends (timed out, dismissed or withdrawn)
+// stays mounted for its exit transition as `closing`.
+function useInViewMessages() {
+  const [message, setMessage] = useState<InViewMessage | null>(null);
+  const [shown, setShown] = useState<InViewMessage | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const remaining = useRef(TOAST_MS);
   useEffect(() => {
-    const sink: ErrorSink = (update) => setMessage(update);
-    errorSinks.add(sink);
+    const sink: MessageSink = (update) => setMessage(update);
+    messageSinks.add(sink);
     return () => {
-      errorSinks.delete(sink);
+      messageSinks.delete(sink);
     };
   }, []);
   useEffect(() => {
-    if (!message) return undefined;
-    const timer = window.setTimeout(() => setMessage(null), 10_000);
+    remaining.current = TOAST_MS;
+    if (message) {
+      setShown(message);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setShown(null);
+      setHovered(false);
+      setFocused(false);
+    }, TOAST_EXIT_MS);
     return () => window.clearTimeout(timer);
   }, [message]);
-  return { message, dismiss: useCallback(() => setMessage(null), []) };
+  const paused = hovered || focused;
+  useEffect(() => {
+    if (!message || paused) return undefined;
+    const started = Date.now();
+    const timer = window.setTimeout(() => setMessage(null), remaining.current);
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current = Math.max(0, remaining.current - (Date.now() - started));
+    };
+  }, [message, paused]);
+  return {
+    message: message ?? shown,
+    closing: message === null && shown !== null,
+    dismiss: useCallback(() => setMessage(null), []),
+    setHovered,
+    setFocused,
+  };
+}
+
+function InViewToast({ toast }: { toast: ReturnType<typeof useInViewMessages> }) {
+  const { message, closing, dismiss, setHovered, setFocused } = toast;
+  if (!message) return null;
+  const error = message.tone === "error";
+  return (
+    <div
+      className="fragments-toast"
+      role={closing ? undefined : error ? "alert" : "status"}
+      aria-hidden={closing || undefined}
+      data-tone={message.tone}
+      data-state={closing ? "closing" : "open"}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+    >
+      <span>{message.text}</span>
+      <button
+        type="button"
+        aria-label={error ? "Dismiss error" : "Dismiss"}
+        tabIndex={closing ? -1 : undefined}
+        onClick={dismiss}
+      >
+        <X size={14} />
+      </button>
+    </div>
+  );
 }
 
 function useKeyboard(
@@ -2007,7 +2078,7 @@ export function AppShell(props: Props) {
   useSyncExternalStore(props.plugin.subscribeSettings, props.plugin.settingsSnapshot);
   const controller = useController(props);
   const { narrow } = controller;
-  const errors = useInViewErrors();
+  const toast = useInViewMessages();
   const labelPrefix = useId();
   usePaneFocus(controller.mobilePane, props.view, narrow);
   const style = {
@@ -2035,14 +2106,7 @@ export function AppShell(props: Props) {
           <ListPane />
           <EditorPane />
           <Dialogs />
-          {errors.message && (
-            <div className="fragments-error-notice" role="alert">
-              <span>{errors.message}</span>
-              <button type="button" aria-label="Dismiss error" onClick={errors.dismiss}>
-                <X size={14} />
-              </button>
-            </div>
-          )}
+          <InViewToast toast={toast} />
           <span className="fragments-sr-only" role="status" aria-live="polite">
             {controller.announcement}
           </span>
