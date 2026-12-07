@@ -9,7 +9,7 @@ export const FRAGMENTS_VIEW = "fragments-view";
 
 // Obsidian stores the view state in the workspace file, where it can be edited
 // by hand or written by an older version: validate it instead of trusting its
-// shape. A traversal segment in a collection scope would let "New fragment"
+// shape. A traversal segment in a collection scope would let "New snippet"
 // create folders outside the library root.
 function restoredScope(scope: SearchScope | undefined): SearchScope {
   if (scope?.kind === "starred" || scope?.kind === "recent") return { kind: scope.kind };

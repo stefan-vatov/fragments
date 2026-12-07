@@ -61,7 +61,7 @@ describe("a tampered restored scope", () => {
     });
 
     expect([...files.keys()].filter((path) => path.includes(".."))).toEqual([]);
-    expect([...files.keys()].some((path) => path.startsWith("Fragments/Untitled fragment"))).toBe(
+    expect([...files.keys()].some((path) => path.startsWith("Fragments/Untitled snippet"))).toBe(
       true,
     );
     await act(async () => {

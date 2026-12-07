@@ -92,9 +92,9 @@ describe("command palette and the active collection scope", () => {
           input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
         );
         expect(host.querySelector(".fragments-palette")).toBeNull();
-        expect(files.has("Fragments/Untitled fragment.md")).toBe(true);
+        expect(files.has("Fragments/Untitled snippet.md")).toBe(true);
         expect(host.querySelector<HTMLInputElement>(".fragments-title-input")?.value).toBe(
-          "Untitled fragment",
+          "Untitled snippet",
         );
       } finally {
         await act(async () => root.unmount());

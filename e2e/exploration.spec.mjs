@@ -296,11 +296,11 @@ test("empty library creates a first fragment from the empty state", async ({ app
   ).toBeVisible();
   await expect(app.locator(".fragments-result")).toHaveCount(0);
   await app.getByRole("main").getByRole("button", { name: "New fragment", exact: true }).click();
-  await expect(title(app)).toHaveValue(/Untitled fragment/);
+  await expect(title(app)).toHaveValue(/Untitled snippet/);
   await expect
     .poll(() =>
       session.host.evaluate(
-        (root) => app.vault.getAbstractFileByPath(`${root}/Untitled fragment.md`) !== null,
+        (root) => app.vault.getAbstractFileByPath(`${root}/Untitled snippet.md`) !== null,
         libraryRoot,
       ),
     )
@@ -612,7 +612,7 @@ test("creating a snippet inside a selected collection lands in that collection",
   await expect
     .poll(() =>
       session.host.evaluate(
-        (root) => app.vault.getAbstractFileByPath(`${root}/Examples/Untitled fragment.md`) !== null,
+        (root) => app.vault.getAbstractFileByPath(`${root}/Examples/Untitled snippet.md`) !== null,
         libraryRoot,
       ),
     )

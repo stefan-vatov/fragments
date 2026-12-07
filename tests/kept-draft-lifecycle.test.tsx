@@ -234,8 +234,8 @@ describe("a kept draft", () => {
   });
 
   it("is not attached to a new snippet Fragments creates at the deleted note's path", async () => {
-    const ui = await mount("Fragments/Untitled fragment.md", "Untitled fragment");
-    await ui.open("Untitled fragment");
+    const ui = await mount("Fragments/Untitled snippet.md", "Untitled snippet");
+    await ui.open("Untitled snippet");
     ui.failSaves();
     await ui.type("Old body D1");
     await ui.open("Beta");
@@ -243,7 +243,7 @@ describe("a kept draft", () => {
     expect(ui.recovery()).toBe("Old body D1");
 
     await ui.click("New snippet");
-    expect(ui.vault.files.has("Fragments/Untitled fragment.md")).toBe(true);
+    expect(ui.vault.files.has("Fragments/Untitled snippet.md")).toBe(true);
     expect(ui.editor()?.value).toBe("");
     expect(ui.banner()).toBeNull();
     expect(ui.recovery()).toBe("Old body D1");

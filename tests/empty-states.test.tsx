@@ -126,7 +126,7 @@ describe("the empty list state", () => {
       button("New snippet here")?.click();
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(vault.getAbstractFileByPath("Fragments/Go/Untitled fragment.md")).not.toBeNull();
+    expect(vault.getAbstractFileByPath("Fragments/Go/Untitled snippet.md")).not.toBeNull();
     await act(async () => root.unmount());
   });
 

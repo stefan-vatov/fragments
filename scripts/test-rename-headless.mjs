@@ -122,8 +122,8 @@ try {
     await app.vault.createFolder(path + '/Destination');
     const note = await app.vault.create(path + '/Existing.md', ${JSON.stringify(originalContent)});
     await app.plugins.plugins.fragments.library.refresh(note);
-    const untitled = await app.vault.create(path + '/Untitled fragment.md',
-      '---\\ntitle: Untitled fragment\\ntags: []\\n---\\n\\nSecond fragment body.\\n');
+    const untitled = await app.vault.create(path + '/Untitled snippet.md',
+      '---\\ntitle: Untitled snippet\\ntags: []\\n---\\n\\nSecond fragment body.\\n');
     await app.plugins.plugins.fragments.library.refresh(untitled);
   })()`);
   created = true;
@@ -155,8 +155,8 @@ try {
       ),
     "named fragment appears first",
   );
-  await clickRow("Untitled fragment");
-  await until(async () => (await title()) === "Untitled fragment", "second fragment selected");
+  await clickRow("Untitled snippet");
+  await until(async () => (await title()) === "Untitled snippet", "second fragment selected");
   await type(".fragments-title-input", "Second note renamed");
   await host.evaluate(`(() => {
     const manager = app.fileManager;
@@ -252,7 +252,7 @@ try {
   await until(
     () =>
       page.evaluate(`document.activeElement === document.querySelector('.fragments-title-input') &&
-      document.activeElement?.value === 'Untitled fragment'`),
+      document.activeElement?.value === 'Untitled snippet'`),
     "new title is focused after its editor mounts",
   );
   // No click or Select All: New must select the new title for immediate typing.
@@ -270,7 +270,7 @@ try {
   await until(async () => (await title()) === "Immediate new", "new fragment stays selected");
 
   await click(`document.querySelector('.fragments-new')`);
-  await until(async () => (await title()) === "Untitled fragment", "new fragment selected");
+  await until(async () => (await title()) === "Untitled snippet", "new fragment selected");
   await type(".fragments-title-input", "Renamed new");
   await clickRow("Existing");
   await until(async () => {
@@ -291,16 +291,16 @@ try {
   assert(!(await readFile(file("Renamed new"), "utf8")).includes("Second fragment body."));
 
   await click(`document.querySelector('.fragments-new')`);
-  await until(async () => (await title()) === "Untitled fragment", "first untitled selected");
+  await until(async () => (await title()) === "Untitled snippet", "first untitled selected");
   await click(`document.querySelector('.fragments-new')`);
-  await until(async () => (await title()) === "Untitled fragment 2", "second untitled selected");
-  await type(".fragments-search-input", "Untitled fragment");
+  await until(async () => (await title()) === "Untitled snippet 2", "second untitled selected");
+  await type(".fragments-search-input", "Untitled snippet");
   await until(
     () => page.evaluate(`document.querySelectorAll('.fragments-result').length === 2`),
     "both untitled fragments match the filter",
   );
-  await clickRow("Untitled fragment");
-  await until(async () => (await title()) === "Untitled fragment", "first untitled selected");
+  await clickRow("Untitled snippet");
+  await until(async () => (await title()) === "Untitled snippet", "first untitled selected");
   await type(".fragments-title-input", "Filtered renamed");
   await press("Enter", "Enter", 13);
   await until(async () => {
@@ -328,7 +328,7 @@ try {
     "edited body saved",
   );
   assert(
-    !(await readFile(file("Untitled fragment 2"), "utf8")).includes("Body written after rename."),
+    !(await readFile(file("Untitled snippet 2"), "utf8")).includes("Body written after rename."),
   );
   assert.equal(await readFile(file("Existing"), "utf8"), originalContent);
   await type(".fragments-search-input", "Existing");
@@ -368,7 +368,7 @@ try {
 
   for (const counter of [1, 2]) {
     await click(`document.querySelector('.fragments-new')`);
-    await until(async () => (await title()) === "Untitled fragment", "new fragment selected");
+    await until(async () => (await title()) === "Untitled snippet", "new fragment selected");
     await type(".fragments-title-input", "Existing");
     await press("Enter", "Enter", 13);
     const expected = `Existing (${counter})`;
@@ -444,7 +444,7 @@ try {
     const original = library.read;
     window.__fragmentsOriginalRead = original;
     library.read = async function (path) {
-      if (path === ${JSON.stringify(`${folderPath}/Untitled fragment.md`)})
+      if (path === ${JSON.stringify(`${folderPath}/Untitled snippet.md`)})
         await new Promise(resolve => { window.__fragmentsReleaseRead = resolve; });
       return original.call(this, path);
     };
@@ -456,7 +456,7 @@ try {
     "new body read is delayed",
   );
   await until(
-    async () => (await title()) === "Untitled fragment",
+    async () => (await title()) === "Untitled snippet",
     "new title is available before its body",
   );
   assert(
@@ -531,7 +531,7 @@ try {
   await until(
     () =>
       page.evaluate(`document.activeElement === document.querySelector('.fragments-title-input') &&
-    document.activeElement?.value === 'Untitled fragment' &&
+    document.activeElement?.value === 'Untitled snippet' &&
     document.querySelector('.fragments-editor')?.readOnly === false`),
     "new note ready while previous save waits",
   );
@@ -545,7 +545,7 @@ try {
   delayedSave = false;
   await until(
     async () =>
-      (await readFile(file("Untitled fragment"), "utf8")).includes(
+      (await readFile(file("Untitled snippet"), "utf8")).includes(
         "New draft must survive the old save.",
       ),
     "new draft still autosaves after the previous save completes",

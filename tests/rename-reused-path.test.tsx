@@ -28,7 +28,7 @@ const renameByBlur = (input: HTMLInputElement, value: string): void => {
   input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
 };
 
-async function mount(initialTitle = "Untitled fragment") {
+async function mount(initialTitle = "Untitled snippet") {
   globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
   document.body.replaceChildren();
   const { app, files, addFile } = createTestVault();
@@ -150,7 +150,7 @@ describe("renaming a reused untitled filename", () => {
         await creation;
       });
       expect(files.size).toBe(2);
-      expect(titleInput(host).value).toBe("Untitled fragment");
+      expect(titleInput(host).value).toBe("Untitled snippet");
       expect(document.activeElement).toBe(titleInput(host));
     } finally {
       resume();
@@ -165,7 +165,7 @@ describe("renaming a reused untitled filename", () => {
     let resume!: () => void;
     const gate = new Promise<void>((resolve) => (resume = resolve));
     library.read = async (path) => {
-      if (path.endsWith("/Untitled fragment.md")) await gate;
+      if (path.endsWith("/Untitled snippet.md")) await gate;
       return originalRead(path);
     };
     try {
@@ -181,7 +181,7 @@ describe("renaming a reused untitled filename", () => {
         host.querySelector<HTMLButtonElement>(".fragments-new")!.click();
         await new Promise((resolve) => setTimeout(resolve, 30));
       });
-      expect(titleInput(host).value).toBe("Untitled fragment");
+      expect(titleInput(host).value).toBe("Untitled snippet");
       await act(async () => {
         renameByBlur(titleInput(host), "New with slow body");
         await new Promise((resolve) => setTimeout(resolve, 30));
@@ -235,7 +235,7 @@ describe("renaming a reused untitled filename", () => {
         await act(async () => {
           await command().createFragment();
         });
-        expect(titleInput(host).value).toBe("Untitled fragment");
+        expect(titleInput(host).value).toBe("Untitled snippet");
         await act(async () => {
           typeBody("New draft must survive.");
         });
@@ -258,7 +258,7 @@ describe("renaming a reused untitled filename", () => {
         await act(async () => {
           await new Promise((resolve) => setTimeout(resolve, 800));
         });
-        expect(files.get("Fragments/Untitled fragment.md")?.text).toContain(
+        expect(files.get("Fragments/Untitled snippet.md")?.text).toContain(
           "New draft must survive.",
         );
         expect(files.get("Fragments/First note.md")?.text).toContain("Saved first draft.");
@@ -307,7 +307,7 @@ describe("renaming a reused untitled filename", () => {
         resumeCreate();
         await new Promise((resolve) => setTimeout(resolve, 30));
       });
-      expect(titleInput(host).value).toBe("Untitled fragment");
+      expect(titleInput(host).value).toBe("Untitled snippet");
       expect(document.activeElement).toBe(titleInput(host));
       await act(async () => {
         renameByBlur(titleInput(host), "Immediate rename");
@@ -357,7 +357,7 @@ describe("renaming a reused untitled filename", () => {
         host.querySelector<HTMLButtonElement>(".fragments-new")!.click();
         await new Promise((resolve) => setTimeout(resolve, 30));
       });
-      expect(titleInput(host).value).toBe("Untitled fragment");
+      expect(titleInput(host).value).toBe("Untitled snippet");
       expect(files.get("Fragments/First note.md")?.text).toContain(
         "Draft still belongs to the first note.",
       );
@@ -386,7 +386,7 @@ describe("renaming a reused untitled filename", () => {
     };
 
     try {
-      expect(titleInput(host).value).toBe("Untitled fragment");
+      expect(titleInput(host).value).toBe("Untitled snippet");
 
       await act(async () => {
         renameByBlur(titleInput(host), "First note");
@@ -399,13 +399,13 @@ describe("renaming a reused untitled filename", () => {
         host.querySelector<HTMLButtonElement>(".fragments-new")!.click();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      expect(files.has("Fragments/Untitled fragment.md")).toBe(false);
+      expect(files.has("Fragments/Untitled snippet.md")).toBe(false);
       await act(async () => {
         resumeWrite();
         await new Promise((resolve) => setTimeout(resolve, 30));
       });
-      expect(titleInput(host).value).toBe("Untitled fragment");
-      expect(files.has("Fragments/Untitled fragment.md")).toBe(true);
+      expect(titleInput(host).value).toBe("Untitled snippet");
+      expect(files.has("Fragments/Untitled snippet.md")).toBe(true);
 
       await act(async () => {
         renameByBlur(titleInput(host), "Second note");
@@ -438,7 +438,7 @@ describe("renaming a reused untitled filename", () => {
         host.querySelector<HTMLButtonElement>(".fragments-new")!.click();
         await new Promise((resolve) => setTimeout(resolve, 30));
       });
-      expect(titleInput(host).value).toBe("Untitled fragment");
+      expect(titleInput(host).value).toBe("Untitled snippet");
       await act(async () => {
         renameByBlur(titleInput(host), "Second note");
         await new Promise((resolve) => setTimeout(resolve, 30));

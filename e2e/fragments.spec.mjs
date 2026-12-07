@@ -138,7 +138,7 @@ test("collection dialog validates, traps focus, cancels and creates nested colle
   await query.press("ArrowDown");
   await query.press("Enter");
   await expect(palette).toHaveCount(0);
-  await expect(title(app)).toHaveValue("Untitled fragment");
+  await expect(title(app)).toHaveValue("Untitled snippet");
   await expect(title(app)).toBeFocused();
 });
 

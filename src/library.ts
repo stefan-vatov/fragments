@@ -525,7 +525,7 @@ export class FragmentLibrary {
 
   /**
    * Creates an empty fragment and resolves with its path. Without a title it is
-   * an "Untitled fragment"; a title is read and checked the way a rename reads
+   * an "Untitled snippet"; a title is read and checked the way a rename reads
    * it, and a taken one gets a number.
    */
   async create(collection = "", title?: string): Promise<string> {
@@ -545,7 +545,7 @@ export class FragmentLibrary {
   }
 
   private untitledPath(folder: string): string {
-    const base = "Untitled fragment";
+    const base = "Untitled snippet";
     let path = `${folder}/${base}.md`;
     let number = 2;
     while (this.app.vault.getAbstractFileByPath(path)) path = `${folder}/${base} ${number++}.md`;

@@ -15,7 +15,7 @@ describe("collection paths", () => {
     expect(app.vault.getAbstractFileByPath("Fragments/work-reports")).toBeNull();
 
     const path = await library.create("work/reports");
-    expect(path).toBe("Fragments/work/reports/Untitled fragment.md");
+    expect(path).toBe("Fragments/work/reports/Untitled snippet.md");
     expect(library.collections()).toEqual(["work", "work/reports"]);
   });
 });
