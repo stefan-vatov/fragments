@@ -1249,18 +1249,20 @@
   border-color: var(--frag-accent);
   color: var(--frag-accent);
 }
+/* The field takes the place of "+ tag" at the chips' height and shape, so
+   opening it moves nothing; 140 px still fits beside the two fields at 480 px. */
 .fragments-properties .fragments-tag-input {
-  flex: 0 0 150px;
-  width: 150px;
+  flex: 0 0 140px;
+  width: 140px;
   min-width: 0;
-  height: 30px;
-  padding: 0 10px;
+  height: 26px;
+  padding: 0 9px;
   border: 1px solid var(--frag-control-line);
-  border-radius: var(--frag-radius);
+  border-radius: 999px;
   box-shadow: none;
   background: var(--frag-control);
   color: var(--frag-text);
-  font-size: var(--frag-fs-ui);
+  font-size: var(--frag-fs-meta);
 }
 /* Collection and language: a leading icon tells them apart, a trailing
    chevron shows that each opens a list. Both icons let clicks through. */

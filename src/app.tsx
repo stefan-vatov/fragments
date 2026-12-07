@@ -3421,9 +3421,7 @@ function EditorPane() {
                     library={library}
                     plugin={plugin}
                   />
-                  <div
-                    className={`fragments-tags ${selectedItem.tags.length || editingTags ? "has-tags" : ""}`}
-                  >
+                  <div className={`fragments-tags ${selectedItem.tags.length ? "has-tags" : ""}`}>
                     {selectedItem.tags.map((tag) => (
                       <span key={tag} title={`#${tag}`}>
                         #{tag}
