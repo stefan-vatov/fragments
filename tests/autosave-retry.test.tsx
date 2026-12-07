@@ -80,4 +80,35 @@ describe("autosave after a transient failure", () => {
 
     await act(async () => root.unmount());
   });
+
+  it("does not carry one fragment's backoff into another fragment's first save", async () => {
+    const other = note.replace("title: Note", "title: Other").replace("old body", "other body");
+    const { root, viewEl, vault } = await mount((vault) => {
+      vault.addFile("Fragments/Note.md", note, 2_000);
+      vault.addFile("Fragments/Other.md", other, 1_000);
+      const original = vault.vault.process;
+      vault.vault.process = async (file, fn) => {
+        if (file.path === "Fragments/Note.md") throw new Error("persistent write failure");
+        return original(file, fn);
+      };
+    });
+    await wait(20);
+
+    // Note fails at about 0.7, 1.2, 2.2 and 4.2 s: its next retry would wait 4 s.
+    await typeBody(viewEl, "draft for note");
+    // Short slices let each failure's state update land before the next retry.
+    for (let elapsed = 0; elapsed < 4_400; elapsed += 100) await wait(100);
+    const row = [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-result")].find(
+      (button) => button.textContent?.includes("Other"),
+    );
+    await act(async () => {
+      row?.click();
+    });
+    await wait(40);
+
+    await typeBody(viewEl, "other draft");
+    await wait(900);
+    expect(vault.files.get("Fragments/Other.md")?.text).toContain("other draft");
+    await act(async () => root.unmount());
+  }, 10_000);
 });

@@ -262,7 +262,9 @@ function useDraft(
     [selected, creationRevision],
   );
   const [buffer, setBuffer] = useState<DraftBuffer | null>(null);
-  const [saveAttempt, setSaveAttempt] = useState(0);
+  // Failed autosaves belong to the draft that failed: another fragment's
+  // first save must not inherit its backoff.
+  const [failures, setFailures] = useState<{ owner: DraftOwner; count: number } | null>(null);
   const [readFailed, setReadFailed] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
   const [recovered, setRecovered] = useState<{ path: string; text: string } | null>(null);
@@ -282,6 +284,7 @@ function useDraft(
   const draft = ready ? buffer.draft : "";
   const dirty = ready && buffer.dirty;
   const conflicted = conflict !== null && conflict === owner;
+  const saveAttempt = failures?.owner === owner ? failures.count : 0;
 
   const saved = useCallback((writing: PendingDraft): void => {
     failedDrafts.current.delete(writing.path);
@@ -377,7 +380,7 @@ function useDraft(
       void library
         .saveBody(writing.path, writing.text, writing.expected, writing.owner)
         .then(() => {
-          setSaveAttempt(0);
+          setFailures(null);
           saved(writing);
         })
         .catch((error: Error) => {
@@ -395,7 +398,10 @@ function useDraft(
           }
           errorNotice(error);
           // Capped so a persistent failure does not loop forever.
-          setSaveAttempt((current) => (current < 5 ? current + 1 : current));
+          setFailures((current) => {
+            const count = current?.owner === owner ? current.count : 0;
+            return { owner, count: count < 5 ? count + 1 : count };
+          });
         });
     }, delay);
     return () => window.clearTimeout(timer);
@@ -447,7 +453,7 @@ function useDraft(
     const edits = owner.edits;
     if (pendingDraft.current?.owner === owner) pendingDraft.current = null;
     failedDrafts.current.delete(path);
-    setSaveAttempt(0);
+    setFailures(null);
     void library
       .read(path)
       .then((text) => {
