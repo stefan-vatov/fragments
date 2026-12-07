@@ -1,3 +1,15 @@
+## [1.8.3](https://github.com/stefan-vatov/fragments/compare/1.8.2...1.8.3) (2026-12-07)
+
+### Bug Fixes
+
+- **collections:** refuse names obsidian hides or windows renames ([5c33001](https://github.com/stefan-vatov/fragments/commit/5c3300109024b1e55a303aa2670c46091d2bd77d))
+- **copy:** end the unknown-language message with a full stop ([1d638f8](https://github.com/stefan-vatov/fragments/commit/1d638f8c6b4f50cbc94b105e46e87600638100be))
+- **editor:** clear "title not saved" once the title field reverts ([250ec8b](https://github.com/stefan-vatov/fragments/commit/250ec8b7f0d71a85d971cb7da4d3eb23d78f7b82))
+- **editor:** keep a failed draft as a conflict when its file is re-created ([f9d2ffd](https://github.com/stefan-vatov/fragments/commit/f9d2ffd6e9f196bbb2f5e766a9134a65c61b6c1a))
+- **editor:** name the numbered title a taken rename was given ([7ff2426](https://github.com/stefan-vatov/fragments/commit/7ff2426f8dacc296ddfe8404453d914f621a1155))
+- **list:** strip markdown from row previews of markdown fragments only ([c84c049](https://github.com/stefan-vatov/fragments/commit/c84c049c12c7d6c1efd48e40bbb1766debff34f0))
+- **tags:** name an existing tag that a commit replaced or removed ([8688963](https://github.com/stefan-vatov/fragments/commit/86889638641d48e164fad1704421a8d5ec86a525)), closes [#gamma](https://github.com/stefan-vatov/fragments/issues/gamma)
+
 ## [1.8.2](https://github.com/stefan-vatov/fragments/compare/1.8.1...1.8.2) (2026-12-07)
 
 ### Bug Fixes
