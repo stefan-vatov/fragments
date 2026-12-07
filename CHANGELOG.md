@@ -1,3 +1,12 @@
+## [1.8.2](https://github.com/stefan-vatov/fragments/compare/1.8.1...1.8.2) (2026-12-07)
+
+### Bug Fixes
+
+- **copy:** end the refused-characters message with a full stop ([c457bfb](https://github.com/stefan-vatov/fragments/commit/c457bfba0c1192eafbe1ddf8bb36e89a7298b18a))
+- **editor:** release a left note's draft once it is recovered or kept ([ceb90ba](https://github.com/stefan-vatov/fragments/commit/ceb90bac13d7e61f193efab5ac430c49e7a4f37f))
+- **palette:** let a typed command outrank scattered title matches ([fdf5d4e](https://github.com/stefan-vatov/fragments/commit/fdf5d4e577496d5bc692b1b3a61a6a4defea7ca8))
+- **tags:** end the tag field with a separator so a new tag is never merged ([45f21fe](https://github.com/stefan-vatov/fragments/commit/45f21fe12926301ff322c8a36161191a7f43ab0b))
+
 ## [1.8.1](https://github.com/stefan-vatov/fragments/compare/1.8.0...1.8.1) (2026-12-07)
 
 ### Bug Fixes
