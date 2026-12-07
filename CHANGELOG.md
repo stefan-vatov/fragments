@@ -1,3 +1,27 @@
+# [1.7.0](https://github.com/stefan-vatov/fragments/compare/1.6.9...1.7.0) (2026-12-07)
+
+### Bug Fixes
+
+- **collections:** clear a refused name when the dialog closes ([e8dafaa](https://github.com/stefan-vatov/fragments/commit/e8dafaa81952f1bb9ac1a184221efb7c69aabbc5))
+- **collections:** describe the folder name limit in bytes ([1f9169d](https://github.com/stefan-vatov/fragments/commit/1f9169d5365584f64aa2a2a5a58931cabb045516))
+- **editor:** keep tag input height equal to chips ([d38791d](https://github.com/stefan-vatov/fragments/commit/d38791d30542d6a2e5bc462c728f44e75a48cf0b))
+- **editor:** one status and one action in the footer ([532d088](https://github.com/stefan-vatov/fragments/commit/532d088ad6521f410d0f1457aa0cefe74e1abb50))
+- **editor:** show select affordance and tell collection from language ([56869ff](https://github.com/stefan-vatov/fragments/commit/56869ff29d351fe4f574cfca2e657106a8a93f63))
+- **list:** keep tag pills readable on the selected row ([4dab1df](https://github.com/stefan-vatov/fragments/commit/4dab1dfe3c1098a804a420abb90b442d007df9ea))
+- **list:** keep the open row in view when a rename moves it ([0f62d95](https://github.com/stefan-vatov/fragments/commit/0f62d957bdd072ec4b0fb7904e6b8cf6050235fd))
+- **list:** recompute the chip row fade when its chips change ([bd27d95](https://github.com/stefan-vatov/fragments/commit/bd27d951cabc319a415ef23ebe5ccab655fdccba))
+- **list:** return focus to the search after an empty-state action ([8dcf466](https://github.com/stefan-vatov/fragments/commit/8dcf466acfa49e25784d06a85f81698ad9a81856))
+- **list:** show +n for hidden tags and keep short tags readable ([df0bbb4](https://github.com/stefan-vatov/fragments/commit/df0bbb4b3ee6c581fdce4172b863434526f2f496))
+- **mobile:** enlarge touch targets without resizing controls ([4005c84](https://github.com/stefan-vatov/fragments/commit/4005c84cea480614d3f84daebff11d33017cf4d7))
+- **mobile:** remove duplicate brand and search in narrow layout ([876025f](https://github.com/stefan-vatov/fragments/commit/876025ffa78b6506a1ddf6574a8dffdee230102e))
+- **preview:** colour fenced code with the clamped code tokens ([0713cf1](https://github.com/stefan-vatov/fragments/commit/0713cf1ff7b45b7be4ead645baf7e02a47d08e97))
+- **sidebar:** indent nested collections by depth ([7e13a87](https://github.com/stefan-vatov/fragments/commit/7e13a87d1aeac4fe2d643345297297084ea541d9))
+- **tags:** keep flags and skin tones and drop the joiner obsidian cannot read ([ba66dfc](https://github.com/stefan-vatov/fragments/commit/ba66dfc42e4356fee39877e99d22c7ca482cded4))
+
+### Features
+
+- **search:** highlight why each result matched ([ddf9fbf](https://github.com/stefan-vatov/fragments/commit/ddf9fbf5f4d17dda2004687b8c418456ba43eb83))
+
 ## [1.6.9](https://github.com/stefan-vatov/fragments/compare/1.6.8...1.6.9) (2026-12-07)
 
 ### Bug Fixes
