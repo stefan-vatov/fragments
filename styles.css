@@ -389,6 +389,10 @@
   font-size: var(--frag-fs-ui);
   border-radius: var(--frag-radius);
 }
+/* Nested collections step in by depth (set inline from the path). */
+.fragments-navigation > button[data-collection] {
+  padding-inline-start: calc(10px + 14px * var(--frag-depth, 0));
+}
 .fragments-navigation > button:hover {
   background: var(--frag-hover);
   color: var(--frag-text);

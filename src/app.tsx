@@ -2054,6 +2054,7 @@ function SidebarTags({
 
 function SidebarPane() {
   const labelId = useLabelId();
+  const rowIds = useId();
   const {
     mobilePane,
     shortcut,
@@ -2147,10 +2148,17 @@ function SidebarPane() {
               <Plus size={14} />
             </button>
           </div>
-          {collections.map((collection) => (
+          {collections.map((collection, index) => (
             <button
               key={collection}
               data-collection={collection}
+              title={collection.includes("/") ? collection : undefined}
+              aria-labelledby={
+                collection.includes("/")
+                  ? `${rowIds}-path-${index} ${rowIds}-count-${index}`
+                  : undefined
+              }
+              style={{ "--frag-depth": collection.split("/").length - 1 } as React.CSSProperties}
               className={scope.kind === "collection" && scope.value === collection ? "active" : ""}
               aria-current={
                 scope.kind === "collection" && scope.value === collection ? "page" : undefined
@@ -2159,8 +2167,15 @@ function SidebarPane() {
               onClick={() => selectScope({ kind: "collection", value: collection })}
             >
               <Folder size={14} />
-              <span>{collection}</span>
-              <small>
+              {/* A nested collection shows its own name, indented under its
+                  parent; the full path stays in its name and tooltip. */}
+              {collection.includes("/") && (
+                <span id={`${rowIds}-path-${index}`} hidden>
+                  {collection}
+                </span>
+              )}
+              <span>{collection.slice(collection.lastIndexOf("/") + 1)}</span>
+              <small id={`${rowIds}-count-${index}`}>
                 {
                   entries.filter(
                     (item) =>
