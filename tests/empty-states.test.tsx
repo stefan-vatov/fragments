@@ -75,11 +75,14 @@ describe("the empty list state", () => {
     const empty = viewEl.querySelector(".fragments-empty");
     expect(empty?.textContent ?? "").toContain("No snippets match “zzz”");
     await act(async () => {
+      button("Clear search")?.focus();
       button("Clear search")?.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     // The scope survives; only the query is gone.
     expect((search as HTMLInputElement).value).toBe("");
+    // The button leaves with the empty state; focus goes back to the search.
+    expect(document.activeElement).toBe(search);
     expect(current()).toBe("Python");
     expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);
     await act(async () => root.unmount());
@@ -94,10 +97,12 @@ describe("the empty list state", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     await act(async () => {
+      button("Search all snippets")?.focus();
       button("Search all snippets")?.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(current()).toBe("All Snippets");
+    expect(document.activeElement).toBe(search);
     expect((search as HTMLInputElement).value).toBe("note");
     expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);
     // Inside All there is nowhere wider to search.

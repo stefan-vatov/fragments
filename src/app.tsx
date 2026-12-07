@@ -2376,7 +2376,7 @@ function ListPane() {
             indexing={library.indexing}
           />
         ) : (
-          <ListEmpty />
+          <ListEmpty focusSearch={() => searchInput.current?.focus()} />
         )}
       </section>
     </>
@@ -2385,7 +2385,9 @@ function ListPane() {
 
 // The empty list says why it is empty and offers the way out that fits: clear
 // the search inside the scope, search everywhere, or create a snippet here.
-function ListEmpty() {
+// Both search actions take the empty state (and the focused button) away, so
+// focus moves to the search field.
+function ListEmpty({ focusSearch }: { focusSearch: () => void }) {
   const { scope, query, tagFilter, setQuery, setTagFilter, searchAllScopes, createFragment } =
     useAppContext();
   const state = listEmptyState(scope, query, tagFilter);
@@ -2396,11 +2398,21 @@ function ListEmpty() {
           onClick={() => {
             setQuery("");
             setTagFilter("");
+            focusSearch();
           }}
         >
           Clear search
         </button>
-        {searchAll && <button onClick={searchAllScopes}>Search all snippets</button>}
+        {searchAll && (
+          <button
+            onClick={() => {
+              searchAllScopes();
+              focusSearch();
+            }}
+          >
+            Search all snippets
+          </button>
+        )}
       </div>
     )),
     Match.discriminator("kind")("empty-collection", () => (
