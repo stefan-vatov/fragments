@@ -75,6 +75,6 @@ describe("a tampered restored scope", () => {
     (app.metadataCache as unknown as Record<string, unknown>).on = () => ({});
     const { FragmentLibrary } = await import("../src/library");
     const library = new FragmentLibrary(app, { folder: "Fragments" });
-    await expect(library.create("../outside")).rejects.toThrow(/cannot contain/);
+    await expect(library.create("../outside")).rejects.toThrow(/can’t contain/);
   });
 });

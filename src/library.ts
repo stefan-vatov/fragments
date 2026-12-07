@@ -83,7 +83,7 @@ const toPromise = <A>(result: Result.Result<A, Error>): Promise<A> =>
 
 const validateSegments = (segments: string[]): Result.Result<string[], Error> =>
   segments.some((segment) => segment === "." || segment === "..")
-    ? Result.fail(new Error("Collection names cannot contain “.” or “..” segments."))
+    ? Result.fail(new Error("Collection names can’t contain “.” or “..” segments."))
     : Result.succeed(segments);
 
 const scratchpadFile = (file: TAbstractFile): Result.Result<TFile, Error> =>

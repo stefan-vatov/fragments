@@ -81,7 +81,7 @@ test("collection dialog validates, traps focus, cancels and creates nested colle
   await name.fill("../Outside");
   await name.press("Enter");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("alert")).toContainText("cannot contain");
+  await expect(dialog.getByRole("alert")).toContainText("can’t contain “.” or “..”");
   await expect
     .poll(() =>
       session.host.evaluate(
