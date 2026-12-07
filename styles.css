@@ -1199,6 +1199,22 @@
   background: #171717;
   color: #eee;
 }
+.fragments-small-dialog input[aria-invalid="true"] {
+  border-color: var(--frag-danger, #e5534b);
+}
+.fragments-app .fragments-small-dialog input[aria-invalid="true"]:focus-visible {
+  outline-color: var(--frag-danger, #e5534b);
+}
+.fragments-dialog-hint {
+  margin: 0;
+  color: var(--frag-subtle);
+  font-size: 12px;
+}
+/* Field notes sit closer to the field than the form's 16 px gap. */
+.fragments-small-dialog .fragments-dialog-error,
+.fragments-small-dialog .fragments-dialog-hint {
+  margin-top: -8px;
+}
 .fragments-small-dialog > button {
   height: 36px;
   padding: 0 12px;

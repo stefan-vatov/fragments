@@ -1516,6 +1516,7 @@ function useController({ plugin, view, handle }: Props) {
     createCollection,
     collectionPending,
     collectionError,
+    resetCollectionError,
   };
 }
 
@@ -3098,11 +3099,6 @@ function Dialogs() {
     paletteItems,
     choosePalette,
     createFragment,
-    newCollection,
-    setNewCollection,
-    createCollection,
-    collectionPending,
-    collectionError,
   } = useAppContext();
   const overlay = useRef<HTMLDialogElement>(null);
 
@@ -3241,52 +3237,74 @@ function Dialogs() {
               </div>
             </div>
           )}
-          {dialog === "collection" && (
-            <form
-              className="fragments-small-dialog"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void createCollection(newCollection);
-              }}
-            >
-              <header>
-                <h2>New collection</h2>
-                <button
-                  type="button"
-                  aria-label="Close new collection"
-                  onClick={() => setDialog(null)}
-                >
-                  <X size={17} />
-                </button>
-              </header>
-              <input
-                dir="auto"
-                aria-label="Collection name"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                value={newCollection}
-                onChange={(event) => setNewCollection(event.target.value)}
-                placeholder="Collection name"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-              {collectionError && (
-                <p className="fragments-dialog-error" role="alert">
-                  {collectionError}
-                </p>
-              )}
-              <button className="fragments-primary" type="submit" disabled={collectionPending}>
-                Create collection
-              </button>
-            </form>
-          )}
+          {dialog === "collection" && <CollectionForm />}
         </dialog>
       )}
     </>
+  );
+}
+
+function CollectionForm() {
+  const {
+    setDialog,
+    newCollection,
+    setNewCollection,
+    createCollection,
+    collectionPending,
+    collectionError,
+    resetCollectionError,
+  } = useAppContext();
+  return (
+    <form
+      className="fragments-small-dialog"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void createCollection(newCollection);
+      }}
+    >
+      <header>
+        <h2>New collection</h2>
+        <button type="button" aria-label="Close new collection" onClick={() => setDialog(null)}>
+          <X size={17} />
+        </button>
+      </header>
+      <input
+        dir="auto"
+        aria-label="Collection name"
+        aria-invalid={collectionError ? true : undefined}
+        aria-describedby={
+          collectionError
+            ? "fragments-collection-error fragments-collection-hint"
+            : "fragments-collection-hint"
+        }
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={newCollection}
+        onChange={(event) => {
+          setNewCollection(event.target.value);
+          // The error described the old name; editing it starts over.
+          resetCollectionError();
+        }}
+        placeholder="Collection name"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }
+        }}
+      />
+      {collectionError && (
+        <p className="fragments-dialog-error" id="fragments-collection-error" role="alert">
+          {collectionError}
+        </p>
+      )}
+      <p className="fragments-dialog-hint" id="fragments-collection-hint">
+        Use / to nest, e.g. Shell/Git
+      </p>
+      <button className="fragments-primary" type="submit" disabled={collectionPending}>
+        Create collection
+      </button>
+    </form>
   );
 }

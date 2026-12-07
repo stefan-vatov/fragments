@@ -72,4 +72,33 @@ describe("new-collection dialog", () => {
     expect(reopened?.value).toBe("");
     await act(async () => root.unmount());
   });
+
+  it("links a rejected name's error to the field and clears it on edit", async () => {
+    const { root, viewEl } = await mount();
+    await openCollectionDialog(viewEl);
+    const input = viewEl.querySelector<HTMLInputElement>(
+      'input[aria-label="Collection name"]',
+    ) as HTMLInputElement;
+    const described = (): string =>
+      (input.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => viewEl.ownerDocument.getElementById(id)?.textContent ?? "")
+        .join(" | ");
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(described()).toBe("Use / to nest, e.g. Shell/Git");
+    await act(async () => {
+      input.form?.requestSubmit();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(described()).toBe("Enter a collection name. | Use / to nest, e.g. Shell/Git");
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      setValue?.call(input, "S");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(viewEl.querySelector(".fragments-dialog-error")).toBeNull();
+    await act(async () => root.unmount());
+  });
 });
