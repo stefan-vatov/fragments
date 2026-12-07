@@ -14,6 +14,8 @@ export interface Fragment {
   title: string;
   collection: string;
   tags: string[];
+  /** Values in the tag list that are not tags (an unquoted year); not shown. */
+  unreadableTags?: string[];
   starred: boolean;
   language: string;
   modified: number;
@@ -219,6 +221,7 @@ interface RawFrontmatter {
 interface ParsedMetadata {
   title?: string;
   tags: string[];
+  unreadableTags: string[];
   starred: boolean;
   language: string;
 }
@@ -232,6 +235,17 @@ function parseMetadata(raw: RawFrontmatter | undefined): ParsedMetadata {
   const values: string[] = Schema.is(Schema.String)(tagValue)
     ? tagValue.split(",")
     : [...tagValue].filter((tag): tag is string => Schema.is(Schema.String)(tag));
+  // A number or boolean in the list (`[keep, 2024]`) is no tag Obsidian reads,
+  // but it is in the file: keep it, so a commit that drops it can say so.
+  const unreadableTags = Schema.is(Schema.String)(tagValue)
+    ? []
+    : [
+        ...new Set(
+          [...tagValue].flatMap((tag) =>
+            Schema.is(Schema.Union([Schema.Finite, Schema.Boolean]))(tag) ? [String(tag)] : [],
+          ),
+        ),
+      ];
   const title = Option.getOrUndefined(decodeString(raw?.title));
   // Tools that write frontmatter do not all agree on booleans: Obsidian's parser
   // yields a string for `starred: "true"` and for YAML-1.1 spellings like `yes`.
@@ -242,6 +256,7 @@ function parseMetadata(raw: RawFrontmatter | undefined): ParsedMetadata {
   // sidebar counts, the tag scope filter and search all agree on one value.
   return {
     title,
+    unreadableTags,
     // The write path joins tags with commas and the UI renders one chip per entry,
     // so a repeated tag would show twice and inflate the sidebar counts. Collapse
     // duplicates after canonicalisation, keeping first-occurrence order.
@@ -849,6 +864,7 @@ export class FragmentLibrary {
       title,
       collection,
       tags: matter.tags,
+      unreadableTags: matter.unreadableTags,
       starred: matter.starred,
       language: matter.language,
       modified: this.edited.get(file.path) ?? file.stat.mtime,

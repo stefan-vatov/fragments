@@ -74,16 +74,28 @@ export function tagHint(normalised: NormalisedTags): string | null {
   return clauses.length ? sentence(clauses) : null;
 }
 
+const sameOrder = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((tag, index) => tag === b[index]);
+
 /**
  * The note after a commit: an existing tag the commit dropped is named, as
  * replaced when a new tag extends or shortens it (typing on after deleting the
  * separator) and as removed otherwise, followed by what the normaliser changed.
- * Tags compare in their written form.
+ * Tags compare in their written form. `unreadable` holds values in the note's
+ * tag list that are not tags at all (an unquoted year): a commit that writes
+ * the tags drops them, so each is named as removed unless typed again.
  */
 export function tagCommitNote(
   previous: readonly string[],
   normalised: NormalisedTags,
+  unreadable: readonly string[] = [],
 ): string | null {
+  const writes = !sameOrder(previous, normalised.tags);
+  const lost = writes
+    ? unreadable.flatMap((value) =>
+        normalised.dropped.includes(value) ? [] : [`removed #${value}`],
+      )
+    : [];
   const before = normaliseTags(previous.join(",")).tags;
   const added = normalised.tags.filter((tag) => !before.includes(tag));
   const used = new Set<string>();
@@ -98,5 +110,6 @@ export function tagCommitNote(
       used.add(replacement);
       return `replaced #${tag} with #${replacement}`;
     });
-  return changes.length ? sentence([...changes, ...hintClauses(normalised)]) : tagHint(normalised);
+  const named = [...changes, ...lost];
+  return named.length ? sentence([...named, ...hintClauses(normalised)]) : tagHint(normalised);
 }

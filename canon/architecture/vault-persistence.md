@@ -8,6 +8,7 @@ validation:
   - tests/collection-names.test.tsx
   - tests/rename-reject.test.tsx
   - tests/tags.test.ts
+  - tests/unreadable-tag-note.test.tsx
   - tests/stale-read.test.tsx
   - tests/external-rename-draft.test.tsx
   - tests/fragment-conflict-reload.test.tsx
@@ -39,6 +40,9 @@ are not written. Tags are lowercased and deduplicated in order, and the editor
 names any tag it changed or left out, and any existing tag a commit dropped
 (as replaced when a new tag extends or shortens it, otherwise as removed). Tags already in a note are read as
 written; a commit whose written form equals the note's tags writes nothing.
+A number or boolean in a note's tag list (an unquoted year) is not shown as a
+tag, but it is not silently lost either: a commit that writes the tags drops
+it and names it as removed.
 Collections correspond to subfolders of the library folder.
 
 A new collection name is compared with the existing collections without

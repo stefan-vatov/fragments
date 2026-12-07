@@ -4022,7 +4022,13 @@ function useTagEditor(
   const finishTags = (): void => {
     if (!cancelTags.current) {
       void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
-      setTagNote(tagCommitNote(selectedItem?.tags ?? [], normaliseTags(tagDraft)));
+      setTagNote(
+        tagCommitNote(
+          selectedItem?.tags ?? [],
+          normaliseTags(tagDraft),
+          selectedItem?.unreadableTags,
+        ),
+      );
     }
     cancelTags.current = false;
     tagTarget.current = null;

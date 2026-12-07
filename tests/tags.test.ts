@@ -123,3 +123,24 @@ describe("tagCommitNote", () => {
     expect(note(["bulk"], "bulk, two words")).toBe("Saved as #two-words");
   });
 });
+
+describe("unreadable values in a note's tag list", () => {
+  const note = (previous: string[], draft: string, unreadable: string[]) =>
+    tagCommitNote(previous, normaliseTags(draft), unreadable);
+
+  it("names each as removed when the commit writes the tags", () => {
+    expect(note(["keep"], "keep, fresh", ["2024"])).toBe("Removed #2024");
+    expect(note(["keep", "gamma"], "keep", ["2024", "true"])).toBe(
+      "Removed #gamma · removed #2024 · removed #true",
+    );
+    expect(note(["keep"], "keep, two words", ["2024"])).toBe("Removed #2024 · saved as #two-words");
+  });
+
+  it("says nothing of them when the commit writes nothing", () => {
+    expect(note(["keep"], "keep, ", ["2024"])).toBeNull();
+  });
+
+  it("reports one typed again once, as left out", () => {
+    expect(note(["keep"], "keep, fresh, 2024", ["2024"])).toBe("Not tags, left out: 2024");
+  });
+});

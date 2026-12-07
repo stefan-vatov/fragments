@@ -16,5 +16,7 @@ describe("frontmatter tags", () => {
     const library = new FragmentLibrary(app, { folder: "Fragments" });
     await library.load();
     expect(library.entries()[0]?.tags).toEqual(["work"]);
+    // The year is no tag, but it is in the file: a commit that drops it says so.
+    expect(library.entries()[0]?.unreadableTags).toEqual(["2024"]);
   });
 });
