@@ -1,3 +1,11 @@
+## [1.6.8](https://github.com/stefan-vatov/fragments/compare/1.6.7...1.6.8) (2026-12-07)
+
+### Bug Fixes
+
+- **editor:** keep a key typed as the text becomes editable after a rename ([95119e2](https://github.com/stefan-vatov/fragments/commit/95119e2289c5ffae0c7dcb8075cd8eeddc413fd7))
+- **editor:** keep focus when a conflict's reload button leaves ([7efe5fa](https://github.com/stefan-vatov/fragments/commit/7efe5fa68629b6f7e571b7455627b1d7c5abe753))
+- **list:** keep focus on the text when enter follows an arrow at once ([0b5467f](https://github.com/stefan-vatov/fragments/commit/0b5467fc4b91690a46418525a34abcce0f8e62ca))
+
 ## [1.6.7](https://github.com/stefan-vatov/fragments/compare/1.6.6...1.6.7) (2026-12-07)
 
 ### Bug Fixes
