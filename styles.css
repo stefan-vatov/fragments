@@ -1187,6 +1187,17 @@
   font-size: 14px;
   line-height: 1.75;
 }
+/* Obsidian colours rendered links and tags with its raw accent, which falls
+   below 4.5:1 on white and vanishes for a white accent; use the clamped one. */
+.fragments-preview {
+  --link-color: var(--frag-accent-text);
+  --link-color-hover: var(--frag-accent-hover);
+  --link-external-color: var(--frag-accent-text);
+  --link-external-color-hover: var(--frag-accent-hover);
+  --link-unresolved-color: var(--frag-accent-text);
+  --tag-color: var(--frag-accent-text);
+  --tag-color-hover: var(--frag-accent-hover);
+}
 .fragments-preview :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, pre, code, td, th) {
   font-family: var(--frag-snippet-font, var(--font-monospace)) !important;
 }
