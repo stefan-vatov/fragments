@@ -250,12 +250,7 @@ function useFlushOnLeave(
   );
 }
 
-function useDraft(
-  library: FragmentLibrary,
-  selected: string | null,
-  diskStamp: number | undefined,
-  creationRevision: number,
-) {
+function useDraft(library: FragmentLibrary, selected: string | null, creationRevision: number) {
   // Returning to a path, or reusing an untitled filename, starts a new buffer.
   const owner = useMemo<DraftOwner>(
     () => ({ path: selected, edits: 0 }),
@@ -273,6 +268,9 @@ function useDraft(
   const [conflict, setConflict] = useState<DraftOwner | null>(null);
   const pendingDraft = useRef<PendingDraft | null>(null);
   const revision = useSyncExternalStore(library.subscribe, library.snapshot);
+  // The file's own stamp, not the row's "last edited" time: that time stays on
+  // our last body save, so a later external edit would never reach the editor.
+  const diskStamp = owner.path ? library.fileStamp(owner.path) : undefined;
   // A draft whose save failed must survive the owner change that follows a
   // switch; the path plus the file stamp identify the file it belongs to.
   const failedDrafts = useRef<FailedDrafts>(new Map());
@@ -815,6 +813,24 @@ interface FragmentMutations {
   setSelected: Dispatch<SetStateAction<string | null>>;
   transitioning: FragmentTransitions;
   view: FragmentsView;
+  setTitleRejected: (rejected: boolean) => void;
+}
+
+// "Title not saved" in the footer reports a rejected title edit while the
+// in-view alert explains it. The label ends with the fragment, with the next
+// attempt at the title, or with the next saved body edit.
+function useTitleRejection(path: string | undefined, dirty: boolean) {
+  const [titleRejected, setTitleRejected] = useState(false);
+  useEffect(() => {
+    setTitleRejected(false);
+  }, [path]);
+  const wasDirty = useRef(dirty);
+  useEffect(() => {
+    if (wasDirty.current && !dirty) setTitleRejected(false);
+    wasDirty.current = dirty;
+  }, [dirty]);
+  const clearTitleRejected = useCallback((): void => setTitleRejected(false), []);
+  return { titleRejected, setTitleRejected, clearTitleRejected };
 }
 
 function useFragmentMutations({
@@ -825,6 +841,7 @@ function useFragmentMutations({
   setSelected,
   transitioning,
   view,
+  setTitleRejected,
 }: FragmentMutations) {
   const mutations = useRef<Promise<void>>(Promise.resolve());
   const captureFile = (path: string): Result.Result<TFile, Error> => {
@@ -876,7 +893,6 @@ function useFragmentMutations({
   // Clicks between a mutation and the library re-render all read the same
   // snapshot, so remember the intended value per path; otherwise two fast
   // clicks queue the same write instead of undoing each other.
-  const [titleRejected, setTitleRejected] = useState(false);
   const starIntent = useRef(new Map<string, boolean>());
   // The intent only bridges the gap between a click and the library re-reading
   // the write. Once the library reflects it — or the path is gone — the intent
@@ -1029,11 +1045,8 @@ function useFragmentMutations({
     });
     if (Result.isFailure(result)) errorNotice(result.failure as Error);
   };
-  useEffect(() => {
-    setTitleRejected(false);
-  }, [selectedItem?.path]);
   const waitForMutations = useCallback((): Promise<void> => mutations.current, []);
-  return { toggleStar, updateTags, rename, move, trash, waitForMutations, titleRejected };
+  return { toggleStar, updateTags, rename, move, trash, waitForMutations };
 }
 
 // The palette's own result list: nothing else renders it, so it is only built
@@ -1094,27 +1107,23 @@ function useController({ plugin, view, handle }: Props) {
   // Keep the serialised state current so a workspace restore sees the last view.
   usePersistedState(view, { selected, scope, query, tagFilter, sort, mode, mobilePane });
   const selectedItem = pickSelected(entries, selected, transitioning.current);
-  const draftState = useDraft(
-    library,
-    selectedItem?.path ?? null,
-    // The file's own stamp, not the row's "last edited" time: that time stays
-    // on our last body save, so a later external edit would never reach the
-    // open editor.
-    selectedItem ? library.fileStamp(selectedItem.path) : undefined,
-    creationRevision,
-  );
+  const draftState = useDraft(library, selectedItem?.path ?? null, creationRevision);
   const { body, draft, dirty, ready: draftReady, save, edit } = draftState;
   const { recovered, dismissRecovered } = draftState;
-  const { toggleStar, updateTags, rename, move, trash, waitForMutations, titleRejected } =
-    useFragmentMutations({
-      app: plugin.app,
-      library,
-      selectedItem,
-      save,
-      setSelected,
-      transitioning: transitioning.current,
-      view,
-    });
+  const { titleRejected, setTitleRejected, clearTitleRejected } = useTitleRejection(
+    selectedItem?.path,
+    dirty,
+  );
+  const { toggleStar, updateTags, rename, move, trash, waitForMutations } = useFragmentMutations({
+    app: plugin.app,
+    library,
+    selectedItem,
+    save,
+    setSelected,
+    transitioning: transitioning.current,
+    view,
+    setTitleRejected,
+  });
   const tags = useMemo(() => countTags(entries), [entries]);
   const searchIndex = useMemo(() => indexFragments(entries), [entries]);
 
@@ -1288,6 +1297,7 @@ function useController({ plugin, view, handle }: Props) {
     move,
     trash,
     titleRejected,
+    clearTitleRejected,
     edit,
     save,
     paletteItems,
@@ -2176,6 +2186,7 @@ function EditorToolbar({
     draftReady,
     setMobilePane,
     rename,
+    clearTitleRejected,
     toggleStar,
     mode,
     setMode,
@@ -2217,6 +2228,7 @@ function EditorToolbar({
               key={`${creationRevision}:${selectedItem.path}`}
               aria-label="Fragment title"
               defaultValue={selectedItem.title}
+              onFocus={clearTitleRejected}
               onBlur={(event) => {
                 const input = event.currentTarget;
                 void rename(input.value).then((renamed) => {
