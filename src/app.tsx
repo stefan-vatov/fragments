@@ -801,6 +801,7 @@ function VirtualList({
   selected,
   select,
   open,
+  enter,
   resetKey,
   indexing,
 }: {
@@ -808,8 +809,10 @@ function VirtualList({
   selected: string | null;
   /** Selection only: arrow keys walk the list without leaving it. */
   select: (path: string) => void;
-  /** Selection plus the editor pane in single-pane layouts (click, Enter). */
+  /** Selection plus the editor pane in single-pane layouts (click). */
   open: (path: string) => void;
+  /** Enter on a row: open it and move on to its text. */
+  enter: (path: string) => void;
   resetKey: string;
   indexing: (path: string) => boolean;
 }) {
@@ -855,6 +858,13 @@ function VirtualList({
   const rowAt = (path: string): HTMLButtonElement | null | undefined =>
     viewport.current?.querySelector<HTMLButtonElement>(`[data-path="${CSS.escape(path)}"]`);
   const move = (event: React.KeyboardEvent<HTMLButtonElement>, position: number): void => {
+    const item = items[position];
+    if (event.key === "Enter" && !event.nativeEvent.isComposing && item) {
+      // Without this the key would also click the row.
+      event.preventDefault();
+      enter(item.path);
+      return;
+    }
     const node = viewport.current;
     const page = Math.floor((node?.clientHeight || height) / rowHeight);
     const from = cursor.current ?? position;
@@ -1251,6 +1261,7 @@ function useController({ plugin, view, handle }: Props) {
   const { createCollection, collectionPending, collectionError, resetCollectionError } =
     useCollectionCreate(library, setNewCollection, setDialog);
   const [mobilePane, setMobilePane] = useState<MobilePane>(restored?.mobilePane ?? "list");
+  const narrow = useNarrowLayout(view);
   // Keep the serialised state current so a workspace restore sees the last view.
   usePersistedState(view, { selected, scope, query, tagFilter, sort, mode, mobilePane });
   const selectedItem = pickSelected(entries, selected, transitioning.current);
@@ -1398,6 +1409,7 @@ function useController({ plugin, view, handle }: Props) {
     paletteIndex,
     newCollection,
     mobilePane,
+    narrow,
     shortcut: SHORTCUT,
     showCreating,
     selectedItem: showCreating ? undefined : selectedItem,
@@ -1621,7 +1633,7 @@ function usePaneFocus(pane: "nav" | "list" | "editor", view: FragmentsView, narr
 export function AppShell(props: Props) {
   useSyncExternalStore(props.plugin.subscribeSettings, props.plugin.settingsSnapshot);
   const controller = useController(props);
-  const narrow = useNarrowLayout(props.view);
+  const { narrow } = controller;
   const errors = useInViewErrors();
   usePaneFocus(controller.mobilePane, props.view, narrow);
   const style = {
@@ -1828,7 +1840,24 @@ function ListPane() {
     createFragment,
     selectScope,
     library,
+    narrow,
+    view,
   } = useAppContext();
+  const searchInput = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLElement>(null);
+  const focusAfterRender = useFocusAfterRender();
+  // The list's tab stop: the selected row, else the first one shown.
+  const listRow = (): HTMLElement | null | undefined =>
+    results.current?.querySelector<HTMLElement>('.fragments-result[tabindex="0"]');
+  const enter = (path: string): void => {
+    choose(path);
+    // A single-pane layout shows the editor and focuses its title; side by
+    // side, Enter moves on to the fragment's text.
+    if (!narrow)
+      focusAfterRender(() =>
+        view.containerEl.querySelector<HTMLElement>("textarea.fragments-editor"),
+      );
+  };
   // The active filter must stay reachable even when its tag ranks below the top
   // five, otherwise the row looks unfiltered while the list is filtered.
   const visibleTags = tags.slice(0, 5);
@@ -1842,6 +1871,7 @@ function ListPane() {
   return (
     <>
       <section
+        ref={results}
         className={`fragments-list-pane ${mobilePane === "list" ? "mobile-active" : ""}`}
         aria-label="Fragment list"
       >
@@ -1850,16 +1880,38 @@ function ListPane() {
             <Search size={15} />
             <input
               dir="auto"
+              ref={searchInput}
               aria-label="Search fragments"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  // Escape clears the query first, then moves on to the list.
+                  if (query) setQuery("");
+                  else focusFirst(listRow);
+                } else if (
+                  (event.key === "ArrowDown" || event.key === "Enter") &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  // Reach the results without opening one.
+                  if (focusFirst(listRow)) event.preventDefault();
+                }
+              }}
               placeholder={`Search in ${labelScope(scope)}…`}
             />
-            {query && (
-              <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>
-                <X size={13} />
-              </button>
-            )}
+            {/* The slot stays reserved so the field does not narrow as you type. */}
+            <button
+              type="button"
+              className={query ? "" : "is-empty"}
+              aria-label="Clear search"
+              disabled={!query}
+              onClick={() => {
+                setQuery("");
+                searchInput.current?.focus();
+              }}
+            >
+              <X size={13} />
+            </button>
           </div>
           <div className="fragments-filter-row">
             <button
@@ -1897,6 +1949,7 @@ function ListPane() {
             selected={selected}
             select={preview}
             open={choose}
+            enter={enter}
             resetKey={listIdentity}
             indexing={library.indexing}
           />
@@ -2386,18 +2439,18 @@ function GlobalSearch() {
         }}
         placeholder="Search titles and tags…"
       />
-      {query && (
-        <button
-          type="button"
-          aria-label="Clear global search"
-          onClick={() => {
-            setQuery("");
-            input.current?.focus();
-          }}
-        >
-          <X size={13} />
-        </button>
-      )}
+      <button
+        type="button"
+        className={query ? "" : "is-empty"}
+        aria-label="Clear global search"
+        disabled={!query}
+        onClick={() => {
+          setQuery("");
+          input.current?.focus();
+        }}
+      >
+        <X size={13} />
+      </button>
       {open && query.trim() && (
         <div
           className="fragments-global-results"

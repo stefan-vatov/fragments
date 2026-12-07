@@ -284,6 +284,10 @@
   color: var(--frag-subtle);
   background: #171717;
 }
+.fragments-search,
+.fragments-global-search {
+  padding-inline-end: 6px;
+}
 .fragments-search:focus-within {
   border-color: var(--frag-accent);
   color: var(--frag-accent);
@@ -680,17 +684,27 @@
 .fragments-global-search input::placeholder {
   color: var(--frag-subtle);
 }
+/* Clear buttons: a 24 px target whose slot stays reserved while empty, so the
+   field keeps its width as you type. */
+.fragments-search > button,
 .fragments-global-search > button {
   display: grid;
+  flex: 0 0 24px;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
+  border-radius: 4px;
   color: var(--frag-muted);
 }
+.fragments-search > button:hover,
 .fragments-global-search > button:hover {
   background: var(--frag-control-hover);
   color: var(--frag-text);
+}
+.fragments-search > button.is-empty,
+.fragments-global-search > button.is-empty {
+  visibility: hidden;
 }
 .fragments-global-results {
   position: absolute;
