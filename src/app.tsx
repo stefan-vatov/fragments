@@ -104,6 +104,11 @@ const useNow = (interval = 60_000): number => {
 const windowOf = (view: FragmentsView): Window =>
   view.containerEl.ownerDocument.defaultView ?? window;
 
+// An observer from another window never reports this one's resizes, and the
+// view usually lives in a popout: observe with the node's own window's class.
+const observerFor = (node: Element): typeof ResizeObserver =>
+  (node.ownerDocument.defaultView ?? window).ResizeObserver;
+
 type ErrorSink = (message: string) => void;
 // Notices created by Obsidian belong to the host window, but the user may be
 // working in a popout. Mounted views register a sink so the error renders
@@ -727,7 +732,7 @@ function VirtualList({
   useEffect(() => {
     const node = viewport.current;
     if (!node) return undefined;
-    const observer = new ResizeObserver(() => setHeight(node.clientHeight));
+    const observer = new (observerFor(node))(() => setHeight(node.clientHeight));
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -1481,7 +1486,7 @@ function useNarrowLayout(view: FragmentsView): boolean {
     const node = view.containerEl;
     const update = (width: number): void => setNarrow(width > 0 && width < 800);
     update(node.clientWidth);
-    const observer = new ResizeObserver((entries) => {
+    const observer = new (observerFor(node))((entries) => {
       const entry = entries[0];
       if (entry) update(entry.contentRect.width);
     });

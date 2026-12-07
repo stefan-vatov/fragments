@@ -31,7 +31,11 @@ describe("actions in a popout window", () => {
 
     const popoutWrite = vi.fn(async () => undefined);
     const popoutConfirm = vi.fn(() => true);
-    const popout = { navigator: { clipboard: { writeText: popoutWrite } }, confirm: popoutConfirm };
+    const popout = {
+      navigator: { clipboard: { writeText: popoutWrite } },
+      confirm: popoutConfirm,
+      ResizeObserver: ResizeObserverStub,
+    };
 
     const { app, files, trashed, addFile } = createTestVault();
     addFile("Fragments/Note.md", note, 1_000);
