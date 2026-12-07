@@ -885,7 +885,8 @@ function LanguageInput({
       const choice = findLanguage(value);
       if (!choice) {
         // A typo or an unsupported grammar must not look like the edit was ignored.
-        if (value.trim()) inViewNotice({ text: `Unknown language: ${value.trim()}`, tone: "info" });
+        if (value.trim())
+          inViewNotice({ text: `Unknown language: ${value.trim()}.`, tone: "info" });
         setText(languageLabel(item.language));
         return;
       }

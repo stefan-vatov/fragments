@@ -65,7 +65,8 @@ describe("language input", () => {
     const toast = viewEl.querySelector(".fragments-toast");
     expect(toast?.getAttribute("role")).toBe("status");
     expect(toast?.getAttribute("data-tone")).toBe("info");
-    expect(toast?.textContent?.toLowerCase()).toContain("pythn");
+    // A full sentence, ending with a full stop like every other message.
+    expect(toast?.querySelector("span")?.textContent).toBe("Unknown language: pythn.");
     expect(notices).toEqual([]);
     expect(input?.value).toBe("Plain text");
     await act(async () => root.unmount());
