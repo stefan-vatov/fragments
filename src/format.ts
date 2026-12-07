@@ -64,3 +64,13 @@ export function countWords(text: string): number {
   }
   return words;
 }
+
+/**
+ * The note after a rename whose typed title was taken, so the note got a
+ * numbered one ("Notes (1)"); null when it got the title as typed. The typed
+ * title is read the way a rename reads it: trimmed, without a ".md" ending.
+ */
+export function renameNote(typed: string, final: string): string | null {
+  const requested = typed.trim().replace(/\.md$/i, "").trim();
+  return requested === final ? null : `“${requested}” is taken, so this note is titled “${final}”.`;
+}

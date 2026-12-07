@@ -106,3 +106,42 @@ describe("rejected rename", () => {
     await act(async () => root.unmount());
   });
 });
+
+describe("rename to a taken title", () => {
+  it("names the numbered title the note was given", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const { app, files, addFile } = createTestVault();
+    addFile("Fragments/Alpha.md", note("Alpha"), 2_000);
+    addFile("Fragments/Beta.md", note("Beta"), 1_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const view = {
+      containerEl: document.body,
+      contentEl: document.createElement("div"),
+    } as unknown as FragmentsView;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+    });
+
+    await setTitle(titleInput(host)!, "Beta");
+
+    expect(titleInput(host)?.value).toBe("Beta (1)");
+    expect(files.get("Fragments/Beta (1).md")?.text).toContain('title: "Beta (1)"');
+    expect(files.get("Fragments/Beta.md")?.text).toContain('title: "Beta"');
+    expect(host.querySelector(".fragments-toast")?.textContent).toContain(
+      "“Beta” is taken, so this note is titled “Beta (1)”.",
+    );
+    await act(async () => root.unmount());
+  });
+});

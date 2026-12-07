@@ -600,6 +600,11 @@ export class FragmentLibrary {
   }
 
   async rename(path: string, title: string): Promise<string> {
+    return (await this.renameTitled(path, title)).path;
+  }
+
+  /** Renames like `rename`, and also reports the title chosen (a taken one gets a number). */
+  async renameTitled(path: string, title: string): Promise<{ path: string; title: string }> {
     const fileResult = this.file(path);
     if (Result.isFailure(fileResult)) return Promise.reject(fileResult.failure);
     const file = fileResult.success;
@@ -642,7 +647,7 @@ export class FragmentLibrary {
       );
     }
     await this.refresh(file);
-    return file.path;
+    return { path: file.path, title: unique };
   }
 
   async move(path: string, collection: string): Promise<string> {

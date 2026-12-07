@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countCharacters, countWords, formatAge, plural } from "../src/format";
+import { countCharacters, countWords, formatAge, plural, renameNote } from "../src/format";
 
 // Local wall-clock times, so calendar days hold in any time zone.
 const at = (day: number, hour = 12, minute = 0): number =>
@@ -61,5 +61,23 @@ describe("countWords", () => {
     expect(countWords("   ")).toBe(0);
     expect(countWords("one  two\nthree\t four")).toBe(4);
     expect(countWords("日本語 テキスト")).toBe(2);
+  });
+});
+
+describe("renameNote", () => {
+  it("names the title a taken name was given", () => {
+    expect(renameNote("Bulk note 21", "Bulk note 21 (1)")).toBe(
+      "“Bulk note 21” is taken, so this note is titled “Bulk note 21 (1)”.",
+    );
+    expect(renameNote("  Notes  ", "Notes (2)")).toBe(
+      "“Notes” is taken, so this note is titled “Notes (2)”.",
+    );
+  });
+
+  it("stays quiet when the note got the title as typed", () => {
+    expect(renameNote("Notes", "Notes")).toBeNull();
+    expect(renameNote(" Notes ", "Notes")).toBeNull();
+    // A pasted file name loses its extension; that is not a different title.
+    expect(renameNote("Notes.md", "Notes")).toBeNull();
   });
 });

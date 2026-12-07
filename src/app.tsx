@@ -71,7 +71,7 @@ import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-empty";
 import { normaliseTags, tagCommitNote, tagDraftFor } from "./tags";
-import { countCharacters, countWords, formatAge, plural } from "./format";
+import { countCharacters, countWords, formatAge, plural, renameNote } from "./format";
 import { errorText, plainError } from "./errors";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
@@ -1509,8 +1509,11 @@ function useFragmentMutations({
       await transition(selectedItem, file, async () => {
         await save(false);
         const previous = file.path;
-        const next = await library.rename(previous, value);
-        selectRelocated(source, previous, file, next);
+        const next = await library.renameTitled(previous, value);
+        selectRelocated(source, previous, file, next.path);
+        // A taken title gets a number; say so instead of renaming silently.
+        const note = renameNote(value, next.title);
+        if (note !== null) inViewNotice({ text: note, tone: "info" });
       });
       setTitleRejected(false);
       return true;
