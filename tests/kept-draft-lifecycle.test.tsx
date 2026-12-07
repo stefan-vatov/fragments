@@ -195,6 +195,44 @@ describe("a kept draft", () => {
     await act(async () => ui.root.unmount());
   });
 
+  // Deletes Alpha's file while Alpha is open with an unsaved draft.
+  const deleteWhileOpen = async () => {
+    const ui = await mount();
+    await ui.open("Alpha");
+    await ui.type("Old body D1");
+    await ui.remove();
+    return ui;
+  };
+
+  it("is offered in the recovery block when its file is deleted while its note is open", async () => {
+    const ui = await deleteWhileOpen();
+    expect(ui.recovery()).toBe("Old body D1");
+    await act(async () => ui.root.unmount());
+  });
+
+  it("deleted while open returns as a conflict when the file is re-created before it is dismissed", async () => {
+    const ui = await deleteWhileOpen();
+    await ui.recreate("Re-created body");
+    await ui.open("Beta");
+    await ui.open("Alpha");
+    expect(ui.editor()?.value).toBe("Old body D1");
+    expect(ui.banner()).not.toBeNull();
+    expect(ui.recovery()).toBeUndefined();
+    expect(ui.vault.files.get("Fragments/A.md")?.text).toContain("Re-created body");
+    await act(async () => ui.root.unmount());
+  });
+
+  it("deleted while open stays gone once dismissed", async () => {
+    const ui = await deleteWhileOpen();
+    await ui.click("Dismiss");
+    await ui.recreate("Re-created body");
+    await ui.open("Beta");
+    await ui.open("Alpha");
+    expect(ui.editor()?.value).toBe("Re-created body\n");
+    expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
+
   it("is not attached to a new snippet Fragments creates at the deleted note's path", async () => {
     const ui = await mount("Fragments/Untitled fragment.md", "Untitled fragment");
     await ui.open("Untitled fragment");

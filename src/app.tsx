@@ -438,7 +438,7 @@ function useFlushOnLeave(
   pendingDraft: RefObject<PendingDraft | null>,
   failedDrafts: RefObject<FailedDrafts>,
   saved: (writing: PendingDraft) => void,
-  setRecovered: (recovered: Recovered) => void,
+  keepDeleted: (writing: PendingDraft) => void,
 ): void {
   useEffect(
     () => () => {
@@ -455,7 +455,7 @@ function useFlushOnLeave(
             if (library.fileStamp(writing.path) === undefined) {
               // The file was deleted while the editor was open: surface the text
               // for recovery instead of stranding it under a dead path.
-              setRecovered({ path: writing.path, text: writing.text });
+              keepDeleted(writing);
               return;
             }
             const conflictedSave = error instanceof FragmentConflictError;
@@ -469,7 +469,7 @@ function useFlushOnLeave(
             if (!conflictedSave) saveFailureNotice(error);
           });
     },
-    [owner, library, saved, pendingDraft, failedDrafts, setRecovered],
+    [owner, library, saved, pendingDraft, failedDrafts, keepDeleted],
   );
 }
 
@@ -552,9 +552,25 @@ function useRecoveries(
     [setRecovered],
   );
 
+  // A draft whose file is deleted while its note is open is offered in the
+  // recovery block and stays kept for the note, so an external re-creation
+  // returns it as a conflict until it is dismissed (as for a draft deleted
+  // while another note is open).
+  const keepDeleted = useCallback(
+    (writing: PendingDraft): void => {
+      failedDrafts.current.set(writing.path, {
+        text: writing.text,
+        expected: writing.expected,
+        conflicted: true,
+      });
+      setRecovered({ path: writing.path, text: writing.text });
+    },
+    [setRecovered],
+  );
+
   return {
     recovered: recoveries[0] ?? null,
-    setRecovered,
+    keepDeleted,
     dropRecovered,
     dismissRecovered,
     forgetArrived,
@@ -586,7 +602,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // A draft whose save failed must survive the owner change that follows a
   // switch; the path plus the file object identify the file it belongs to.
   const failedDrafts = useRef<FailedDrafts>(new Map());
-  const { recovered, setRecovered, dropRecovered, dismissRecovered, forgetArrived } = useRecoveries(
+  const { recovered, keepDeleted, dropRecovered, dismissRecovered, forgetArrived } = useRecoveries(
     library,
     owner,
     failedDrafts,
@@ -674,8 +690,8 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   useEffect(() => {
     if (!dirty || !owner.path || library.fileStamp(owner.path) !== undefined) return;
     const writing = pendingDraft.current;
-    if (writing?.owner === owner) setRecovered({ path: owner.path, text: writing.text });
-  }, [dirty, library, owner, revision]);
+    if (writing?.owner === owner) keepDeleted(writing);
+  }, [dirty, library, owner, revision, keepDeleted]);
 
   const retryRead = useCallback((): void => {
     setReadFailed(false);
@@ -700,7 +716,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
           // The file behind the draft is gone: keep the text reachable, and let
           // the recovery banner explain it instead of a "no longer available" toast.
           if (library.fileStamp(writing.path) === undefined) {
-            setRecovered({ path: writing.path, text: writing.text });
+            keepDeleted(writing);
             return;
           }
           // Retrying cannot resolve an external edit: show the conflict banner
@@ -718,9 +734,9 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
         });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [owner, draft, dirty, conflicted, library, saved, saveAttempt]);
+  }, [owner, draft, dirty, conflicted, library, saved, saveAttempt, keepDeleted]);
 
-  useFlushOnLeave(library, owner, pendingDraft, failedDrafts, saved, setRecovered);
+  useFlushOnLeave(library, owner, pendingDraft, failedDrafts, saved, keepDeleted);
 
   const save = useCallback(
     async (notify = true) => {
@@ -757,13 +773,13 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
         }
         const failed = pendingDraft.current;
         if (failed && library.fileStamp(failed.path) === undefined) {
-          setRecovered({ path: failed.path, text: failed.text });
+          keepDeleted(failed);
           return;
         }
         if (!conflictedSave) saveFailureNotice(error as Error);
       }
     },
-    [owner, ready, dirty, conflicted, readFailed, library, saved],
+    [owner, ready, dirty, conflicted, readFailed, library, saved, keepDeleted],
   );
 
   // The explicit exit from a conflict: drop the draft and adopt the file as it

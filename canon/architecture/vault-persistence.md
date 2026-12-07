@@ -79,9 +79,10 @@ same path, returns as such a conflict: it is neither dropped silently nor
 written over the new file. A delete without re-creation keeps the deleted
 fragment's draft in the recovery block, whether the note was open or another
 note was; kept drafts for several deleted notes are offered one after
-another. A draft offered this way is still kept for its note until dismissed,
-so an external re-creation before dismissal returns it as the conflict above
-and the recovery block stops offering it. A note that Fragments itself
+another. A draft offered this way, including an unsaved draft whose note was open
+when its file was deleted, is still kept for its note until dismissed, so an
+external re-creation before dismissal returns it as the conflict above and the
+recovery block stops offering it. A note that Fragments itself
 creates at that path, or renames or moves onto it, is not a re-creation: it
 opens as it is, without a conflict, and the draft stays in the recovery block. Copying the
 draft out is offered beside an explicit "Load file version", which discards
