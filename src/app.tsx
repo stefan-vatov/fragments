@@ -2,6 +2,7 @@ import { Effect, Result, Option } from "effect";
 import {
   type CSSProperties,
   type Dispatch,
+  type RefObject,
   type SetStateAction,
   createContext,
   useCallback,
@@ -37,7 +38,7 @@ import {
 } from "lucide-react";
 import type FragmentsPlugin from "./main";
 import type { FragmentsView, FragmentsViewState } from "./view";
-import { ScratchpadConflictError, TitleWriteError } from "./library";
+import { FragmentConflictError, ScratchpadConflictError, TitleWriteError } from "./library";
 import type { Fragment, FragmentLibrary } from "./library";
 import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
@@ -205,6 +206,50 @@ interface DraftBuffer {
   dirty: boolean;
 }
 
+type FailedDrafts = Map<
+  string,
+  { text: string; expected: string; stamp?: number; conflicted: boolean }
+>;
+
+// Leaving a fragment (switch, close) writes its pending draft. A failed write
+// keeps the text for the next visit; a deleted file surfaces it for recovery.
+function useFlushOnLeave(
+  library: FragmentLibrary,
+  owner: DraftOwner,
+  pendingDraft: RefObject<PendingDraft | null>,
+  failedDrafts: RefObject<FailedDrafts>,
+  saved: (writing: PendingDraft) => void,
+  setRecovered: (recovered: { path: string; text: string }) => void,
+): void {
+  useEffect(
+    () => () => {
+      const writing = pendingDraft.current;
+      if (writing?.owner === owner)
+        void library
+          .saveBody(writing.path, writing.text, writing.expected, writing.owner)
+          .then(() => saved(writing))
+          .catch((error: Error) => {
+            if (library.fileStamp(writing.path) === undefined) {
+              // The file was deleted while the editor was open: surface the text
+              // for recovery instead of stranding it under a dead path.
+              setRecovered({ path: writing.path, text: writing.text });
+              return;
+            }
+            const conflictedSave = error instanceof FragmentConflictError;
+            failedDrafts.current.set(writing.path, {
+              text: writing.text,
+              expected: writing.expected,
+              stamp: library.fileStamp(writing.path),
+              conflicted: conflictedSave,
+            });
+            // A conflict is explained by the banner when the note is reopened.
+            if (!conflictedSave) errorNotice(error);
+          });
+    },
+    [owner, library, saved, pendingDraft, failedDrafts, setRecovered],
+  );
+}
+
 function useDraft(
   library: FragmentLibrary,
   selected: string | null,
@@ -221,13 +266,14 @@ function useDraft(
   const [readFailed, setReadFailed] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
   const [recovered, setRecovered] = useState<{ path: string; text: string } | null>(null);
+  // The draft whose save found the file changed on disk. Saves stay fenced
+  // until the user copies the draft out and loads the file version.
+  const [conflict, setConflict] = useState<DraftOwner | null>(null);
   const pendingDraft = useRef<PendingDraft | null>(null);
   const revision = useSyncExternalStore(library.subscribe, library.snapshot);
   // A draft whose save failed must survive the owner change that follows a
   // switch; the path plus the file stamp identify the file it belongs to.
-  const failedDrafts = useRef(
-    new Map<string, { text: string; expected: string; stamp?: number }>(),
-  );
+  const failedDrafts = useRef<FailedDrafts>(new Map());
   const ready = buffer?.owner === owner;
   const body = ready ? buffer.body : "";
   // Readable from the effect below without re-subscribing on every keystroke.
@@ -235,6 +281,7 @@ function useDraft(
   bodyRef.current = body;
   const draft = ready ? buffer.draft : "";
   const dirty = ready && buffer.dirty;
+  const conflicted = conflict !== null && conflict === owner;
 
   const saved = useCallback((writing: PendingDraft): void => {
     failedDrafts.current.delete(writing.path);
@@ -271,6 +318,8 @@ function useDraft(
           expected: failed.expected,
         };
         setBuffer({ owner, body: failed.expected, draft: failed.text, dirty: true });
+        // Returning to a conflicted note keeps its draft and its way out.
+        if (failed.conflicted) setConflict(owner);
         setReadFailed(false);
         return undefined;
       }
@@ -318,7 +367,7 @@ function useDraft(
   }, []);
 
   useEffect(() => {
-    if (!dirty) return undefined;
+    if (!dirty || conflicted) return undefined;
     // First save after a pause; after a failure, retry with backoff so a transient
     // error (sync lock, slow disk) does not strand the draft until the next keystroke.
     const delay = saveAttempt === 0 ? 700 : Math.min(8_000, 500 * 2 ** (saveAttempt - 1));
@@ -338,43 +387,29 @@ function useDraft(
             setRecovered({ path: writing.path, text: writing.text });
             return;
           }
+          // Retrying cannot resolve an external edit: show the conflict banner
+          // and stop until the user chooses.
+          if (error instanceof FragmentConflictError) {
+            if (pendingDraft.current === writing) setConflict(owner);
+            return;
+          }
           errorNotice(error);
-          // Capped so a permanent conflict (external edit) does not loop forever.
+          // Capped so a persistent failure does not loop forever.
           setSaveAttempt((current) => (current < 5 ? current + 1 : current));
         });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [owner, draft, dirty, library, saved, saveAttempt]);
+  }, [owner, draft, dirty, conflicted, library, saved, saveAttempt]);
 
-  useEffect(
-    () => () => {
-      const writing = pendingDraft.current;
-      if (writing?.owner === owner)
-        void library
-          .saveBody(writing.path, writing.text, writing.expected, writing.owner)
-          .then(() => saved(writing))
-          .catch((error: Error) => {
-            if (library.fileStamp(writing.path) === undefined) {
-              // The file was deleted while the editor was open: surface the text
-              // for recovery instead of stranding it under a dead path.
-              setRecovered({ path: writing.path, text: writing.text });
-              return;
-            }
-            failedDrafts.current.set(writing.path, {
-              text: writing.text,
-              expected: writing.expected,
-              stamp: library.fileStamp(writing.path),
-            });
-            errorNotice(error);
-          });
-    },
-    [owner, library, saved],
-  );
+  useFlushOnLeave(library, owner, pendingDraft, failedDrafts, saved, setRecovered);
 
   const save = useCallback(
     async (notify = true) => {
       let writing = pendingDraft.current;
       if (!writing || writing.owner !== owner) return;
+      // The banner already offers the way out; a user save cannot succeed
+      // against the changed file. Internal callers still see the rejection.
+      if (conflicted && notify) return;
       const operation = (async () => {
         while (writing?.owner === owner) {
           await library.saveBody(writing.path, writing.text, writing.expected, writing.owner);
@@ -386,6 +421,8 @@ function useDraft(
       const result = await attempt(() => operation);
       if (Result.isFailure(result)) {
         const error = result.failure;
+        const conflictedSave = error instanceof FragmentConflictError;
+        if (conflictedSave && pendingDraft.current?.owner === owner) setConflict(owner);
         if (!notify) {
           await operation;
           return;
@@ -395,11 +432,35 @@ function useDraft(
           setRecovered({ path: failed.path, text: failed.text });
           return;
         }
-        errorNotice(error as Error);
+        if (!conflictedSave) errorNotice(error as Error);
       }
     },
-    [owner, library, saved],
+    [owner, conflicted, library, saved],
   );
+
+  // The explicit exit from a conflict: drop the draft and adopt the file as it
+  // is on disk now, the same way the scratchpad's Reload does.
+  const loadFileVersion = useCallback((): void => {
+    const path = owner.path;
+    if (!path) return;
+    owner.edits += 1;
+    const edits = owner.edits;
+    if (pendingDraft.current?.owner === owner) pendingDraft.current = null;
+    failedDrafts.current.delete(path);
+    setSaveAttempt(0);
+    void library
+      .read(path)
+      .then((text) => {
+        if (owner.edits !== edits) return;
+        setBuffer({ owner, body: text, draft: text, dirty: false });
+        setConflict((current) => (current === owner ? null : current));
+        setReadFailed(false);
+      })
+      .catch((error: Error) => {
+        if (owner.edits !== edits) return;
+        errorNotice(error);
+      });
+  }, [owner, library]);
 
   const edit = (path: string, text: string): void => {
     if (!ready || path !== owner.path) return;
@@ -414,6 +475,8 @@ function useDraft(
     body,
     draft,
     dirty,
+    conflicted,
+    loadFileVersion,
     ready,
     readFailed,
     retryRead,
@@ -1194,6 +1257,8 @@ function useController({ plugin, view, handle }: Props) {
     dismissRecovered,
     readFailed: draftState.readFailed,
     retryRead: draftState.retryRead,
+    conflicted: draftState.conflicted,
+    loadFileVersion: draftState.loadFileVersion,
     tags,
     filtered,
     searchIndex,
@@ -1901,7 +1966,7 @@ function countWords(text: string): number {
 }
 
 function FragmentFooter() {
-  const { draft, dirty, selectedItem, save, titleRejected } = useAppContext();
+  const { draft, dirty, conflicted, selectedItem, save, titleRejected } = useAppContext();
   const counts = useMemo(() => ({ chars: draft.length, words: countWords(draft) }), [draft]);
   if (!selectedItem) return null;
   return (
@@ -1909,8 +1974,14 @@ function FragmentFooter() {
       <span>
         {counts.chars.toLocaleString()} chars · {counts.words} words
       </span>
-      <span>{dirty ? "Unsaved changes" : `Last edited ${age(selectedItem.modified)}`}</span>
-      <button disabled={!dirty} onClick={() => void save()}>
+      <span>
+        {conflicted
+          ? "Changed on disk"
+          : dirty
+            ? "Unsaved changes"
+            : `Last edited ${age(selectedItem.modified)}`}
+      </span>
+      <button disabled={!dirty || conflicted} onClick={() => void save()}>
         {dirty ? "Save changes" : titleRejected ? "Title not saved" : "Saved"}
       </button>
     </footer>
@@ -2239,8 +2310,6 @@ function EditorPane() {
     library,
     draft,
     draftReady,
-    readFailed,
-    retryRead,
     dirty,
     body,
     edit,
@@ -2364,12 +2433,7 @@ function EditorPane() {
                     )}
                   </div>
                 </div>
-                {readFailed && (
-                  <div className="fragments-read-error" role="alert">
-                    <span>This fragment could not be loaded.</span>
-                    <button onClick={retryRead}>Retry</button>
-                  </div>
-                )}
+                <EditorBanners />
                 {mode === "edit" ? (
                   <HighlightedEditor
                     path={selectedItem.path}
@@ -2428,6 +2492,29 @@ function EditorPane() {
           </div>
         )}
       </main>
+    </>
+  );
+}
+
+// Inline banners above the editor: a failed read, or an external edit that
+// fenced the draft's saves until the user chooses a version.
+function EditorBanners() {
+  const { conflicted, copy, loadFileVersion, readFailed, retryRead } = useAppContext();
+  return (
+    <>
+      {conflicted && (
+        <div className="fragments-read-error fragments-conflict" role="alert">
+          <span>This note changed outside Fragments.</span>
+          <button onClick={() => void copy()}>Copy my draft</button>
+          <button onClick={loadFileVersion}>Load file version</button>
+        </div>
+      )}
+      {readFailed && (
+        <div className="fragments-read-error" role="alert">
+          <span>This fragment could not be loaded.</span>
+          <button onClick={retryRead}>Retry</button>
+        </div>
+      )}
     </>
   );
 }

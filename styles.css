@@ -698,6 +698,30 @@
   padding: 8px 20px;
   border-bottom: 1px solid #292929;
 }
+/* Inline banners above the editor: a failed read or an external-edit conflict. */
+.fragments-read-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--frag-danger, #e5534b);
+  color: var(--frag-text);
+  font-size: 12px;
+}
+.fragments-read-error span {
+  flex: 1;
+  min-width: 12em;
+}
+.fragments-read-error button {
+  height: 28px;
+  padding: 0 8px;
+  color: var(--frag-accent);
+  font-size: 11px;
+}
+.fragments-read-error button:hover {
+  background: var(--frag-control-hover);
+}
 .fragments-tags {
   display: flex;
   align-items: center;

@@ -1,0 +1,145 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it } from "vitest";
+import { AppShell } from "../src/app";
+import { FragmentLibrary } from "../src/library";
+import type FragmentsPlugin from "../src/main";
+import type { FragmentsView } from "../src/view";
+import { createTestVault } from "./vault";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+class ResizeObserverStub {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+const header = `---\ntitle: Note\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\n`;
+const other = `---\ntitle: Other\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\nOther body\n`;
+
+const wait = async (ms: number): Promise<void> => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+};
+
+const mount = async () => {
+  globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  document.body.replaceChildren();
+  const vault = createTestVault();
+  vault.addFile("Fragments/Note.md", `${header}old body\n`, 2_000);
+  vault.addFile("Fragments/Other.md", other, 1_000);
+  const library = new FragmentLibrary(vault.app, { folder: "Fragments" });
+  await library.load();
+  const plugin = {
+    app: vault.app,
+    library,
+    settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+    subscribeSettings: () => () => undefined,
+    settingsSnapshot: () => 0,
+  } as unknown as FragmentsPlugin;
+  const viewEl = document.createElement("div");
+  document.body.append(viewEl);
+  const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+  const root = createRoot(viewEl);
+  await act(async () => {
+    root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+  });
+  await wait(20);
+  const editor = (): HTMLTextAreaElement | null =>
+    viewEl.querySelector<HTMLTextAreaElement>(".fragments-editor");
+  const type = async (value: string): Promise<void> => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => {
+      setValue?.call(editor(), value);
+      editor()?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const banner = (): HTMLElement | null => viewEl.querySelector(".fragments-conflict");
+  const button = (label: string): HTMLButtonElement | undefined =>
+    [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
+      (candidate) => candidate.textContent === label,
+    );
+  const row = (title: string): HTMLButtonElement | undefined =>
+    [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-result")].find((candidate) =>
+      candidate.textContent?.includes(title),
+    );
+  const footer = (): string => viewEl.querySelector(".fragments-editor-footer")?.textContent ?? "";
+  const disk = (): string | undefined => vault.files.get("Fragments/Note.md")?.text;
+  const changeOnDisk = (body: string): void => {
+    const entry = vault.files.get("Fragments/Note.md");
+    if (entry) entry.text = `${header}${body}`;
+  };
+  return { root, editor, type, banner, button, row, footer, disk, changeOnDisk };
+};
+
+describe("an external-edit conflict on a fragment", () => {
+  it("keeps the draft behind a banner until the file version is loaded", async () => {
+    const ui = await mount();
+    expect(ui.editor()?.value).toBe("old body\n");
+
+    await ui.type("my draft");
+    ui.changeOnDisk("external body\n");
+    await wait(900);
+
+    // The file is protected, the draft stays visible and the way out is offered.
+    expect(ui.disk()).toBe(`${header}external body\n`);
+    expect(ui.editor()?.value).toBe("my draft");
+    expect(ui.banner()?.getAttribute("role")).toBe("alert");
+    expect(ui.banner()?.textContent).toContain("changed outside Fragments");
+    expect(ui.footer()).toContain("Changed on disk");
+
+    // No retry loop while the user decides.
+    await wait(1_500);
+    expect(ui.disk()).toBe(`${header}external body\n`);
+    expect(ui.banner()).not.toBeNull();
+
+    await act(async () => {
+      ui.button("Load file version")?.click();
+    });
+    await wait(20);
+    expect(ui.editor()?.value).toBe("external body\n");
+    expect(ui.banner()).toBeNull();
+    expect(ui.footer()).not.toContain("Changed on disk");
+
+    // Saving works again against the adopted file.
+    await ui.type("external body\nand more\n");
+    await wait(900);
+    expect(ui.disk()).toBe(`${header}external body\nand more\n`);
+    expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
+
+  it("keeps the draft and the banner when the user leaves and returns without choosing", async () => {
+    const ui = await mount();
+    await ui.type("my draft");
+    ui.changeOnDisk("external body\n");
+    await wait(900);
+    expect(ui.banner()).not.toBeNull();
+
+    await act(async () => {
+      ui.row("Other")?.click();
+    });
+    await wait(40);
+    expect(ui.editor()?.value).toBe("Other body\n");
+    expect(ui.banner()).toBeNull();
+
+    await act(async () => {
+      ui.row("Note")?.click();
+    });
+    await wait(40);
+    expect(ui.editor()?.value).toBe("my draft");
+    expect(ui.banner()).not.toBeNull();
+    await wait(1_000);
+    expect(ui.disk()).toBe(`${header}external body\n`);
+
+    await act(async () => {
+      ui.button("Load file version")?.click();
+    });
+    await wait(20);
+    expect(ui.editor()?.value).toBe("external body\n");
+    expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
+});

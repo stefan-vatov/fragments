@@ -7,6 +7,7 @@ validation:
   - tests/vault-frontmatter.test.ts
   - tests/stale-read.test.tsx
   - tests/external-rename-draft.test.tsx
+  - tests/fragment-conflict-reload.test.tsx
   - tests/scratchpad-conflict.test.tsx
   - tests/scratchpad-reload.test.tsx
   - tests/scratchpad-reservation.test.tsx
@@ -28,6 +29,18 @@ file changes and avoid overwriting a note changed while a draft was open.
 Edits save after a short pause and through the save command. Renames and moves
 that would duplicate a fragment name choose an available suffix such as `(1)`
 or `(2)`.
+
+A fragment save whose note changed on disk after the draft's baseline was
+read is a conflict: the write is refused and the file keeps the external
+version. The editor keeps the local draft visible and states the conflict in
+place, without timing out, until the user chooses. While the conflict stands,
+automatic saves stop, the save control does not offer a write, and operations
+that must persist the draft first (rename, move, trash) are refused instead of
+overwriting the file. Leaving the note and returning keeps both the draft and
+the conflict; returning never adopts the file silently. Copying the draft out
+is offered beside an explicit "Load file version", which discards the draft
+and adopts the file as it is on disk once queued saves for that note have
+settled. Saves resume against the adopted file.
 
 A local rename retains the selected file and typed title while metadata writes
 settle. External renames within the configured library retain the open editor

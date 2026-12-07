@@ -48,6 +48,14 @@ export class ScratchpadConflictError extends Error {
   }
 }
 
+/** A fragment's file changed on disk after the draft being saved was based on it. */
+export class FragmentConflictError extends Error {
+  constructor() {
+    super("This note changed outside Fragments. Copy your draft, or load the file version.");
+    this.name = "FragmentConflictError";
+  }
+}
+
 const SCRATCHPAD_NAME = "_fragments-scratchpad.md";
 
 const cleanFolder = (folder: string): string =>
@@ -511,11 +519,7 @@ export class FragmentLibrary {
                 ? "\n"
                 : "";
           const result = conflict
-            ? Result.fail(
-                new Error(
-                  "This note changed outside Fragments. Copy your draft, then reopen the note before saving.",
-                ),
-              )
+            ? Result.fail(new FragmentConflictError())
             : Result.succeed(`${header}${separator}${body}`);
           return Result.getOrThrowWith(result, (error) => error);
         }),
