@@ -83,6 +83,40 @@ describe("mobile pane focus", () => {
     await act(async () => root.unmount());
   });
 
+  it("opens the command palette from the single-pane bar", async () => {
+    const { app, addFile } = createTestVault();
+    addFile("Fragments/Alpha.md", note("Alpha"), 2_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    Object.defineProperty(viewEl, "clientWidth", { value: 400, configurable: true });
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await tick();
+    });
+
+    // The sidebar's brand row (and its palette button) is hidden in this layout.
+    const bar = viewEl.querySelector(".fragments-mobile-bar")!;
+    const opener = bar.querySelector<HTMLButtonElement>('button[aria-label^="Command palette"]');
+    expect(opener).not.toBeNull();
+    await act(async () => {
+      opener!.click();
+      await tick();
+    });
+    expect(viewEl.querySelector(".fragments-palette")).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
   it("keeps arrow navigation inside the list until a row is opened", async () => {
     const { app, addFile } = createTestVault();
     addFile("Fragments/Alpha.md", note("Alpha"), 3_000);

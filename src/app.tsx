@@ -40,6 +40,7 @@ import {
   Plus,
   Search,
   SearchX,
+  SquareTerminal,
   Star,
   Tag,
   Trash2,
@@ -2163,7 +2164,7 @@ export function AppShell(props: Props) {
 }
 
 function MobileBar() {
-  const { mobilePane, setMobilePane, createFragment, view } = useAppContext();
+  const { mobilePane, setMobilePane, createFragment, view, setDialog, shortcut } = useAppContext();
   return (
     <>
       <div className="fragments-mobile-bar">
@@ -2176,6 +2177,15 @@ function MobileBar() {
         </button>
         <span>FRAGMENTS</span>
         <div className="fragments-mobile-actions">
+          {/* The sidebar's brand row, which holds the palette button in the
+              wide layout, is hidden here; a touch user still needs a way in. */}
+          <button
+            aria-label={`Command palette (${shortcut})`}
+            aria-keyshortcuts={Platform.isMacOS ? "Meta+K" : "Control+K"}
+            onClick={() => setDialog("palette")}
+          >
+            <SquareTerminal size={16} />
+          </button>
           {/* The editor pane shows the global search itself. */}
           {mobilePane !== "editor" && (
             <button
