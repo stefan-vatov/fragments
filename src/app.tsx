@@ -81,6 +81,7 @@ import { normaliseTags, tagCommitNote, tagDraftFor } from "./tags";
 import { countCharacters, countWords, formatAge, plural, renameNote } from "./format";
 import { errorText, plainError } from "./errors";
 import { nextPane, viewShortcut } from "./shortcuts";
+import { isShortWindow, scratchpadShown } from "./scratchpad";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -3936,6 +3937,38 @@ function useTagEditor(
   };
 }
 
+// Whether the scratchpad is shown, and its toggle. A window shorter than
+// 520 px starts with it collapsed and collapses or restores it as it is
+// resized, until the user toggles it: from then on their choice stands for the
+// session. A resize never collapses the pad while it holds focus.
+function useScratchpadOpen(view: FragmentsView): [boolean, () => void] {
+  const host = view as Partial<
+    Pick<FragmentsView, "readScratchOpen" | "readScratchChosen" | "rememberScratchOpen">
+  >;
+  const [open, setOpen] = useState(host.readScratchOpen?.() ?? true);
+  const [chosen, setChosen] = useState(host.readScratchChosen?.() ?? false);
+  const [short, setShort] = useState(() => isShortWindow(windowOf(view).innerHeight));
+  useEffect(() => {
+    const win = windowOf(view);
+    const measure = (): void => {
+      const next = isShortWindow(win.innerHeight);
+      const pad = view.containerEl.querySelector(".fragments-scratchpad");
+      if (next && pad?.contains(pad.ownerDocument.activeElement)) return;
+      setShort(next);
+    };
+    measure();
+    win.addEventListener("resize", measure);
+    return () => win.removeEventListener("resize", measure);
+  }, [view]);
+  const shown = scratchpadShown({ open, chosen, short });
+  const toggle = (): void => {
+    host.rememberScratchOpen?.(!shown);
+    setOpen(!shown);
+    setChosen(true);
+  };
+  return [shown, toggle];
+}
+
 function EditorPane() {
   const labelId = useLabelId();
   const {
@@ -3963,10 +3996,7 @@ function EditorPane() {
   const tagEditor = useTagEditor(selectedItem, updateTags);
   const { editingTags, setEditingTags, tagDraft, setTagDraft, cancelTags, tagTarget } = tagEditor;
   const { finishTags, tagButton, focusAfterRender } = tagEditor;
-  const scratchHost = view as Partial<
-    Pick<FragmentsView, "readScratchOpen" | "rememberScratchOpen">
-  >;
-  const [scratchOpen, setScratchOpen] = useState(scratchHost.readScratchOpen?.() ?? true);
+  const [scratchOpen, toggleScratchpad] = useScratchpadOpen(view);
   const {
     text: scratchText,
     status: scratchStatus,
@@ -3980,15 +4010,7 @@ function EditorPane() {
         className={`fragments-editor-pane ${mobilePane === "editor" ? "mobile-active" : ""}`}
         aria-busy={creating}
       >
-        <EditorToolbar
-          scratchOpen={scratchOpen}
-          toggleScratchpad={() => {
-            setScratchOpen((open) => {
-              scratchHost.rememberScratchOpen?.(!open);
-              return !open;
-            });
-          }}
-        />
+        <EditorToolbar scratchOpen={scratchOpen} toggleScratchpad={toggleScratchpad} />
         {recovered && <RecoveredDraft text={recovered.text} onDismiss={dismissRecovered} />}
         {selectedItem ? (
           <>

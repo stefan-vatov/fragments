@@ -37,6 +37,9 @@ describe("actions in a popout window", () => {
       navigator: { clipboard: { writeText: popoutWrite } },
       confirm: popoutConfirm,
       ResizeObserver: ResizeObserverStub,
+      innerHeight: 900,
+      addEventListener: window.addEventListener.bind(window),
+      removeEventListener: window.removeEventListener.bind(window),
     };
 
     const { app, files, trashed, addFile } = createTestVault();
@@ -53,7 +56,7 @@ describe("actions in a popout window", () => {
     const viewEl = document.createElement("div");
     document.body.append(viewEl);
     // The app only asks the container for its document (listeners, the view's
-    // window) and whether it contains an event target.
+    // window), whether it contains an event target, and for its own elements.
     const popoutDocument = {
       defaultView: popout,
       addEventListener: document.addEventListener.bind(document),
@@ -62,6 +65,7 @@ describe("actions in a popout window", () => {
     const containerEl = {
       ownerDocument: popoutDocument,
       contains: (target: Node) => viewEl.contains(target),
+      querySelector: (selector: string) => viewEl.querySelector(selector),
     };
     const view = { containerEl, contentEl: viewEl } as unknown as FragmentsView;
     const root = createRoot(viewEl);

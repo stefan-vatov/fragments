@@ -48,6 +48,9 @@ export class FragmentsView extends ItemView {
   private shell: ShellHandle | null = null;
   private snapshot: FragmentsViewState | null = null;
   private scratchOpen = true;
+  // The user toggled the pad during this session. Kept with the view, not the
+  // workspace, so it survives a remount but not a restart.
+  private scratchChosen = false;
   private closed = false;
   // Commands can run before the first React commit installs the shell; keep
   // their intent instead of dropping it.
@@ -162,8 +165,13 @@ export class FragmentsView extends ItemView {
     return this.scratchOpen;
   }
 
+  readScratchChosen(): boolean {
+    return this.scratchChosen;
+  }
+
   rememberScratchOpen(open: boolean): void {
     this.scratchOpen = open;
+    this.scratchChosen = true;
     if (this.snapshot) this.snapshot = { ...this.snapshot, scratchOpen: open };
   }
 
