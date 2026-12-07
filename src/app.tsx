@@ -127,6 +127,14 @@ const errorNotice = (error: Error): void => {
   new Notice(error.message);
 };
 
+// A rename, move or trash refused by an external-edit conflict: the conflict
+// banner already explains it and offers the way out, so only other failures
+// raise an alert of their own.
+const refusalNotice = (error: Error): void => {
+  if (error instanceof FragmentConflictError) return;
+  errorNotice(error);
+};
+
 function useInViewErrors() {
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
@@ -1172,7 +1180,7 @@ function useFragmentMutations({
     if (Result.isFailure(result)) {
       const error = result.failure;
       setTitleRejected(true);
-      errorNotice(error as Error);
+      refusalNotice(error as Error);
       // A failed title write still leaves the file at its new path; keep the
       // editor on it instead of clearing the selection and jumping elsewhere.
       if (error instanceof TitleWriteError) {
@@ -1213,7 +1221,7 @@ function useFragmentMutations({
     });
     if (Result.isFailure(result)) {
       const error = result.failure;
-      errorNotice(error as Error);
+      refusalNotice(error as Error);
       if (error instanceof TitleWriteError) {
         const nextPath = error.nextPath;
         setSelected((current) => (current === source ? nextPath : current));
@@ -1249,7 +1257,7 @@ function useFragmentMutations({
           ?.focus();
       });
     });
-    if (Result.isFailure(result)) errorNotice(result.failure as Error);
+    if (Result.isFailure(result)) refusalNotice(result.failure as Error);
   };
   const waitForMutations = useCallback((): Promise<void> => mutations.current, []);
   return { toggleStar, updateTags, rename, move, trash, waitForMutations };

@@ -74,7 +74,22 @@ const mount = async () => {
     // An external editor's write moves the file's mtime; the file stays the same.
     entry.file.stat = { ...entry.file.stat, mtime: entry.file.stat.mtime + 1_000 };
   };
-  return { root, editor, type, banner, button, row, footer, disk, changeOnDisk, library, vault };
+  const notice = (): HTMLElement | null => viewEl.querySelector(".fragments-error-notice");
+  return {
+    root,
+    viewEl,
+    editor,
+    type,
+    banner,
+    notice,
+    button,
+    row,
+    footer,
+    disk,
+    changeOnDisk,
+    library,
+    vault,
+  };
 };
 
 describe("an external-edit conflict on a fragment", () => {
@@ -204,6 +219,41 @@ describe("an external-edit conflict on a fragment", () => {
     await wait(1_000);
     expect(ui.banner()).not.toBeNull();
     expect(ui.disk()).toBe(`${header}edited while away\n`);
+    await act(async () => ui.root.unmount());
+  });
+
+  it("refuses rename and trash behind the banner without repeating its message", async () => {
+    const ui = await mount();
+    await ui.type("my draft");
+    ui.changeOnDisk("external body\n");
+    await wait(900);
+    expect(ui.banner()).not.toBeNull();
+    const confirm = window.confirm;
+    window.confirm = () => true;
+
+    await act(async () => {
+      ui.viewEl.querySelector<HTMLButtonElement>('button[aria-label="Move to trash"]')?.click();
+    });
+    await wait(40);
+    const title = ui.viewEl.querySelector<HTMLInputElement>(".fragments-title-input");
+    await act(async () => {
+      title?.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        title,
+        "Renamed",
+      );
+      title?.dispatchEvent(new Event("input", { bubbles: true }));
+      title?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await wait(40);
+    window.confirm = confirm;
+
+    // Each action was refused: the file stays where it was, with its text.
+    expect(ui.disk()).toBe(`${header}external body\n`);
+    expect(ui.vault.files.has("Fragments/Renamed.md")).toBe(false);
+    // The banner already says why; no second copy of it appears as an alert.
+    expect(ui.banner()?.textContent).toContain("changed outside Fragments");
+    expect(ui.notice()).toBeNull();
     await act(async () => ui.root.unmount());
   });
 });
