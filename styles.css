@@ -8,7 +8,9 @@
 /* Accent-coloured text keeps the theme accent's hue and chroma, with its
    lightness clamped so it stays at 4.5:1 against the page whatever accent the
    user picks, even one as light (or, in dark themes, as dark) as the page.
-   Light themes cap the lightness; dark themes raise it to a floor. The host
+   Light themes cap the lightness; dark themes raise it to a floor. The accent
+   is Obsidian's --interactive-accent, so a theme that sets only that is
+   followed. The host
    holds a colour-mix fallback for engines without relative colour syntax: the
    registered property drops the vivid value on .fragments-app at computed-value
    time and inherits this one. */
@@ -30,7 +32,7 @@
   --frag-code-punctuation: var(--code-punctuation);
   --frag-accent-text: color-mix(
     in oklab,
-    var(--text-accent) var(--frag-accent-share),
+    var(--interactive-accent) var(--frag-accent-share),
     var(--text-normal)
   );
 }
@@ -127,8 +129,8 @@
   /* The accent is used as a fill, bar, ring or icon, and for link-like
      actions; titles and labels keep the text colour. */
   --frag-accent-text: oklch(
-    from var(--text-accent) clamp(var(--frag-accent-text-min-l), l, var(--frag-accent-text-max-l)) c
-      h
+    from var(--interactive-accent)
+      clamp(var(--frag-accent-text-min-l), l, var(--frag-accent-text-max-l)) c h
   );
   --frag-accent: var(--frag-accent-text);
   --frag-accent-hover: color-mix(in srgb, var(--frag-accent-text) 85%, var(--frag-text));
