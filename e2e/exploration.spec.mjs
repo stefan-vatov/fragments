@@ -194,6 +194,39 @@ test("tag editing cancels on Escape and commits on Enter", async ({ app, session
   await expect.poll(() => readNote(disk(session, "Examples/Desk.md"))).toContain("committedtag");
 });
 
+test("a long tag note stops at two lines, moves nothing and lets clicks reach the text", async ({
+  app,
+  session,
+}) => {
+  await session.host.evaluate(async (root) => {
+    await app.vault.create(
+      `${root}/Tag note.md`,
+      '---\ntitle: "Playwright tag note"\ntags: [alpha, beta, gamma, delta, epsilon]\n---\n\nFirst line of the text\nsecond line\n',
+    );
+  }, libraryRoot);
+  await choose(app, "Playwright tag note");
+  await app.getByRole("button", { name: "+ tag", exact: true }).click();
+  await app
+    .getByRole("textbox", { name: "Edit tags", exact: true })
+    .fill("alphabetical, betamax, gammaray, deltawing, epsilonzz");
+  await app.getByRole("textbox", { name: "Edit tags", exact: true }).press("Enter");
+  // The live region keeps the whole note; only its painted box stops at two lines.
+  const note = app.locator(".fragments-properties").getByRole("status", { includeHidden: true });
+  await expect(note).toHaveText(/^Replaced #alpha with #alphabetical .* #epsilonzz$/);
+  const box = await note.boundingBox();
+  expect(box.height).toBeLessThanOrEqual(32);
+  const shown = await editor(app).boundingBox();
+  // A click on the note's lower edge, over the text's top padding, lands in the text.
+  await app.mouse.click(box.x + 40, box.y + box.height - 3);
+  await expect(editor(app)).toBeFocused();
+  await app.keyboard.press("Control+End");
+  await app.keyboard.type("!");
+  await expect(editor(app)).toHaveValue("First line of the text\nsecond line\n!");
+  // The note clears once focus has left the tags, and the text stays put.
+  await expect(note).toHaveText("", { timeout: 8_000 });
+  expect((await editor(app).boundingBox()).y).toBe(shown.y);
+});
+
 test("collection names reject whitespace and duplicates without side effects", async ({
   app,
   session,

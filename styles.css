@@ -1452,9 +1452,10 @@
 }
 /* A quiet note under the chips that takes no layout space: it sits in the
    gap formed by the row's bottom padding and the editor's top padding (two
-   lines fit), so showing or hiding it moves nothing. A longer note wraps and
-   covers the first text line on the editor's own background instead of
-   pushing the text down. It stays mounted as a live region. */
+   lines fit), so showing or hiding it moves nothing. A longer note stops at
+   two lines with an ellipsis rather than covering the first text line; the
+   live region still holds and announces the whole note. Clicks pass through
+   it to the text beneath. It stays mounted as a live region. */
 .fragments-properties {
   position: relative;
 }
@@ -1466,11 +1467,16 @@
   max-width: calc(100% - 32px);
   padding: 0 4px;
   border-radius: 4px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   background: var(--frag-editor);
   overflow-wrap: anywhere;
   color: var(--frag-subtle);
   font-size: var(--frag-fs-meta);
   line-height: 16px;
+  pointer-events: none;
 }
 .fragments-properties .fragments-tag-note:empty {
   padding: 0;

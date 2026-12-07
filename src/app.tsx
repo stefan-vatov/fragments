@@ -4123,8 +4123,9 @@ function PropertyField({ icon, children }: { icon: React.ReactNode; children: Re
 const TAG_NOTE_MS = 4_000;
 
 // A commit that had to change the typed tags says so for four seconds. The
-// note stays while the pointer rests on the tags or the note, or while focus is
-// in the tags, and the four seconds start again once both have left.
+// note stays while the pointer rests on the tags, or while focus is in them,
+// and the four seconds start again once both have left. The note itself lets
+// the pointer through to the text beneath, so resting there does not hold it.
 function useTagNote(path: string | undefined) {
   const [tagNote, setTagNote] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
@@ -4348,13 +4349,7 @@ function EditorPane() {
                     )}
                   </div>
                   {/* The live region stays mounted so the note is announced. */}
-                  <output
-                    className="fragments-tag-note"
-                    onPointerEnter={tagEditor.holdNote.onPointerEnter}
-                    onPointerLeave={tagEditor.holdNote.onPointerLeave}
-                  >
-                    {tagEditor.tagNote}
-                  </output>
+                  <output className="fragments-tag-note">{tagEditor.tagNote}</output>
                 </div>
                 <EditorBanners />
                 {mode === "edit" ? (

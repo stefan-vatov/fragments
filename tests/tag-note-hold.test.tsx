@@ -103,15 +103,15 @@ describe("the tag note", () => {
     await act(async () => ui.root.unmount());
   });
 
-  it("is held while the pointer rests on it", async () => {
+  it("is held while the pointer rests on the tags", async () => {
     const ui = await commitTags();
     await act(async () => ui.addTag()?.blur());
-    const output = ui.host.querySelector(".fragments-tag-note");
+    const tags = ui.host.querySelector(".fragments-tags");
     await ui.wait(3_000);
-    await ui.fire(output, "pointerover");
+    await ui.fire(tags, "pointerover");
     await ui.wait(10_000);
     expect(ui.shown()).toBe("Removed #work · saved as #two-words");
-    await ui.fire(output, "pointerout");
+    await ui.fire(tags, "pointerout");
     await ui.wait(3_500);
     expect(ui.shown()).toBe("Removed #work · saved as #two-words");
     await ui.wait(600);
