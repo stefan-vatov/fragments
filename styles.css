@@ -167,7 +167,10 @@
   --frag-code-tag: oklch(
     from var(--code-tag) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
   );
+  /* Radii from Obsidian: controls, popovers, then dialogs. */
   --frag-radius: var(--radius-s);
+  --frag-radius-m: var(--radius-m, 8px);
+  --frag-radius-l: var(--radius-l, 10px);
   /* Pane rules line up across columns: one header and one footer height. */
   --frag-header-h: 56px;
   --frag-footer-h: 36px;
@@ -228,7 +231,7 @@
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid var(--frag-danger);
-  border-radius: 8px;
+  border-radius: var(--frag-radius-m);
   background: var(--frag-panel);
   color: var(--frag-text);
   box-shadow: var(--frag-shadow-modal);
@@ -337,7 +340,7 @@
 .fragments-brand kbd {
   padding: 1px 5px;
   border: 1px solid var(--frag-line);
-  border-radius: 4px;
+  border-radius: var(--frag-radius);
   box-shadow: none;
   background: var(--frag-chip);
   color: var(--frag-muted);
@@ -384,7 +387,7 @@
   color: var(--frag-muted);
   text-align: left;
   font-size: var(--frag-fs-ui);
-  border-radius: 4px;
+  border-radius: var(--frag-radius);
 }
 .fragments-navigation > button:hover {
   background: var(--frag-hover);
@@ -995,7 +998,7 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--frag-radius);
   color: var(--frag-muted);
 }
 .fragments-search > button:hover,
@@ -1015,7 +1018,7 @@
   max-height: min(620px, 75vh);
   overflow-y: auto;
   border: 1px solid var(--frag-popover-line);
-  border-radius: 8px;
+  border-radius: var(--frag-radius-m);
   background: var(--frag-popover);
   box-shadow: var(--frag-shadow-popover);
   color: var(--frag-text);
@@ -1454,7 +1457,6 @@
   border: 0;
   background: var(--frag-overlay);
   color: inherit;
-  backdrop-filter: blur(3px);
 }
 /* The palette hangs from a fixed point so it does not jump as results change;
    the small dialogs stay centred. */
@@ -1472,6 +1474,7 @@
   max-height: min(600px, 100%);
   overflow: hidden;
   border: 1px solid var(--frag-popover-line);
+  border-radius: var(--frag-radius-l);
   background: var(--frag-popover);
   box-shadow: var(--frag-shadow-modal);
 }
@@ -1533,8 +1536,18 @@
   box-shadow: none;
 }
 .fragments-palette-results button.active {
+  position: relative;
   background: var(--frag-selected);
   color: var(--frag-text);
+}
+.fragments-palette-results button.active::before {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--frag-accent);
 }
 .fragments-palette-results button.active svg {
   color: var(--frag-accent);
@@ -1564,7 +1577,9 @@
   width: min(400px, 100%);
   padding: 20px;
   border: 1px solid var(--frag-popover-line);
+  border-radius: var(--frag-radius-l);
   background: var(--frag-popover);
+  box-shadow: var(--frag-shadow-modal);
 }
 .fragments-small-dialog header {
   display: flex;
@@ -1833,7 +1848,7 @@
   margin: 12px 20px 0;
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--frag-danger) 40%, transparent);
-  border-radius: 8px;
+  border-radius: var(--frag-radius-m);
   background: var(--frag-panel);
   color: var(--frag-text);
   font-size: var(--frag-fs-ui);

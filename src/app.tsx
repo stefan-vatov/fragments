@@ -28,6 +28,7 @@ import {
   Copy,
   Eye,
   FilePlus2,
+  FileText,
   Folder,
   Menu,
   PanelBottomClose,
@@ -3685,7 +3686,7 @@ function Dialogs() {
                         onMouseMove={(event) => pointAt(event, index)}
                         onClick={() => choosePalette(index)}
                       >
-                        <FilePlus2 size={16} aria-hidden="true" />
+                        <FileText size={16} aria-hidden="true" />
                         <span dir="auto" title={item.title}>
                           {item.title}
                         </span>
