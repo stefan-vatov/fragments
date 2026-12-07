@@ -93,7 +93,7 @@ describe("command palette and the active collection scope", () => {
         );
         expect(host.querySelector(".fragments-palette")).toBeNull();
         expect(files.has("Fragments/Untitled fragment.md")).toBe(true);
-        expect(host.querySelector<HTMLInputElement>('[aria-label="Fragment title"]')?.value).toBe(
+        expect(host.querySelector<HTMLInputElement>(".fragments-title-input")?.value).toBe(
           "Untitled fragment",
         );
       } finally {

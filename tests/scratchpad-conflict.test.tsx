@@ -47,7 +47,7 @@ describe("scratchpad conflict", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    const pad = viewEl.querySelector<HTMLTextAreaElement>('textarea[aria-label="Scratchpad text"]');
+    const pad = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-scratchpad-editor");
     expect(pad).not.toBeNull();
     const scratchPath = library.scratchpadPath();
 

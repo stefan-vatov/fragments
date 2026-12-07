@@ -54,7 +54,7 @@ describe("the new-collection dialog", () => {
       viewEl.querySelector<HTMLButtonElement>('button[aria-label="New collection"]')?.click();
       await tick();
     });
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Collection name"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-collection-input");
     expect(input).not.toBeNull();
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     await act(async () => {

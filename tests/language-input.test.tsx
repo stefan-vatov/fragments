@@ -50,7 +50,7 @@ describe("language input", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Language"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-language-input");
     expect(input).not.toBeNull();
     expect(input?.value).toBe("Plain text");
     await act(async () => {
@@ -88,7 +88,7 @@ describe("language input", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Language"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-language-input");
     await act(async () => {
       input?.focus();
       type(input as HTMLInputElement, "py");

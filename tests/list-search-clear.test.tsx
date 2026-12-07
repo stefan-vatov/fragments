@@ -46,7 +46,7 @@ describe("list search", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     });
 
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Search fragments"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-search-input");
     expect(input).not.toBeNull();
     await act(async () => {
       type(input as HTMLInputElement, "note");
@@ -88,7 +88,7 @@ describe("list search", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     const input = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search fragments"]',
+      "input.fragments-search-input",
     ) as HTMLInputElement;
     const press = async (target: Element, key: string): Promise<boolean> => {
       let allowed = true;

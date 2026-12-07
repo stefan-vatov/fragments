@@ -84,7 +84,7 @@ describe("vault rename events in the open fragment", () => {
       )!;
       await act(async () => collection.click());
       const global = view.contentEl.querySelector<HTMLInputElement>(
-        '[aria-label="Search all fragments by title or tag"]',
+        ".fragments-global-search-input",
       )!;
       await act(async () => {
         global.focus();
@@ -97,9 +97,7 @@ describe("vault rename events in the open fragment", () => {
           .click(),
       );
       await act(async () => {
-        const editor = view.contentEl.querySelector<HTMLTextAreaElement>(
-          '[aria-label="Fragment text"]',
-        )!;
+        const editor = view.contentEl.querySelector<HTMLTextAreaElement>(".fragments-editor")!;
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
           editor,
           "Still editing the out-of-scope file.",
@@ -116,9 +114,9 @@ describe("vault rename events in the open fragment", () => {
       expect(
         view.contentEl.querySelector(".fragments-title-wrap small")?.getAttribute("title"),
       ).toBe("Fragments/Alpha renamed.md");
-      expect(
-        view.contentEl.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')?.value,
-      ).toBe("Still editing the out-of-scope file.");
+      expect(view.contentEl.querySelector<HTMLTextAreaElement>(".fragments-editor")?.value).toBe(
+        "Still editing the out-of-scope file.",
+      );
       expect(collection.getAttribute("aria-current")).toBe("page");
       expect(view.contentEl.querySelector(".fragments-result.is-selected")).toBeNull();
     } finally {
@@ -146,9 +144,9 @@ describe("vault rename events in the open fragment", () => {
       });
 
       expect(files.get("Fragments/Alpha renamed.md")?.text ?? "").toContain("Body, still typing.");
-      expect(
-        view.contentEl.querySelector<HTMLInputElement>('[aria-label="Fragment title"]')?.value,
-      ).toBe("Alpha");
+      expect(view.contentEl.querySelector<HTMLInputElement>(".fragments-title-input")?.value).toBe(
+        "Alpha",
+      );
       expect(
         view.contentEl.querySelector(".fragments-title-wrap small")?.getAttribute("title"),
       ).toBe("Fragments/Alpha renamed.md");
@@ -160,8 +158,7 @@ describe("vault rename events in the open fragment", () => {
 
   it("keeps the unsaved draft through an external collection folder rename", async () => {
     const { app, files, file, view, handlers } = await mount("Fragments/Examples/Alpha.md");
-    const editor = () =>
-      view.contentEl.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]');
+    const editor = () => view.contentEl.querySelector<HTMLTextAreaElement>(".fragments-editor");
     try {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
@@ -209,8 +206,7 @@ describe("vault rename events in the open fragment", () => {
         await gate;
         return originalWrite(...args);
       };
-      const title = () =>
-        view.contentEl.querySelector<HTMLInputElement>('[aria-label="Fragment title"]')!;
+      const title = () => view.contentEl.querySelector<HTMLInputElement>(".fragments-title-input")!;
       try {
         if (dirty) {
           await act(async () => {

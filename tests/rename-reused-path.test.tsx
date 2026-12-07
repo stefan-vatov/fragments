@@ -17,7 +17,7 @@ class ResizeObserverStub {
 }
 
 const titleInput = (host: HTMLElement): HTMLInputElement => {
-  const input = host.querySelector<HTMLInputElement>('[aria-label="Fragment title"]');
+  const input = host.querySelector<HTMLInputElement>(".fragments-title-input");
   if (!input) throw new Error("Missing title input");
   return input;
 };
@@ -83,7 +83,7 @@ describe("renaming a reused untitled filename", () => {
       return originalProcess(...args);
     };
     const typeBody = (text: string): void => {
-      const editor = host.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')!;
+      const editor = host.querySelector<HTMLTextAreaElement>(".fragments-editor")!;
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
         editor,
         text,
@@ -136,16 +136,14 @@ describe("renaming a reused untitled filename", () => {
       // read-only, instead of flashing a placeholder.
       expect(titleInput(host).value).toBe("First note");
       expect(titleInput(host).readOnly).toBe(true);
-      expect(host.querySelector('[aria-label="Fragment text"]')?.hasAttribute("readonly")).toBe(
-        true,
-      );
+      expect(host.querySelector(".fragments-editor")?.hasAttribute("readonly")).toBe(true);
       expect(host.textContent).not.toContain("Creating fragment…");
       expect(files.size).toBe(1);
       // A slow creation does say so.
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 350));
       });
-      expect(host.querySelector('[aria-label="Fragment title"]')).toBeNull();
+      expect(host.querySelector(".fragments-title-input")).toBeNull();
       expect(host.textContent).toContain("Creating fragment…");
       await act(async () => {
         resume();
@@ -172,7 +170,7 @@ describe("renaming a reused untitled filename", () => {
     };
     try {
       await act(async () => {
-        const editor = host.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')!;
+        const editor = host.querySelector<HTMLTextAreaElement>(".fragments-editor")!;
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
           editor,
           "Unsaved first draft.",
@@ -219,7 +217,7 @@ describe("renaming a reused untitled filename", () => {
         return originalProcess(...args);
       };
       const typeBody = (text: string): void => {
-        const editor = host.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')!;
+        const editor = host.querySelector<HTMLTextAreaElement>(".fragments-editor")!;
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
           editor,
           text,
@@ -254,7 +252,7 @@ describe("renaming a reused untitled filename", () => {
           resume();
           await saving;
         });
-        expect(host.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')?.value).toBe(
+        expect(host.querySelector<HTMLTextAreaElement>(".fragments-editor")?.value).toBe(
           returnToFirst ? "Saved first draft." : "New draft must survive.",
         );
         await act(async () => {
@@ -291,7 +289,7 @@ describe("renaming a reused untitled filename", () => {
         host.querySelector<HTMLButtonElement>(".fragments-new")!.click();
         await started;
       });
-      const staleTitle = host.querySelector<HTMLInputElement>('[aria-label="Fragment title"]');
+      const staleTitle = host.querySelector<HTMLInputElement>(".fragments-title-input");
       // The new file already exists, but creation has not returned to the UI.
       // Any title offered now must not still be editable for the old fragment.
       if (staleTitle && !staleTitle.disabled && !staleTitle.readOnly) {
@@ -336,7 +334,7 @@ describe("renaming a reused untitled filename", () => {
     app.vault.create = () => new Promise((_, reject) => (rejectCreate = reject));
     try {
       await act(async () => {
-        const editor = host.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')!;
+        const editor = host.querySelector<HTMLTextAreaElement>(".fragments-editor")!;
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
           editor,
           "Draft still belongs to the first note.",
@@ -350,7 +348,7 @@ describe("renaming a reused untitled filename", () => {
         rejectCreate(new Error("Creation failed"));
       });
       expect(titleInput(host).value).toBe("First note");
-      expect(host.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')?.value).toBe(
+      expect(host.querySelector<HTMLTextAreaElement>(".fragments-editor")?.value).toBe(
         "Draft still belongs to the first note.",
       );
       expect(host.querySelector<HTMLButtonElement>(".fragments-new")?.disabled).toBe(false);

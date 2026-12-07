@@ -6,6 +6,7 @@ import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
 import { createTestVault } from "./vault";
+import { accessibleName } from "./accessible-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -73,7 +74,7 @@ describe("tag filter chips", () => {
     // arrows move between chips, and pressing the active chip clears it.
     const toolbar = viewEl.querySelector(".fragments-filter-row");
     expect(toolbar?.getAttribute("role")).toBe("toolbar");
-    expect(toolbar?.getAttribute("aria-label")).toBe("Filter by tag");
+    expect(accessibleName(toolbar)).toBe("Filter by tag");
     expect(chip("#alpha")?.getAttribute("aria-pressed")).toBe("true");
     expect(chip("All")?.getAttribute("aria-pressed")).toBe("false");
     const stops = [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-filter-row button")]

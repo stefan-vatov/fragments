@@ -51,9 +51,7 @@ describe("the palette filter", () => {
       viewEl.querySelector<HTMLButtonElement>('button[aria-label="Search commands"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    const input = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search commands and snippets"]',
-    );
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-palette-input");
     await act(async () => {
       type(input as HTMLInputElement, "alphabeta");
       await new Promise((resolve) => setTimeout(resolve, 20));

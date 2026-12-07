@@ -115,7 +115,7 @@ describe("tag case normalisation", () => {
       addTag?.click();
     });
 
-    const input = host.querySelector<HTMLInputElement>('input[aria-label="Edit tags"]');
+    const input = host.querySelector<HTMLInputElement>("input.fragments-tag-input");
     expect(input).not.toBeNull();
     await act(async () => {
       const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;

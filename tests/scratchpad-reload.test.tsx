@@ -52,7 +52,7 @@ describe("scratchpad save recovery", () => {
     vault.vault.process = async () => {
       throw new Error("temporary sync lock");
     };
-    const pad = viewEl.querySelector<HTMLTextAreaElement>('[aria-label="Scratchpad text"]')!;
+    const pad = viewEl.querySelector<HTMLTextAreaElement>(".fragments-scratchpad-editor")!;
     try {
       await act(async () => {
         pad.focus();
@@ -87,7 +87,7 @@ describe("scratchpad save recovery", () => {
     let resume = (): void => undefined;
     try {
       const pad = (): HTMLTextAreaElement | null =>
-        viewEl.querySelector<HTMLTextAreaElement>('textarea[aria-label="Scratchpad text"]');
+        viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-scratchpad-editor");
       const status = (): string | null | undefined =>
         viewEl
           .querySelector(".fragments-scratchpad-header [data-status]")

@@ -42,7 +42,7 @@ async function mount() {
     root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     await tick();
   });
-  const pad = viewEl.querySelector<HTMLTextAreaElement>('[aria-label="Scratchpad text"]')!;
+  const pad = viewEl.querySelector<HTMLTextAreaElement>(".fragments-scratchpad-editor")!;
   const status = (): string | null | undefined =>
     viewEl.querySelector("[data-status]")?.getAttribute("data-status");
   // An external editor rewrites the pad; Obsidian reports it as a modify event.

@@ -64,7 +64,7 @@ describe("new collection dialog", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     });
 
-    const open = host.querySelector<HTMLButtonElement>('button[title="New collection"]');
+    const open = host.querySelector<HTMLButtonElement>('button[aria-label="New collection"]');
     expect(open).not.toBeNull();
     await act(async () => open!.click());
 

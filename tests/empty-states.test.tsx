@@ -51,7 +51,7 @@ const mount = async (withNote: boolean) => {
 describe("the empty list state", () => {
   it("distinguishes no matches from an empty library", async () => {
     const { root, viewEl } = await mount(true);
-    const search = viewEl.querySelector<HTMLInputElement>('input[aria-label="Search fragments"]');
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-search-input");
     await act(async () => {
       type(search as HTMLInputElement, "zzz");
       await new Promise((resolve) => setTimeout(resolve, 20));

@@ -46,7 +46,7 @@ describe("command palette", () => {
     });
 
     expect(viewEl.querySelector(".fragments-palette")).not.toBeNull();
-    expect(viewEl.querySelector('input[aria-label="Search commands and snippets"]')).not.toBeNull();
+    expect(viewEl.querySelector("input.fragments-palette-input")).not.toBeNull();
     await act(async () => root.unmount());
   });
 
@@ -76,7 +76,7 @@ describe("command palette", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     const input = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search commands and snippets"]',
+      "input.fragments-palette-input",
     ) as HTMLInputElement;
     expect(input.getAttribute("role")).toBe("combobox");
     expect(input.getAttribute("aria-expanded")).toBe("true");

@@ -45,7 +45,7 @@ describe("an empty library", () => {
     });
 
     expect(viewEl.querySelector(".fragments-welcome")).not.toBeNull();
-    const pad = viewEl.querySelector<HTMLTextAreaElement>('textarea[aria-label="Scratchpad text"]');
+    const pad = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-scratchpad-editor");
     expect(pad).not.toBeNull();
 
     await act(async () => {

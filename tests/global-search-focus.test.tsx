@@ -6,6 +6,7 @@ import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
 import { createTestVault } from "./vault";
+import { accessibleName } from "./accessible-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,9 +47,7 @@ const mount = async () => {
 describe("global search focus", () => {
   it("closes the results when focus leaves the field", async () => {
     const { root, viewEl } = await mount();
-    const input = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search all fragments by title or tag"]',
-    );
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-global-search-input");
     expect(input).not.toBeNull();
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 
@@ -71,7 +70,7 @@ describe("global search focus", () => {
 
   const field = (viewEl: HTMLElement): HTMLInputElement =>
     viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search all fragments by title or tag"]',
+      "input.fragments-global-search-input",
     ) as HTMLInputElement;
   const typeInto = async (input: HTMLInputElement, value: string): Promise<void> => {
     await act(async () => {
@@ -92,11 +91,9 @@ describe("global search focus", () => {
     const input = field(viewEl);
     await typeInto(input, "alp");
     await press(input, "Enter");
-    expect(viewEl.querySelector<HTMLInputElement>('[aria-label="Fragment title"]')?.value).toBe(
-      "Alpha",
-    );
+    expect(viewEl.querySelector<HTMLInputElement>(".fragments-title-input")?.value).toBe("Alpha");
     expect(input.value).toBe("");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Fragment text");
     await act(async () => root.unmount());
   });
 
@@ -113,7 +110,7 @@ describe("global search focus", () => {
     expect(input.value).toBe("");
     expect(document.activeElement).toBe(input);
     await press(input, "Escape");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Fragment text");
     await act(async () => root.unmount());
   });
 
@@ -122,7 +119,7 @@ describe("global search focus", () => {
     const input = field(viewEl);
     await typeInto(input, "stale");
     await act(async () => {
-      viewEl.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')?.focus();
+      viewEl.querySelector<HTMLTextAreaElement>(".fragments-editor")?.focus();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     expect(input.value).toBe("");

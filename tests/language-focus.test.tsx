@@ -59,7 +59,7 @@ describe("language field focus", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
       await tick();
     });
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Language"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-language-input");
     const python = findLanguage("python");
     expect(python).toBeDefined();
     await act(async () => {
@@ -68,7 +68,7 @@ describe("language field focus", () => {
       await tick(80);
     });
     expect(vault.files.get("Fragments/Note.md")?.text).toMatch(/language: "?python/);
-    const current = viewEl.querySelector<HTMLInputElement>('input[aria-label="Language"]');
+    const current = viewEl.querySelector<HTMLInputElement>("input.fragments-language-input");
     expect(current?.value).toBe("Python");
     expect(document.activeElement).toBe(current);
     expect(current).toBe(input);

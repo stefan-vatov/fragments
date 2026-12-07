@@ -56,16 +56,13 @@ describe("name inputs on mobile", () => {
       addTag?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    check(viewEl.querySelector<HTMLInputElement>('input[aria-label="Edit tags"]'), "tags");
+    check(viewEl.querySelector<HTMLInputElement>("input.fragments-tag-input"), "tags");
 
     await act(async () => {
       viewEl.querySelector<HTMLButtonElement>('button[aria-label="New collection"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    check(
-      viewEl.querySelector<HTMLInputElement>('input[aria-label="Collection name"]'),
-      "collection",
-    );
+    check(viewEl.querySelector<HTMLInputElement>("input.fragments-collection-input"), "collection");
     await act(async () => root.unmount());
   });
 });

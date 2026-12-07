@@ -59,7 +59,7 @@ describe("the fragment list", () => {
     });
     expect((viewport as HTMLElement).scrollTop).toBe(400);
 
-    const search = viewEl.querySelector<HTMLInputElement>('input[aria-label="Search fragments"]');
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-search-input");
     await act(async () => {
       type(search as HTMLInputElement, "note");
       await new Promise((resolve) => setTimeout(resolve, 20));

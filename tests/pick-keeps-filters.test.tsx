@@ -59,9 +59,7 @@ describe("picking a global result", () => {
     });
     expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);
 
-    const search = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search all fragments by title or tag"]',
-    );
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-global-search-input");
     await act(async () => {
       search?.focus();
       type(search as HTMLInputElement, "Other");
@@ -74,9 +72,9 @@ describe("picking a global result", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    expect(
-      viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]')?.value,
-    ).toBe("Other note");
+    expect(viewEl.querySelector<HTMLInputElement>("input.fragments-title-input")?.value).toBe(
+      "Other note",
+    );
     expect(chip()?.getAttribute("aria-pressed")).toBe("true");
     expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);
     await act(async () => root.unmount());

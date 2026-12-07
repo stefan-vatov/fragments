@@ -41,9 +41,7 @@ describe("the global search field", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    const search = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search all fragments by title or tag"]',
-    );
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-global-search-input");
     expect(search?.getAttribute("placeholder") ?? "").toMatch(/titles and tags/i);
     await act(async () => root.unmount());
   });

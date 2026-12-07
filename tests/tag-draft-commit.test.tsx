@@ -57,7 +57,7 @@ describe("tag edits across a selection change", () => {
       addTag?.click();
       await tick();
     });
-    const tagInput = viewEl.querySelector<HTMLInputElement>('input[aria-label="Edit tags"]');
+    const tagInput = viewEl.querySelector<HTMLInputElement>("input.fragments-tag-input");
     expect(tagInput).not.toBeNull();
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     await act(async () => {
@@ -84,7 +84,7 @@ describe("tag edits across a selection change", () => {
 
     const written = vault.files.get("Fragments/Renamed.md")?.text ?? "";
     expect(written).toContain("studio");
-    expect(viewEl.querySelector('input[aria-label="Edit tags"]')).toBeNull();
+    expect(viewEl.querySelector("input.fragments-tag-input")).toBeNull();
     await act(async () => root.unmount());
   });
 
@@ -123,7 +123,7 @@ describe("tag edits across a selection change", () => {
         addTag()?.click();
         await tick();
       });
-      const tagInput = viewEl.querySelector<HTMLInputElement>('input[aria-label="Edit tags"]');
+      const tagInput = viewEl.querySelector<HTMLInputElement>("input.fragments-tag-input");
       expect(document.activeElement).toBe(tagInput);
       const press = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       await act(async () => {
@@ -134,7 +134,7 @@ describe("tag edits across a selection change", () => {
       });
       // Enter's default would otherwise press the button focus just moved to.
       if (key === "Enter") expect(press.defaultPrevented).toBe(true);
-      expect(viewEl.querySelector('input[aria-label="Edit tags"]')).toBeNull();
+      expect(viewEl.querySelector("input.fragments-tag-input")).toBeNull();
       expect(document.activeElement).toBe(addTag());
     }
     const written = vault.files.get("Fragments/Alpha.md")?.text ?? "";

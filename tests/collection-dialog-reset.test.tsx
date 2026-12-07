@@ -43,7 +43,7 @@ const mount = async () => {
 
 const openCollectionDialog = async (host: HTMLElement): Promise<void> => {
   const open = [...host.querySelectorAll("button")].find(
-    (button) => button.getAttribute("title") === "New collection",
+    (button) => button.getAttribute("aria-label") === "New collection",
   );
   expect(open).not.toBeUndefined();
   await act(async () => {
@@ -56,7 +56,7 @@ describe("new-collection dialog", () => {
     const { root, viewEl } = await mount();
 
     await openCollectionDialog(viewEl);
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Collection name"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-collection-input");
     expect(input).not.toBeNull();
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     await act(async () => {
@@ -68,7 +68,7 @@ describe("new-collection dialog", () => {
     });
 
     await openCollectionDialog(viewEl);
-    const reopened = viewEl.querySelector<HTMLInputElement>('input[aria-label="Collection name"]');
+    const reopened = viewEl.querySelector<HTMLInputElement>("input.fragments-collection-input");
     expect(reopened?.value).toBe("");
     await act(async () => root.unmount());
   });
@@ -77,7 +77,7 @@ describe("new-collection dialog", () => {
     const { root, viewEl } = await mount();
     await openCollectionDialog(viewEl);
     const input = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Collection name"]',
+      "input.fragments-collection-input",
     ) as HTMLInputElement;
     const described = (): string =>
       (input.getAttribute("aria-describedby") ?? "")

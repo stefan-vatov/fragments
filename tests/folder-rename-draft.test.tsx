@@ -82,9 +82,9 @@ describe("renaming a collection folder outside Fragments", () => {
 
     expect(files.get("Fragments/Archive/Alpha.md")?.text).toContain("Draft text");
     expect(
-      view.contentEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]')?.value,
+      view.contentEl.querySelector<HTMLInputElement>("input.fragments-title-input")?.value,
     ).toBe("Alpha");
-    expect(view.contentEl.querySelector('textarea[aria-label="Recovered draft"]')).toBeNull();
+    expect(view.contentEl.querySelector("textarea.fragments-recovered-text")).toBeNull();
     await act(async () => {
       await view.onClose();
     });

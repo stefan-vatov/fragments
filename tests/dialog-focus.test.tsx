@@ -6,6 +6,7 @@ import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
 import { createTestVault } from "./vault";
+import { accessibleName } from "./accessible-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -73,7 +74,7 @@ async function openCollectionDialog(viewEl: HTMLElement): Promise<HTMLButtonElem
     await tick();
   });
   expect(viewEl.querySelector("dialog")?.hasAttribute("open")).toBe(true);
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Collection name");
+  expect(accessibleName(document.activeElement)).toBe("Collection name");
   return trigger as HTMLButtonElement;
 }
 
@@ -114,7 +115,7 @@ describe("dialog focus", () => {
 
   it("returns focus to the editor when the palette is dismissed from it", async () => {
     const { root, viewEl } = await mount();
-    const editor = viewEl.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]');
+    const editor = viewEl.querySelector<HTMLTextAreaElement>(".fragments-editor");
     await act(async () => {
       editor?.focus();
       editor?.dispatchEvent(
@@ -122,7 +123,7 @@ describe("dialog focus", () => {
       );
       await tick();
     });
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Search commands and snippets");
+    expect(accessibleName(document.activeElement)).toBe("Search commands and snippets");
     await act(async () => {
       key(document.activeElement, "Escape");
       await tick();
@@ -142,9 +143,7 @@ describe("dialog focus", () => {
       );
       await tick();
     });
-    const search = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search commands and snippets"]',
-    );
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-palette-input");
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
         search,
@@ -161,10 +160,10 @@ describe("dialog focus", () => {
     // Focus lands in the text during this keydown; its default would type a newline.
     expect(enter.defaultPrevented).toBe(true);
     expect(viewEl.querySelector("dialog")).toBeNull();
-    expect(viewEl.querySelector<HTMLInputElement>('[aria-label="Fragment title"]')?.value).toBe(
+    expect(viewEl.querySelector<HTMLInputElement>(".fragments-title-input")?.value).toBe(
       "Docker compose",
     );
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Fragment text");
     await act(async () => root.unmount());
   });
 
@@ -183,7 +182,7 @@ describe("dialog focus", () => {
       key(document.activeElement, "Escape");
       await tick();
     });
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Search fragments");
+    expect(accessibleName(document.activeElement)).toBe("Search fragments");
     await act(async () => root.unmount());
   });
 });

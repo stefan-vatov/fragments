@@ -74,7 +74,7 @@ describe("virtual list scrolling", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    const search = host.querySelector<HTMLInputElement>('input[aria-label="Search fragments"]');
+    const search = host.querySelector<HTMLInputElement>("input.fragments-search-input");
     expect(search).not.toBeNull();
     await setInput(search!, "zqmarker");
 

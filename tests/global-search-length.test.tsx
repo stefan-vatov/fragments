@@ -47,9 +47,7 @@ describe("global search query", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    const search = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search all fragments by title or tag"]',
-    );
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-global-search-input");
     expect(search).not.toBeNull();
     const long = "x".repeat(140);
     await act(async () => {

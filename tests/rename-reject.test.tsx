@@ -19,7 +19,7 @@ const note = (title: string): string =>
   `---\ntitle: ${JSON.stringify(title)}\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\n${title} body.\n`;
 
 const titleInput = (host: HTMLElement): HTMLInputElement | null =>
-  host.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+  host.querySelector<HTMLInputElement>("input.fragments-title-input");
 
 const setTitle = async (input: HTMLInputElement, value: string): Promise<void> => {
   await act(async () => {

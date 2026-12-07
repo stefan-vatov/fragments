@@ -65,9 +65,7 @@ describe("a failed body read", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
 
-    const editor = viewEl.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Fragment text"]',
-    );
+    const editor = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-editor");
     expect(editor).not.toBeNull();
     expect(editor?.readOnly).toBe(false);
     expect(editor?.value ?? "").toContain("Body.");

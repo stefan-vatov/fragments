@@ -41,9 +41,7 @@ describe("the editor textarea", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    const editor = viewEl.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Fragment text"]',
-    );
+    const editor = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-editor");
     expect(editor).not.toBeNull();
     expect(editor?.hasAttribute("aria-busy")).toBe(false);
     await act(async () => root.unmount());

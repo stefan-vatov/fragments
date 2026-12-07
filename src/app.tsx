@@ -618,6 +618,7 @@ function HighlightedEditor({
   readOnly: boolean;
   onChange: (text: string) => void;
 }) {
+  const labelId = useLabelId();
   const pre = useRef<HTMLPreElement>(null);
   const code = useRef<HTMLElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -663,7 +664,7 @@ function HighlightedEditor({
         ref={textarea}
         dir="auto"
         className="fragments-editor"
-        aria-label="Fragment text"
+        aria-labelledby={labelId("text")}
         spellCheck={false}
         value={body}
         readOnly={readOnly}
@@ -686,6 +687,7 @@ function LanguageInput({
   library: FragmentLibrary;
   plugin: FragmentsPlugin;
 }) {
+  const labelId = useLabelId();
   const ref = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(languageLabel(item.language));
   const selected = useRef<string | null>(null);
@@ -747,8 +749,8 @@ function LanguageInput({
     <input
       dir="auto"
       ref={ref}
-      aria-label="Language"
-      title="Language"
+      className="fragments-language-input"
+      aria-labelledby={labelId("language")}
       value={text}
       placeholder="Language"
       autoComplete="off"
@@ -870,6 +872,7 @@ function VirtualList({
   resetKey: string;
   indexing: (path: string) => boolean;
 }) {
+  const labelId = useLabelId();
   const viewport = useRef<HTMLDivElement>(null);
   const idPrefix = `fragments-row${useId().replace(/:/g, "")}`;
   const [scrollTop, setScrollTop] = useState(0);
@@ -954,7 +957,7 @@ function VirtualList({
       className="fragments-results"
       ref={viewport}
       role="listbox"
-      aria-label="Fragments"
+      aria-labelledby={labelId("results")}
       tabIndex={-1}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       onFocus={(event) => {
@@ -1242,7 +1245,7 @@ function useFragmentMutations({
         // their place instead of landing on the document body.
         flushSync(() => selectRelocated(source, target, file, null));
         view.containerEl.ownerDocument
-          .querySelector<HTMLInputElement>('[aria-label="Fragment title"]')
+          .querySelector<HTMLInputElement>(".fragments-title-input")
           ?.focus();
       });
     });
@@ -1567,6 +1570,44 @@ function usePalette({
 
 type Controller = ReturnType<typeof useController>;
 const AppContext = createContext<Controller | null>(null);
+
+// Names for regions and fields that have no visible label. Obsidian turns
+// every aria-label into a hover tooltip, so these elements point at hidden
+// text with aria-labelledby instead; aria-label stays on icon-only buttons.
+const hiddenLabels = {
+  results: "Fragments",
+  list: "Fragment list",
+  search: "Search fragments",
+  filter: "Filter by tag",
+  nav: "Fragments navigation",
+  title: "Fragment title",
+  text: "Fragment text",
+  language: "Language",
+  collection: "Collection",
+  tags: "Edit tags",
+  recovered: "Recovered draft",
+  scratchpad: "Scratchpad",
+  scratchpadText: "Scratchpad text",
+  globalSearch: "Search all fragments by title or tag",
+  globalResults: "Fragment search results",
+} as const;
+type HiddenLabel = keyof typeof hiddenLabels;
+const LabelContext = createContext("fragments-label");
+const useLabelId = (): ((name: HiddenLabel) => string) => {
+  const prefix = useContext(LabelContext);
+  return (name) => `${prefix}-${name}`;
+};
+function HiddenLabels({ prefix }: { prefix: string }) {
+  return (
+    <div hidden>
+      {Object.entries(hiddenLabels).map(([name, text]) => (
+        <span key={name} id={`${prefix}-${name}`}>
+          {text}
+        </span>
+      ))}
+    </div>
+  );
+}
 // The library's revision signal re-reads the fragment list for the controller.
 function useEntries(library: FragmentLibrary) {
   const revision = useSyncExternalStore(library.subscribe, library.snapshot);
@@ -1690,11 +1731,11 @@ function usePaneFocus(pane: "nav" | "list" | "editor", view: FragmentsView, narr
     const element =
       pane === "list"
         ? (view.containerEl.querySelector<HTMLElement>(".fragments-result.is-selected") ??
-          view.containerEl.querySelector<HTMLElement>('input[aria-label="Search fragments"]'))
+          view.containerEl.querySelector<HTMLElement>("input.fragments-search-input"))
         : view.containerEl.querySelector<HTMLElement>(
             pane === "nav"
               ? '.fragments-navigation button[tabindex="0"]'
-              : 'input[aria-label="Fragment title"]',
+              : "input.fragments-title-input",
           );
     element?.focus();
   }, [pane, view, narrow]);
@@ -1710,40 +1751,44 @@ export function AppShell(props: Props) {
   const controller = useController(props);
   const { narrow } = controller;
   const errors = useInViewErrors();
+  const labelPrefix = useId();
   usePaneFocus(controller.mobilePane, props.view, narrow);
   const style = {
     "--frag-snippet-font": snippetFontFamily(controller.plugin.settings),
   } as CSSProperties;
   return (
     <AppContext.Provider value={controller}>
-      <div
-        className="fragments-app"
-        style={style}
-        data-narrow={narrow ? "true" : undefined}
-        onKeyDown={(event) => {
-          // Escape steps back to the list in a single-pane layout: from the
-          // navigation, and from the editor when it would not cancel typing.
-          const { mobilePane, dialog, setMobilePane } = controller;
-          if (event.key !== "Escape" || !narrow || dialog || event.defaultPrevented) return;
-          if (mobilePane === "list") return;
-          if (mobilePane === "editor" && isTextEntry(event.target)) return;
-          setMobilePane("list");
-        }}
-      >
-        <MobileBar />
-        <SidebarPane />
-        <ListPane />
-        <EditorPane />
-        <Dialogs />
-        {errors.message && (
-          <div className="fragments-error-notice" role="alert">
-            <span>{errors.message}</span>
-            <button type="button" aria-label="Dismiss error" onClick={errors.dismiss}>
-              <X size={15} />
-            </button>
-          </div>
-        )}
-      </div>
+      <LabelContext.Provider value={labelPrefix}>
+        <div
+          className="fragments-app"
+          style={style}
+          data-narrow={narrow ? "true" : undefined}
+          onKeyDown={(event) => {
+            // Escape steps back to the list in a single-pane layout: from the
+            // navigation, and from the editor when it would not cancel typing.
+            const { mobilePane, dialog, setMobilePane } = controller;
+            if (event.key !== "Escape" || !narrow || dialog || event.defaultPrevented) return;
+            if (mobilePane === "list") return;
+            if (mobilePane === "editor" && isTextEntry(event.target)) return;
+            setMobilePane("list");
+          }}
+        >
+          <MobileBar />
+          <SidebarPane />
+          <ListPane />
+          <EditorPane />
+          <Dialogs />
+          {errors.message && (
+            <div className="fragments-error-notice" role="alert">
+              <span>{errors.message}</span>
+              <button type="button" aria-label="Dismiss error" onClick={errors.dismiss}>
+                <X size={15} />
+              </button>
+            </div>
+          )}
+          <HiddenLabels prefix={labelPrefix} />
+        </div>
+      </LabelContext.Provider>
     </AppContext.Provider>
   );
 }
@@ -1802,6 +1847,7 @@ const moveInGroup = (event: React.KeyboardEvent<HTMLElement>): void => {
 };
 
 function SidebarPane() {
+  const labelId = useLabelId();
   const {
     mobilePane,
     shortcut,
@@ -1831,11 +1877,7 @@ function SidebarPane() {
             <span className="fragments-brand-mark">F</span>
             <strong>FRAGMENTS</strong>
           </div>
-          <button
-            title="Search commands"
-            aria-label="Search commands"
-            onClick={() => setDialog("palette")}
-          >
+          <button aria-label="Search commands" onClick={() => setDialog("palette")}>
             <kbd>{shortcut}</kbd>
           </button>
         </header>
@@ -1848,7 +1890,7 @@ function SidebarPane() {
         </button>
         <nav
           className="fragments-navigation"
-          aria-label="Fragments navigation"
+          aria-labelledby={labelId("nav")}
           onKeyDown={moveInGroup}
         >
           <h2 className="fragments-section-label">Quick Access</h2>
@@ -1887,7 +1929,6 @@ function SidebarPane() {
           <div className="fragments-section-heading">
             <h2 className="fragments-section-label">Collections</h2>
             <button
-              title="New collection"
               aria-label="New collection"
               tabIndex={-1}
               onClick={() => setDialog("collection")}
@@ -1954,6 +1995,7 @@ function SidebarPane() {
 }
 
 function ListPane() {
+  const labelId = useLabelId();
   const {
     mobilePane,
     query,
@@ -2005,7 +2047,7 @@ function ListPane() {
       <section
         ref={results}
         className={`fragments-list-pane ${mobilePane === "list" ? "mobile-active" : ""}`}
-        aria-label="Fragment list"
+        aria-labelledby={labelId("list")}
       >
         <header className="fragments-list-header">
           <div className="fragments-search">
@@ -2013,7 +2055,8 @@ function ListPane() {
             <input
               dir="auto"
               ref={searchInput}
-              aria-label="Search fragments"
+              className="fragments-search-input"
+              aria-labelledby={labelId("search")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
@@ -2050,7 +2093,7 @@ function ListPane() {
           <div
             className="fragments-filter-row"
             role="toolbar"
-            aria-label="Filter by tag"
+            aria-labelledby={labelId("filter")}
             onKeyDown={moveInGroup}
           >
             <button
@@ -2374,13 +2417,14 @@ function Scratchpad({
   onSave: () => void;
   onReload: () => void;
 }) {
+  const labelId = useLabelId();
   const { view } = useAppContext();
   const copyText = async (): Promise<void> => {
     const result = await attempt(() => windowOf(view).navigator.clipboard.writeText(text));
     if (Result.isFailure(result)) errorNotice(result.failure as Error);
   };
   return (
-    <section className="fragments-scratchpad" aria-label="Scratchpad">
+    <section className="fragments-scratchpad" aria-labelledby={labelId("scratchpad")}>
       <header className="fragments-scratchpad-header">
         <strong>Scratchpad</strong>
         <span aria-live="polite" data-status={status}>
@@ -2400,7 +2444,7 @@ function Scratchpad({
       <textarea
         dir="auto"
         className="fragments-scratchpad-editor"
-        aria-label="Scratchpad text"
+        aria-labelledby={labelId("scratchpadText")}
         spellCheck={false}
         disabled={status === "loading"}
         value={text}
@@ -2470,6 +2514,7 @@ function FragmentFooter() {
 }
 
 function GlobalSearch() {
+  const labelId = useLabelId();
   const { searchIndex, chooseGlobal, view } = useAppContext();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -2517,7 +2562,7 @@ function GlobalSearch() {
 
   // The opened fragment's text, where Enter and the last Escape hand focus.
   const fragmentText = (): HTMLElement | null =>
-    view.containerEl.querySelector<HTMLElement>('[aria-label="Fragment text"]');
+    view.containerEl.querySelector<HTMLElement>(".fragments-editor");
   const select = (path: string): void => {
     chooseGlobal(path);
     setQuery("");
@@ -2546,7 +2591,8 @@ function GlobalSearch() {
         dir="auto"
         ref={input}
         role="combobox"
-        aria-label="Search all fragments by title or tag"
+        className="fragments-global-search-input"
+        aria-labelledby={labelId("globalSearch")}
         aria-autocomplete="list"
         aria-expanded={open && Boolean(query.trim())}
         aria-controls={open && query.trim() ? "fragments-global-results" : undefined}
@@ -2604,7 +2650,7 @@ function GlobalSearch() {
           className="fragments-global-results"
           id="fragments-global-results"
           role="listbox"
-          aria-label="Fragment search results"
+          aria-labelledby={labelId("globalResults")}
         >
           <div className="fragments-global-results-label">All fragments · titles and tags</div>
           {results.length ? (
@@ -2649,6 +2695,7 @@ function EditorToolbar({
   scratchOpen: boolean;
   toggleScratchpad: () => void;
 }) {
+  const labelId = useLabelId();
   const {
     selectedItem,
     creationRevision,
@@ -2698,7 +2745,6 @@ function EditorToolbar({
       <button
         className="fragments-back"
         aria-label="Back to fragment list"
-        title="Back to fragment list"
         onClick={() => setMobilePane("list")}
       >
         <ChevronRight size={17} />
@@ -2710,7 +2756,8 @@ function EditorToolbar({
               dir="auto"
               ref={titleInput}
               key={`${creationRevision}:${selectedItem.path}`}
-              aria-label="Fragment title"
+              className="fragments-title-input"
+              aria-labelledby={labelId("title")}
               title={selectedItem.title}
               defaultValue={selectedItem.title}
               readOnly={creating}
@@ -2770,7 +2817,6 @@ function EditorToolbar({
             className={mode === "edit" ? "mode-active" : ""}
             aria-label="Edit fragment"
             aria-pressed={mode === "edit"}
-            title="Edit"
             onClick={() => setMode("edit")}
           >
             <Pencil size={16} />
@@ -2779,7 +2825,6 @@ function EditorToolbar({
             className={mode === "preview" ? "mode-active" : ""}
             aria-label="Preview fragment"
             aria-pressed={mode === "preview"}
-            title="Preview"
             onClick={() => setMode("preview")}
           >
             <Eye size={17} />
@@ -2788,13 +2833,12 @@ function EditorToolbar({
           <button
             className="fragments-primary fragments-copy"
             aria-label="Copy fragment"
-            title="Copy fragment"
             disabled={!draftReady}
             onClick={() => void copy()}
           >
             <Copy size={16} />
           </button>
-          <button title="Move to trash" aria-label="Move to trash" onClick={() => void trash()}>
+          <button aria-label="Move to trash" onClick={() => void trash()}>
             <Trash2 size={16} />
           </button>
         </>
@@ -2819,9 +2863,11 @@ function CollectionPicker({
   collections: string[];
   onChange: (value: string) => void;
 }) {
+  const labelId = useLabelId();
   return (
     <select
-      aria-label="Collection"
+      className="fragments-collection-select"
+      aria-labelledby={labelId("collection")}
       title={collection || "No collection"}
       value={collection}
       onChange={(event) => onChange(event.target.value)}
@@ -2879,6 +2925,7 @@ function useTagEditor(
 }
 
 function EditorPane() {
+  const labelId = useLabelId();
   const {
     mobilePane,
     selectedItem,
@@ -2940,7 +2987,7 @@ function EditorPane() {
                     collections={library.collections()}
                     onChange={(value) => {
                       const title = view.containerEl.querySelector<HTMLInputElement>(
-                        'input[aria-label="Fragment title"]',
+                        "input.fragments-title-input",
                       );
                       void move(value, title?.value);
                     }}
@@ -2963,7 +3010,7 @@ function EditorPane() {
                       <input
                         dir="auto"
                         className="fragments-tag-input"
-                        aria-label="Edit tags"
+                        aria-labelledby={labelId("tags")}
                         autoFocus
                         autoCapitalize="none"
                         autoCorrect="off"
@@ -3092,10 +3139,16 @@ function EditorBanners() {
 // A draft whose file disappeared stays on screen until the user copies it out
 // or dismisses it, instead of vanishing with the deleted fragment.
 function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  const labelId = useLabelId();
   return (
     <div className="fragments-recovered" role="status">
       <p>A deleted fragment’s unsaved draft was kept.</p>
-      <textarea aria-label="Recovered draft" readOnly value={text} />
+      <textarea
+        className="fragments-recovered-text"
+        aria-labelledby={labelId("recovered")}
+        readOnly
+        value={text}
+      />
       <div className="fragments-recovered-actions">
         <button type="button" onClick={() => void navigator.clipboard?.writeText(text)}>
           Copy draft
@@ -3109,6 +3162,7 @@ function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => vo
 }
 
 function Dialogs() {
+  const dialogIds = useId();
   const {
     view,
     dialog,
@@ -3143,12 +3197,10 @@ function Dialogs() {
       const container = view.containerEl;
       focusFirst(
         () =>
-          target === "editor"
-            ? container.querySelector<HTMLElement>('[aria-label="Fragment text"]')
-            : null,
+          target === "editor" ? container.querySelector<HTMLElement>(".fragments-editor") : null,
         // Anything focusable inside the view will take focus.
         () => (opener && container.contains(opener) ? (opener as HTMLElement) : null),
-        () => container.querySelector<HTMLElement>('input[aria-label="Search fragments"]'),
+        () => container.querySelector<HTMLElement>("input.fragments-search-input"),
       );
     };
   }, [dialog, dialogReturn, view]);
@@ -3159,7 +3211,7 @@ function Dialogs() {
         <dialog
           ref={overlay}
           className="fragments-overlay"
-          aria-label={dialog === "collection" ? "New collection" : "Command palette"}
+          aria-labelledby={`${dialogIds}-name`}
           onCancel={(event) => {
             event.preventDefault();
             setDialog(null);
@@ -3172,6 +3224,16 @@ function Dialogs() {
             setDialog(null);
           }}
         >
+          {/* Hidden names: an aria-label would turn into an Obsidian tooltip. */}
+          <span id={`${dialogIds}-name`} hidden>
+            {dialog === "collection" ? "New collection" : "Command palette"}
+          </span>
+          <span id={`${dialogIds}-input`} hidden>
+            Search commands and snippets
+          </span>
+          <span id={`${dialogIds}-results`} hidden>
+            Commands and snippets
+          </span>
           {dialog === "palette" && (
             <div className="fragments-palette">
               <div className="fragments-palette-search">
@@ -3179,7 +3241,8 @@ function Dialogs() {
                 <input
                   dir="auto"
                   role="combobox"
-                  aria-label="Search commands and snippets"
+                  className="fragments-palette-input"
+                  aria-labelledby={`${dialogIds}-input`}
                   aria-autocomplete="list"
                   aria-expanded="true"
                   aria-controls="fragments-palette-results"
@@ -3213,7 +3276,7 @@ function Dialogs() {
               <div
                 id="fragments-palette-results"
                 role="listbox"
-                aria-label="Commands and snippets"
+                aria-labelledby={`${dialogIds}-results`}
                 className="fragments-palette-results"
               >
                 {paletteItems.length > 0 && (
@@ -3276,6 +3339,7 @@ function CollectionForm() {
     collectionError,
     resetCollectionError,
   } = useAppContext();
+  const nameLabel = useId();
   return (
     <form
       className="fragments-small-dialog"
@@ -3284,6 +3348,9 @@ function CollectionForm() {
         void createCollection(newCollection);
       }}
     >
+      <span id={nameLabel} hidden>
+        Collection name
+      </span>
       <header>
         <h2>New collection</h2>
         <button type="button" aria-label="Close new collection" onClick={() => setDialog(null)}>
@@ -3292,7 +3359,8 @@ function CollectionForm() {
       </header>
       <input
         dir="auto"
-        aria-label="Collection name"
+        className="fragments-collection-input"
+        aria-labelledby={nameLabel}
         aria-invalid={collectionError ? true : undefined}
         aria-describedby={
           collectionError

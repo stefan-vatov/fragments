@@ -49,9 +49,7 @@ describe("global search highlight", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     });
 
-    const search = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search all fragments by title or tag"]',
-    );
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-global-search-input");
     expect(search).not.toBeNull();
     await act(async () => {
       (search as HTMLInputElement).focus();
@@ -65,9 +63,9 @@ describe("global search highlight", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     // Alpha stays selected so the evidence is Enter's target, not auto-select.
-    expect(
-      viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]')?.value,
-    ).toBe("Alpha");
+    expect(viewEl.querySelector<HTMLInputElement>("input.fragments-title-input")?.value).toBe(
+      "Alpha",
+    );
 
     // The highlighted result disappears while the dropdown is still open.
     await act(async () => {
@@ -82,9 +80,9 @@ describe("global search highlight", () => {
       );
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(
-      viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]')?.value,
-    ).toBe("Beta");
+    expect(viewEl.querySelector<HTMLInputElement>("input.fragments-title-input")?.value).toBe(
+      "Beta",
+    );
     await act(async () => root.unmount());
   });
 });

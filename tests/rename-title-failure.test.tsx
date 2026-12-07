@@ -56,7 +56,7 @@ describe("rename whose title write fails", () => {
       result("Alpha")?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     expect(input?.value).toBe("Alpha");
 
     const fileManager = app.fileManager as unknown as {

@@ -6,6 +6,7 @@ import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
 import { createTestVault } from "./vault";
+import { accessibleName } from "./accessible-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -47,9 +48,7 @@ describe("global search listbox", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    const search = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search all fragments by title or tag"]',
-    );
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-global-search-input");
     await act(async () => {
       (search as HTMLInputElement).focus();
       type(search as HTMLInputElement, "note");
@@ -59,7 +58,7 @@ describe("global search listbox", () => {
     // The fragment list is a listbox too; scope to the global search's own.
     const listbox = viewEl.querySelector('#fragments-global-results[role="listbox"]');
     expect(listbox).not.toBeNull();
-    expect(listbox?.getAttribute("aria-label") ?? "").not.toBe("");
+    expect(accessibleName(listbox) ?? "").not.toBe("");
     const options = [...(listbox?.querySelectorAll('[role="option"]') ?? [])];
     expect(options.length).toBeGreaterThan(0);
     for (const option of options) expect(option.getAttribute("tabindex")).toBe("-1");

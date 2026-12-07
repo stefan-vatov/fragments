@@ -66,7 +66,7 @@ describe("deleting the open fragment externally", () => {
     });
 
     const recovered = viewEl.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Recovered draft"]',
+      "textarea.fragments-recovered-text",
     );
     expect(recovered?.value).toBe("Draft text");
 
@@ -94,7 +94,7 @@ describe("deleting the open fragment externally", () => {
       dismiss?.click();
       await tick();
     });
-    expect(viewEl.querySelector('textarea[aria-label="Recovered draft"]')).toBeNull();
+    expect(viewEl.querySelector("textarea.fragments-recovered-text")).toBeNull();
     await act(async () => root.unmount());
   });
 });

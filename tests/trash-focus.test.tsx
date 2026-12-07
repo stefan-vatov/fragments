@@ -54,7 +54,7 @@ describe("trashing the selected fragment", () => {
       await new Promise((resolve) => setTimeout(resolve, 40));
     });
 
-    const title = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const title = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     expect(title?.value).toBe("Beta");
     expect(document.activeElement).toBe(title);
     await act(async () => root.unmount());

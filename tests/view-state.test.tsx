@@ -67,7 +67,7 @@ describe("view state", () => {
       await tick();
     });
     await typeInto(
-      view.contentEl.querySelector<HTMLInputElement>('input[aria-label="Search fragments"]'),
+      view.contentEl.querySelector<HTMLInputElement>("input.fragments-search-input"),
       "al",
     );
     await act(async () => {
@@ -95,11 +95,10 @@ describe("view state", () => {
     });
 
     expect(
-      second.contentEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]')?.value,
+      second.contentEl.querySelector<HTMLInputElement>("input.fragments-title-input")?.value,
     ).toBe("Alpha");
     expect(
-      second.contentEl.querySelector<HTMLInputElement>('input[aria-label="Search fragments"]')
-        ?.value,
+      second.contentEl.querySelector<HTMLInputElement>("input.fragments-search-input")?.value,
     ).toBe("al");
     expect(
       second.contentEl

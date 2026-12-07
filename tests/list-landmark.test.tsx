@@ -6,6 +6,7 @@ import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
 import { createTestVault } from "./vault";
+import { accessibleName } from "./accessible-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,7 +43,7 @@ describe("the fragment list", () => {
     });
 
     const list = viewEl.querySelector(".fragments-list-pane");
-    expect(list?.getAttribute("aria-label")).toBe("Fragment list");
+    expect(accessibleName(list)).toBe("Fragment list");
     const count = viewEl.querySelector(".fragments-list-summary span");
     expect(count?.getAttribute("aria-live")).toBe("polite");
     expect(count?.textContent ?? "").toContain("1 snippets");
@@ -55,7 +56,7 @@ describe("the fragment list", () => {
     await act(async () => sort.click());
     expect(sort.textContent).toBe("Sort: Name");
     const search = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search fragments"]',
+      "input.fragments-search-input",
     ) as HTMLInputElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "no");

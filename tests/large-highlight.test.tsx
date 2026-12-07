@@ -55,9 +55,7 @@ describe("large fragments", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
 
-    const editor = viewEl.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Fragment text"]',
-    );
+    const editor = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-editor");
     expect(editor).not.toBeNull();
     expect(editor?.value.length).toBeGreaterThan(20_000);
 

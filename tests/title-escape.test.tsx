@@ -6,6 +6,7 @@ import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
 import { createTestVault } from "./vault";
+import { accessibleName } from "./accessible-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,7 +45,7 @@ const mount = async () => {
 describe("title field", () => {
   it("cancels the edit on Escape instead of committing it", async () => {
     const { root, viewEl, vault } = await mount();
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     expect(input).not.toBeNull();
 
     await act(async () => {
@@ -64,7 +65,7 @@ describe("title field", () => {
   it("commits on Enter and moves focus to the fragment text", async () => {
     const { root, viewEl, vault } = await mount();
     const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     await act(async () => {
       input?.focus();
       (input as HTMLInputElement).value = "Beta";
@@ -74,7 +75,7 @@ describe("title field", () => {
     // Focus moves into the text during the keydown; its default would type a newline.
     expect(enter.defaultPrevented).toBe(true);
     expect([...vault.files.keys()]).toEqual(["Fragments/Beta.md"]);
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Fragment text");
     await act(async () => root.unmount());
   });
 
@@ -89,7 +90,7 @@ describe("title field", () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       await rename(file, next);
     };
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     await act(async () => {
       input?.focus();
       (input as HTMLInputElement).value = "Beta";
@@ -126,7 +127,7 @@ describe("title field", () => {
       viewEl.querySelector<HTMLButtonElement>('button[aria-label="Preview fragment"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     await act(async () => {
       input?.focus();
       (input as HTMLInputElement).value = "Gamma";
@@ -136,7 +137,7 @@ describe("title field", () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
     });
     expect([...vault.files.keys()]).toEqual(["Fragments/Gamma.md"]);
-    const title = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const title = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     expect(title?.value).toBe("Gamma");
     expect(document.activeElement).toBe(title);
     await act(async () => root.unmount());

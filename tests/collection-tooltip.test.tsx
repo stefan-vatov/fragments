@@ -41,7 +41,7 @@ describe("collection select", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    const select = viewEl.querySelector<HTMLSelectElement>('select[aria-label="Collection"]');
+    const select = viewEl.querySelector<HTMLSelectElement>("select.fragments-collection-select");
     expect(select).not.toBeNull();
     expect(select?.value).toBe("Work/Project");
     expect(select?.getAttribute("title")).toBe("Work/Project");

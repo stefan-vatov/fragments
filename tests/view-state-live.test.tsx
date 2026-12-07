@@ -51,7 +51,7 @@ describe("view state applied to an open leaf", () => {
     leaf = { view };
     document.body.append(view.contentEl);
     const title = (): string | undefined =>
-      view.contentEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]')?.value;
+      view.contentEl.querySelector<HTMLInputElement>("input.fragments-title-input")?.value;
     await act(async () => {
       await view.setState({ fragments: { selected: "Fragments/Alpha.md" } });
       await view.onOpen();

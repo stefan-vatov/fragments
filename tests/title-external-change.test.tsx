@@ -40,7 +40,7 @@ const mount = async () => {
     root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     await tick();
   });
-  const title = () => viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+  const title = () => viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
   const renameExternally = async (next: string) => {
     const entry = vault.files.get("Fragments/Note.md");
     if (!entry) throw new Error("missing file");

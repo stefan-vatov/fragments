@@ -57,7 +57,7 @@ const mount = async () => {
 describe("enter during an IME composition", () => {
   it("does not blur the title field", async () => {
     const { root, viewEl } = await mount();
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");
     await act(async () => {
       (input as HTMLInputElement).focus();
       type(input as HTMLInputElement, "Note edited");
@@ -74,9 +74,7 @@ describe("enter during an IME composition", () => {
       viewEl.querySelector<HTMLButtonElement>('button[aria-label="Search commands"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    const input = viewEl.querySelector<HTMLInputElement>(
-      'input[aria-label="Search commands and snippets"]',
-    );
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-palette-input");
     await act(async () => {
       compositionEnter(input as HTMLInputElement);
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -91,13 +89,13 @@ describe("enter during an IME composition", () => {
       viewEl.querySelector<HTMLButtonElement>('button[aria-label="New collection"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Collection name"]');
+    const input = viewEl.querySelector<HTMLInputElement>("input.fragments-collection-input");
     await act(async () => {
       type(input as HTMLInputElement, "Notes");
       compositionEnter(input as HTMLInputElement);
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(viewEl.querySelector('input[aria-label="Collection name"]')).not.toBeNull();
+    expect(viewEl.querySelector("input.fragments-collection-input")).not.toBeNull();
     await act(async () => root.unmount());
   });
 });

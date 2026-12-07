@@ -54,9 +54,9 @@ async function until(check, message) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const state = await page.evaluate(`({
-    title: document.querySelector('[aria-label="Fragment title"]')?.value,
-    body: document.querySelector('[aria-label="Fragment text"]')?.value,
-    readOnly: document.querySelector('[aria-label="Fragment text"]')?.readOnly
+    title: document.querySelector('.fragments-title-input')?.value,
+    body: document.querySelector('.fragments-editor')?.value,
+    readOnly: document.querySelector('.fragments-editor')?.readOnly
   })`);
   throw new Error(`Timed out: ${message}; editor: ${JSON.stringify(state)}`);
 }
@@ -101,7 +101,7 @@ async function clickRow(title) {
     row.querySelector('.fragments-result-name')?.innerText === ${JSON.stringify(title)})`);
 }
 
-const title = () => page.evaluate(`document.querySelector('[aria-label="Fragment title"]')?.value`);
+const title = () => page.evaluate(`document.querySelector('.fragments-title-input')?.value`);
 const file = (name) => join(expectedVault, folderPath, `${name}.md`);
 const originalContent =
   "---\ntitle: Existing\ntags: []\nstarred: false\nlanguage: plaintext\n---\n\nOriginal fragment body.\n";
@@ -157,7 +157,7 @@ try {
   );
   await clickRow("Untitled fragment");
   await until(async () => (await title()) === "Untitled fragment", "second fragment selected");
-  await type('[aria-label="Fragment title"]', "Second note renamed");
+  await type(".fragments-title-input", "Second note renamed");
   await host.evaluate(`(() => {
     const manager = app.fileManager;
     if (window.__fragmentsOriginalTitleWrite) throw Error('Unexpected existing instrumentation');
@@ -210,7 +210,7 @@ try {
   await until(async () => (await title()) === "Existing", "existing fragment selected");
 
   const previousTitlePoint = await page.evaluate(`(() => {
-    const bounds = document.querySelector('[aria-label="Fragment title"]').getBoundingClientRect();
+    const bounds = document.querySelector('.fragments-title-input').getBoundingClientRect();
     return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   })()`);
   await host.evaluate(`(() => {
@@ -251,7 +251,7 @@ try {
   delayedCreation = false;
   await until(
     () =>
-      page.evaluate(`document.activeElement === document.querySelector('[aria-label="Fragment title"]') &&
+      page.evaluate(`document.activeElement === document.querySelector('.fragments-title-input') &&
       document.activeElement?.value === 'Untitled fragment'`),
     "new title is focused after its editor mounts",
   );
@@ -271,7 +271,7 @@ try {
 
   await click(`document.querySelector('.fragments-new')`);
   await until(async () => (await title()) === "Untitled fragment", "new fragment selected");
-  await type('[aria-label="Fragment title"]', "Renamed new");
+  await type(".fragments-title-input", "Renamed new");
   await clickRow("Existing");
   await until(async () => {
     try {
@@ -294,14 +294,14 @@ try {
   await until(async () => (await title()) === "Untitled fragment", "first untitled selected");
   await click(`document.querySelector('.fragments-new')`);
   await until(async () => (await title()) === "Untitled fragment 2", "second untitled selected");
-  await type('[aria-label="Search fragments"]', "Untitled fragment");
+  await type(".fragments-search-input", "Untitled fragment");
   await until(
     () => page.evaluate(`document.querySelectorAll('.fragments-result').length === 2`),
     "both untitled fragments match the filter",
   );
   await clickRow("Untitled fragment");
   await until(async () => (await title()) === "Untitled fragment", "first untitled selected");
-  await type('[aria-label="Fragment title"]', "Filtered renamed");
+  await type(".fragments-title-input", "Filtered renamed");
   await press("Enter", "Enter", 13);
   await until(async () => {
     try {
@@ -321,7 +321,7 @@ try {
     "Filtered renamed",
     "a changed search match must not select the other fragment",
   );
-  await type('[aria-label="Fragment text"]', "Body written after rename.");
+  await type(".fragments-editor", "Body written after rename.");
   await until(
     async () =>
       (await readFile(file("Filtered renamed"), "utf8")).includes("Body written after rename."),
@@ -331,12 +331,12 @@ try {
     !(await readFile(file("Untitled fragment 2"), "utf8")).includes("Body written after rename."),
   );
   assert.equal(await readFile(file("Existing"), "utf8"), originalContent);
-  await type('[aria-label="Search fragments"]', "Existing");
+  await type(".fragments-search-input", "Existing");
   await until(
     async () => (await title()) === "Existing",
     "a new search selects its matching fragment",
   );
-  await type('[aria-label="Search fragments"]', "");
+  await type(".fragments-search-input", "");
   await until(
     () =>
       page.evaluate(
@@ -346,7 +346,7 @@ try {
   );
   await clickRow("Filtered renamed");
   await until(async () => (await title()) === "Filtered renamed", "renamed fragment reselected");
-  const select = '[aria-label="Collection"]';
+  const select = ".fragments-collection-select";
   const nextOption = await page.evaluate(`(() => {
     const select = document.querySelector(${JSON.stringify(select)});
     return select.options[select.selectedIndex + 1]?.value;
@@ -369,7 +369,7 @@ try {
   for (const counter of [1, 2]) {
     await click(`document.querySelector('.fragments-new')`);
     await until(async () => (await title()) === "Untitled fragment", "new fragment selected");
-    await type('[aria-label="Fragment title"]', "Existing");
+    await type(".fragments-title-input", "Existing");
     await press("Enter", "Enter", 13);
     const expected = `Existing (${counter})`;
     await until(async () => (await title()) === expected, "duplicate title gets a counter");
@@ -398,7 +398,7 @@ try {
   await until(
     () =>
       page.evaluate(
-        `document.querySelector('[aria-label="Fragment text"]')?.value.includes('Original fragment body.')`,
+        `document.querySelector('.fragments-editor')?.value.includes('Original fragment body.')`,
       ),
     "original fragment selected for moving",
   );
@@ -435,12 +435,10 @@ try {
   await clickRow("Slow draft source");
   await until(
     () =>
-      page.evaluate(
-        `document.querySelector('[aria-label="Fragment text"]')?.value.includes('Source body.')`,
-      ),
+      page.evaluate(`document.querySelector('.fragments-editor')?.value.includes('Source body.')`),
     "source body loaded",
   );
-  await type('[aria-label="Fragment text"]', "Draft owned by the source note.");
+  await type(".fragments-editor", "Draft owned by the source note.");
   await host.evaluate(`(() => {
     const library = app.plugins.plugins.fragments.library;
     const original = library.read;
@@ -463,7 +461,7 @@ try {
   );
   assert(
     await page.evaluate(`(() => {
-    const body = document.querySelector('[aria-label="Fragment text"]');
+    const body = document.querySelector('.fragments-editor');
     return body.value === '' && body.readOnly;
   })()`),
     "loading a new body must not expose the previous draft",
@@ -497,7 +495,7 @@ try {
   await until(
     () =>
       page.evaluate(`document.querySelector('.fragments-result.is-selected .fragments-result-name')?.innerText === 'Slow body renamed' &&
-    document.querySelector('[aria-label="Fragment title"]')?.value === 'Slow body renamed'`),
+    document.querySelector('.fragments-title-input')?.value === 'Slow body renamed'`),
     "slow-body rename selection settles before the next pointer target is measured",
   );
 
@@ -505,11 +503,11 @@ try {
   await until(
     () =>
       page.evaluate(
-        `document.querySelector('[aria-label="Fragment text"]')?.value === 'Draft owned by the source note.'`,
+        `document.querySelector('.fragments-editor')?.value === 'Draft owned by the source note.'`,
       ),
     "source draft restored",
   );
-  await type('[aria-label="Fragment text"]', "Late saved source body.");
+  await type(".fragments-editor", "Late saved source body.");
   await host.evaluate(`(() => {
     const vault = app.vault;
     const original = vault.process;
@@ -532,12 +530,12 @@ try {
   await click(`document.querySelector('.fragments-new')`);
   await until(
     () =>
-      page.evaluate(`document.activeElement === document.querySelector('[aria-label="Fragment title"]') &&
+      page.evaluate(`document.activeElement === document.querySelector('.fragments-title-input') &&
     document.activeElement?.value === 'Untitled fragment' &&
-    document.querySelector('[aria-label="Fragment text"]')?.readOnly === false`),
+    document.querySelector('.fragments-editor')?.readOnly === false`),
     "new note ready while previous save waits",
   );
-  await type('[aria-label="Fragment text"]', "New draft must survive the old save.");
+  await type(".fragments-editor", "New draft must survive the old save.");
   await host.evaluate(`(() => {
     window.__fragmentsReleaseSave();
     app.vault.process = window.__fragmentsOriginalProcess;
@@ -553,7 +551,7 @@ try {
     "new draft still autosaves after the previous save completes",
   );
   assert((await readFile(file("Slow draft source"), "utf8")).includes("Late saved source body."));
-  await type('[aria-label="Fragment title"]', "Late save renamed");
+  await type(".fragments-title-input", "Late save renamed");
   await press("Enter", "Enter", 13);
   await until(async () => {
     try {
@@ -566,12 +564,12 @@ try {
   }, "rename keeps the surviving new draft");
   await until(
     () =>
-      page.evaluate(`document.querySelector('[aria-label="Fragment title"]')?.value === 'Late save renamed' &&
-    document.querySelector('[aria-label="Fragment text"]')?.value === 'New draft must survive the old save.' &&
-    document.querySelector('[aria-label="Fragment text"]')?.readOnly === false`),
+      page.evaluate(`document.querySelector('.fragments-title-input')?.value === 'Late save renamed' &&
+    document.querySelector('.fragments-editor')?.value === 'New draft must survive the old save.' &&
+    document.querySelector('.fragments-editor')?.readOnly === false`),
     "renamed editor is ready for another edit",
   );
-  await type('[aria-label="Fragment text"]', "Draft before the last rename.");
+  await type(".fragments-editor", "Draft before the last rename.");
   await host.evaluate(`(() => {
     const vault = app.vault;
     const original = vault.process;
@@ -586,13 +584,13 @@ try {
     };
   })()`);
   delayedSave = true;
-  await type('[aria-label="Fragment title"]', "Renamed with latest body");
+  await type(".fragments-title-input", "Renamed with latest body");
   await press("Enter", "Enter", 13);
   await until(
     () => host.evaluate(`typeof window.__fragmentsReleaseSave === 'function'`),
     "rename waits for its draft save",
   );
-  await type('[aria-label="Fragment text"]', "Latest body typed during rename.");
+  await type(".fragments-editor", "Latest body typed during rename.");
   await host.evaluate(`(() => {
     window.__fragmentsReleaseSave();
     app.vault.process = window.__fragmentsOriginalProcess;
@@ -612,15 +610,15 @@ try {
     }
   }, "rename saves the body typed while the first save was delayed");
 
-  await click(`document.querySelector('[title="New collection"]')`);
-  const input = '[aria-label="Collection name"]';
+  await click(`document.querySelector('button[aria-label="New collection"]')`);
+  const input = ".fragments-collection-input";
   await until(
     () =>
       page.evaluate(`document.querySelector('dialog')?.open &&
         document.activeElement === document.querySelector(${JSON.stringify(input)})`),
     "new collection input receives focus",
   );
-  await page.evaluate(`document.querySelector('[aria-label="Search fragments"]').focus()`);
+  await page.evaluate(`document.querySelector('.fragments-search-input').focus()`);
   assert(
     await page.evaluate(`!!document.activeElement.closest('dialog')`),
     "background controls must not take focus from the dialog",

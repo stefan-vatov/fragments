@@ -42,12 +42,12 @@ describe("user-content controls", () => {
     });
 
     const selectors = [
-      'input[aria-label="Fragment title"]',
-      'textarea[aria-label="Fragment text"]',
-      'textarea[aria-label="Scratchpad text"]',
-      'input[aria-label="Search fragments"]',
-      'input[aria-label="Search all fragments by title or tag"]',
-      'input[aria-label="Language"]',
+      "input.fragments-title-input",
+      "textarea.fragments-editor",
+      "textarea.fragments-scratchpad-editor",
+      "input.fragments-search-input",
+      "input.fragments-global-search-input",
+      "input.fragments-language-input",
     ];
     for (const selector of selectors) {
       expect(viewEl.querySelector(selector)?.getAttribute("dir"), selector).toBe("auto");

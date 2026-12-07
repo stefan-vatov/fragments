@@ -71,7 +71,7 @@ describe("deleting the scratchpad outside Fragments", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     const pad = view.contentEl.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Scratchpad text"]',
+      "textarea.fragments-scratchpad-editor",
     );
     expect(pad?.value).toBe("hello");
     expect(status()?.getAttribute("data-status")).toBe("empty");

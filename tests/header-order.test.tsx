@@ -6,6 +6,7 @@ import { FragmentLibrary } from "../src/library";
 import type FragmentsPlugin from "../src/main";
 import type { FragmentsView } from "../src/view";
 import { createTestVault } from "./vault";
+import { accessibleName } from "./accessible-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,7 +43,7 @@ describe("editor header order", () => {
     });
     const header = viewEl.querySelector(".fragments-editor-header") as HTMLElement;
     const order = [...header.querySelectorAll("input, button")].map(
-      (control) => control.getAttribute("aria-label") ?? control.textContent,
+      (control) => accessibleName(control) ?? control.textContent,
     );
     expect(order.slice(0, 4)).toEqual([
       "Search all fragments by title or tag",

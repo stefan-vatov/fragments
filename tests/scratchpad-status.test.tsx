@@ -49,7 +49,7 @@ describe("a fresh scratchpad", () => {
     expect(status?.textContent).toBe("Not saved yet");
     expect(files.has(library.scratchpadPath())).toBe(false);
 
-    const pad = viewEl.querySelector<HTMLTextAreaElement>('textarea[aria-label="Scratchpad text"]');
+    const pad = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-scratchpad-editor");
     await act(async () => {
       (pad as HTMLTextAreaElement).focus();
       type(pad as HTMLTextAreaElement, "first notes");

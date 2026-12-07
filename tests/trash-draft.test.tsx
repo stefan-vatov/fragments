@@ -58,7 +58,7 @@ describe("trashing a fragment with unsaved edits", () => {
     const confirm = window.confirm;
     window.confirm = () => true;
     try {
-      const trash = host.querySelector<HTMLButtonElement>('button[title="Move to trash"]');
+      const trash = host.querySelector<HTMLButtonElement>('button[aria-label="Move to trash"]');
       expect(trash).not.toBeNull();
       await act(async () => {
         trash?.click();

@@ -51,9 +51,7 @@ describe("syntax highlighting", () => {
     });
     highlight.mockClear();
 
-    const editor = viewEl.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Fragment text"]',
-    );
+    const editor = viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-editor");
     expect(editor).not.toBeNull();
     await act(async () => {
       type(editor as HTMLTextAreaElement, "const a = 12;");
