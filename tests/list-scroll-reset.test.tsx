@@ -119,4 +119,17 @@ describe("the fragment list", () => {
     expect(inView(viewport, 0)).toBe(true);
     await act(async () => root.unmount());
   });
+
+  it("renders a viewport of rows above and below the visible window", async () => {
+    const { root, viewport, scroll } = await mount();
+    // Index 15 is the first visible row; 600 px holds seven rows.
+    await scroll(15 * ROW);
+    // The open row (index 0) is always rendered; leave it out.
+    const positions = [...viewport.querySelectorAll(".fragments-result:not(.is-selected)")].map(
+      (node) => Number(node.getAttribute("aria-posinset")),
+    );
+    expect(Math.min(...positions)).toBe(15 - 7 + 1);
+    expect(Math.max(...positions)).toBe(22 + 7);
+    await act(async () => root.unmount());
+  });
 });

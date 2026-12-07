@@ -966,8 +966,11 @@ function VirtualList({
   }, [items.length, height, rowHeight]);
   // Clamp the window for the render that happens before the reset effect runs.
   const offset = Math.min(scrollTop, Math.max(0, items.length * rowHeight - height));
-  const start = Math.max(0, Math.floor(offset / rowHeight) - 4);
-  const end = Math.min(items.length, Math.ceil((offset + height) / rowHeight) + 4);
+  // A viewport of rows on each side: a fast wheel or a scrollbar drag lands
+  // on rows that are already there instead of a blank frame.
+  const overscan = Math.max(4, Math.ceil(height / rowHeight));
+  const start = Math.max(0, Math.floor(offset / rowHeight) - overscan);
+  const end = Math.min(items.length, Math.ceil((offset + height) / rowHeight) + overscan);
   // One row is always in the tab order: the selected one, else the first shown.
   const tabStop = selectedIndex >= 0 ? selectedIndex : start;
   const rowAt = (path: string): HTMLButtonElement | null | undefined =>
@@ -1019,7 +1022,11 @@ function VirtualList({
       role="listbox"
       aria-labelledby={labelId("results")}
       tabIndex={-1}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onScroll={(event) => {
+        // Render the new window in this frame, not the next one.
+        const top = event.currentTarget.scrollTop;
+        flushSync(() => setScrollTop(top));
+      }}
       onFocus={(event) => {
         // The scroller itself is not a stop: hand focus to a row the user can
         // see, without scrolling the list under the pointer.
