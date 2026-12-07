@@ -1235,6 +1235,8 @@
     min-height: 32px;
   }
 }
+/* Single-pane layout. SINGLE_PANE_MAX_WIDTH in src/app.tsx sets data-narrow at
+   the same inclusive width; keep them equal. */
 @media (max-width: 800px) {
   .fragments-app {
     display: block;

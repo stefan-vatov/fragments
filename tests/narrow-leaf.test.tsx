@@ -60,6 +60,19 @@ describe("a narrow leaf in a wide window", () => {
       await tick();
     });
     expect(classNames()).toBeNull();
+
+    // The single-pane CSS starts at 800 px inclusive (max-width: 800px); the
+    // flag must agree at exactly that width, and not one pixel above it.
+    await act(async () => {
+      observer?.([{ contentRect: { width: 800 } }]);
+      await tick();
+    });
+    expect(classNames()).toBe("true");
+    await act(async () => {
+      observer?.([{ contentRect: { width: 801 } }]);
+      await tick();
+    });
+    expect(classNames()).toBeNull();
     await act(async () => root.unmount());
   });
 });

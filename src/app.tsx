@@ -1648,13 +1648,18 @@ function useAppContext(): Controller {
   );
 }
 
+// The widest leaf that shows one pane at a time. styles.css uses the same value
+// (`@media (max-width: 800px)`); keep the two equal, or focus handling and the
+// visible layout disagree at the boundary.
+const SINGLE_PANE_MAX_WIDTH = 800;
+
 // The pane layout follows the leaf's own width: a Fragments tab in a narrow
 // sidebar must collapse even when the window is wide.
 function useNarrowLayout(view: FragmentsView): boolean {
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const node = view.containerEl;
-    const update = (width: number): void => setNarrow(width > 0 && width < 800);
+    const update = (width: number): void => setNarrow(width > 0 && width <= SINGLE_PANE_MAX_WIDTH);
     update(node.clientWidth);
     const observer = new (observerFor(node))((entries) => {
       const entry = entries[0];
