@@ -782,15 +782,16 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* A matched term in a search result: an accent tint behind full-strength
-   text, which keeps 4.5:1 where muted text on the tint would not, even in a
-   tag pill on the selected row. Obsidian's own highlight colours are
-   replaced. */
+/* A matched term in a search result: an accent tint behind text pushed past
+   the theme's normal text, away from the page (toward white in dark themes,
+   black in light ones). A pale accent's tint stacks with the selected or
+   hovered row and a tag pill, and normal text there can fall under 4.5:1.
+   Obsidian's own highlight colours are replaced. */
 .fragments-app mark.fragments-hit {
   padding: 0;
   border-radius: 2px;
   background: color-mix(in srgb, var(--frag-accent) 16%, transparent);
-  color: var(--frag-text);
+  color: oklch(from var(--frag-text) calc(l * 2 - 0.5) c h);
 }
 .fragments-result-meta {
   display: flex;
