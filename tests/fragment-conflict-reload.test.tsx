@@ -203,6 +203,7 @@ describe("an external-edit conflict on a fragment", () => {
       ui.row("Other")?.click();
     });
     await wait(40);
+    expect(ui.notice()?.textContent).toContain("EACCES");
     ui.vault.vault.process = process;
     ui.changeOnDisk("edited while away\n");
     const entry = ui.vault.files.get("Fragments/Note.md");
@@ -218,6 +219,8 @@ describe("an external-edit conflict on a fragment", () => {
     expect(ui.editor()?.value).toBe("unsaved draft");
     await wait(1_000);
     expect(ui.banner()).not.toBeNull();
+    // The banner supersedes the earlier permission error, which no longer applies.
+    expect(ui.notice()).toBeNull();
     expect(ui.disk()).toBe(`${header}edited while away\n`);
     await act(async () => ui.root.unmount());
   });

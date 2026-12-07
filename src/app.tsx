@@ -130,6 +130,18 @@ const errorNotice = (error: Error): void => {
 const withdrawNotice = (message: string): void => {
   for (const sink of errorSinks) sink((current) => (current === message ? null : current));
 };
+// The alert raised by the last failed fragment save. When that draft then hits
+// an external-edit conflict, the banner explains why it is not on disk and the
+// older failure (a permission error, say) is stale.
+let saveFailure: string | null = null;
+const saveFailureNotice = (error: Error): void => {
+  saveFailure = error.message;
+  errorNotice(error);
+};
+const withdrawSaveFailure = (): void => {
+  if (saveFailure !== null) withdrawNotice(saveFailure);
+  saveFailure = null;
+};
 
 // A rename, move or trash refused by an external-edit conflict: the conflict
 // banner already explains it and offers the way out, so only other failures
@@ -267,7 +279,7 @@ function useFlushOnLeave(
               conflicted: conflictedSave,
             });
             // A conflict is explained by the banner when the note is reopened.
-            if (!conflictedSave) errorNotice(error);
+            if (!conflictedSave) saveFailureNotice(error);
           });
     },
     [owner, library, saved, pendingDraft, failedDrafts, setRecovered],
@@ -307,6 +319,9 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   const dirty = ready && buffer.dirty;
   const conflicted = conflict !== null && conflict === owner;
   const saveAttempt = failures?.owner === owner ? failures.count : 0;
+  useEffect(() => {
+    if (conflicted) withdrawSaveFailure();
+  }, [conflicted]);
 
   const saved = useCallback((writing: PendingDraft): void => {
     failedDrafts.current.delete(writing.path);
@@ -420,7 +435,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
             if (pendingDraft.current === writing) setConflict(owner);
             return;
           }
-          errorNotice(error);
+          saveFailureNotice(error);
           // Capped so a persistent failure does not loop forever.
           setFailures((current) => {
             const count = current?.owner === owner ? current.count : 0;
@@ -462,7 +477,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
           setRecovered({ path: failed.path, text: failed.text });
           return;
         }
-        if (!conflictedSave) errorNotice(error as Error);
+        if (!conflictedSave) saveFailureNotice(error as Error);
       }
     },
     [owner, conflicted, library, saved],
