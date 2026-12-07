@@ -2124,15 +2124,33 @@ function GlobalSearch() {
         ?.scrollIntoView({ block: "nearest" });
   }, [active, open, query]);
 
+  // The opened fragment's text, where Enter and the last Escape hand focus.
+  const fragmentText = (): HTMLElement | null =>
+    view.containerEl.querySelector<HTMLElement>('[aria-label="Fragment text"]');
   const select = (path: string): void => {
     chooseGlobal(path);
     setQuery("");
     setOpen(false);
-    input.current?.blur();
+    // Preview has no text field; the search keeps focus there.
+    focusFirst(fragmentText);
   };
 
   return (
-    <div className="fragments-global-search" ref={root}>
+    <div
+      className="fragments-global-search"
+      ref={root}
+      onBlur={(event) => {
+        // Leaving without a pick drops the query, so refocusing the field
+        // does not reopen stale results. A blur from switching windows keeps
+        // it, and so does moving within the search (its clear button).
+        // (`instanceof Node` is false for a popout's nodes.)
+        const next = event.relatedTarget as Node | null;
+        const kept = next
+          ? root.current?.contains(next)
+          : !view.containerEl.ownerDocument.hasFocus();
+        if (!kept) setQuery("");
+      }}
+    >
       <Search size={15} aria-hidden="true" />
       <input
         dir="auto"
@@ -2170,9 +2188,11 @@ function GlobalSearch() {
             event.preventDefault();
             select(results[active].path);
           } else if (event.key === "Escape") {
+            // Combobox Escape: close the list, then clear the query, then leave.
             event.stopPropagation();
-            setOpen(false);
-            input.current?.blur();
+            if (open && query.trim()) setOpen(false);
+            else if (query) setQuery("");
+            else if (!focusFirst(fragmentText)) input.current?.blur();
           }
         }}
         placeholder="Search titles and tags…"
