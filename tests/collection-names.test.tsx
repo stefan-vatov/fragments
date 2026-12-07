@@ -63,9 +63,10 @@ describe("collection names", () => {
   it("reports characters and device names Windows refuses instead of renaming them", async () => {
     const { fragmentLibrary } = await library();
 
-    await expect(fragmentLibrary.createCollection("Notes: draft?")).rejects.toThrow(
-      'Collection names can’t contain \\ : * ? " < > |',
-    );
+    // Every refusal is a sentence that ends with a full stop.
+    await expect(fragmentLibrary.createCollection("Notes: draft?")).rejects.toMatchObject({
+      message: 'Collection names can’t contain \\ : * ? " < > |.',
+    });
     await expect(fragmentLibrary.createCollection("con")).rejects.toThrow(
       "“con” is reserved on Windows.",
     );

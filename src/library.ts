@@ -115,7 +115,7 @@ const FOLDER_CHARACTERS = /[\\:*?"<>|]/;
 
 const checkSegment = (segment: string): Result.Result<string, Error> => {
   if (FOLDER_CHARACTERS.test(segment))
-    return Result.fail(new Error('Collection names can’t contain \\ : * ? " < > |'));
+    return Result.fail(new Error('Collection names can’t contain \\ : * ? " < > |.'));
   // Windows reserves device names with or without an extension ("con.txt").
   if (RESERVED_NAMES.has((segment.split(".")[0] ?? "").toLowerCase()))
     return Result.fail(new Error(`“${segment}” is reserved on Windows.`));
