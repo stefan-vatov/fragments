@@ -20,7 +20,7 @@ const note = (title: string, body: string) =>
 const tick = (ms = 30): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("a failed draft for a replaced file", () => {
-  it("does not offer the old draft for a re-created fragment", async () => {
+  it("keeps the old draft as a conflict with the re-created fragment", async () => {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
     document.body.replaceChildren();
     const vault = createTestVault();
@@ -82,7 +82,25 @@ describe("a failed draft for a replaced file", () => {
       row("Alpha")?.click();
       await tick(50);
     });
-    expect(editor()?.value).toContain("New body");
+    // The draft is neither dropped silently nor written over the new file: it
+    // returns behind the conflict banner until the user chooses a version.
+    expect(editor()?.value).toBe("Draft text");
+    expect(viewEl.querySelector(".fragments-conflict")?.textContent).toContain(
+      "This note changed outside Fragments.",
+    );
+    await act(async () => {
+      await tick(900);
+    });
+    expect(vault.files.get("Fragments/A.md")?.text).toContain("New body");
+    const load = [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Load file version",
+    );
+    await act(async () => {
+      load?.click();
+      await tick(50);
+    });
+    expect(editor()?.value).toBe("New body\n");
+    expect(viewEl.querySelector(".fragments-conflict")).toBeNull();
     await act(async () => root.unmount());
   });
 });

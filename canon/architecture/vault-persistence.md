@@ -10,6 +10,8 @@ validation:
   - tests/stale-read.test.tsx
   - tests/external-rename-draft.test.tsx
   - tests/fragment-conflict-reload.test.tsx
+  - tests/failed-draft-replacement.test.tsx
+  - tests/deleted-draft-recovery.test.tsx
   - tests/scratchpad-conflict.test.tsx
   - tests/scratchpad-external.test.tsx
   - tests/scratchpad-reload.test.tsx
@@ -57,10 +59,14 @@ place, without timing out, until the user chooses. While the conflict stands,
 automatic saves stop, the save control does not offer a write, and operations
 that must persist the draft first (rename, move, trash) are refused instead of
 overwriting the file. Leaving the note and returning keeps both the draft and
-the conflict; returning never adopts the file silently. Copying the draft out
-is offered beside an explicit "Load file version", which discards the draft
-and adopts the file as it is on disk once queued saves for that note have
-settled. Saves resume against the adopted file.
+the conflict; returning never adopts the file silently. A draft whose save
+failed or conflicted, and whose file was then deleted and re-created at the
+same path, returns as such a conflict: it is neither dropped silently nor
+written over the new file. A delete without re-creation while the note is
+open keeps the deleted fragment's draft in the recovery block. Copying the
+draft out is offered beside an explicit "Load file version", which discards
+the draft and adopts the file as it is on disk once queued saves for that note
+have settled. Saves resume against the adopted file.
 
 A local rename retains the selected file and typed title while metadata writes
 settle. External renames within the configured library retain the open editor

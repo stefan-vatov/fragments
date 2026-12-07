@@ -491,27 +491,25 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     // file, and let the autosave effect retry the write.
     const failed = failedDrafts.current.get(owner.path);
     if (failed) {
+      // The path may now hold a different file (deleted and re-created). The
+      // draft is neither dropped silently nor written over the new file: it
+      // returns as a conflict, so the user copies it out or loads the file.
+      // An edit while away keeps the file, so the draft returns and its next
+      // save meets the conflict instead of the file being adopted silently.
       const file = library.fileAt(owner.path);
-      if (failed.file && file && failed.file !== file) {
-        // The path now holds a different file (deleted and re-created): the old
-        // draft must not be offered as that fragment's content. An edit while
-        // away keeps the file, so the draft returns and its next save meets the
-        // conflict instead of the file being adopted silently.
-        failedDrafts.current.delete(owner.path);
-      } else {
-        owner.edits += 1;
-        pendingDraft.current = {
-          owner,
-          path: owner.path,
-          text: failed.text,
-          expected: failed.expected,
-        };
-        setBuffer({ owner, body: failed.expected, draft: failed.text, dirty: true });
-        // Returning to a conflicted note keeps its draft and its way out.
-        if (failed.conflicted) setConflict(owner);
-        setReadFailed(false);
-        return undefined;
-      }
+      const replaced = failed.file !== undefined && file !== undefined && failed.file !== file;
+      owner.edits += 1;
+      pendingDraft.current = {
+        owner,
+        path: owner.path,
+        text: failed.text,
+        expected: failed.expected,
+      };
+      setBuffer({ owner, body: failed.expected, draft: failed.text, dirty: true });
+      // Returning to a conflicted note keeps its draft and its way out.
+      if (failed.conflicted || replaced) setConflict(owner);
+      setReadFailed(false);
+      return undefined;
     }
     // The index pass already read the body we just wrote (or a star/tag edit
     // left it untouched); reading it back would only churn the buffer and

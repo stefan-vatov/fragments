@@ -201,6 +201,43 @@ describe("an external-edit conflict on a fragment", () => {
     await act(async () => ui.root.unmount());
   });
 
+  it("keeps a conflicted draft when its file is deleted and re-created while away", async () => {
+    const ui = await mount();
+    await ui.type("my draft");
+    ui.changeOnDisk("external A\n");
+    await wait(900);
+    expect(ui.banner()).not.toBeNull();
+
+    await act(async () => {
+      ui.row("Other")?.click();
+    });
+    await wait(40);
+    await act(async () => {
+      ui.vault.files.delete("Fragments/Note.md");
+      ui.library.remove("Fragments/Note.md");
+      const replacement = ui.vault.addFile("Fragments/Note.md", `${header}re-created\n`);
+      await ui.library.refresh(replacement);
+    });
+    await wait(40);
+
+    await act(async () => {
+      ui.row("Note")?.click();
+    });
+    await wait(40);
+    expect(ui.editor()?.value).toBe("my draft");
+    expect(ui.banner()).not.toBeNull();
+    expect(ui.footer()).toContain("not saved");
+    await wait(1_000);
+    expect(ui.disk()).toBe(`${header}re-created\n`);
+    await act(async () => {
+      ui.button("Load file version")?.click();
+    });
+    await wait(20);
+    expect(ui.editor()?.value).toBe("re-created\n");
+    expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
+
   it("keeps a failed draft when the file is edited while the user is away", async () => {
     const ui = await mount();
     const process = ui.vault.vault.process;
