@@ -1,0 +1,49 @@
+// One-line row previews. Fragments are mostly code, so only Markdown syntax that
+// cannot be code is removed: a lone `*`, `_`, `~`, `#`, `[`, `<` or `>` stays.
+
+const PREVIEW_LENGTH = 140;
+
+const FENCE = /^\s*(```|~~~)/;
+// Element names that read as markup, never as a generic (`<T>`, `Vec<u8>`).
+const HTML_TAGS =
+  "a|abbr|b|blockquote|br|code|dd|del|details|div|dl|dt|em|figcaption|figure|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|picture|pre|s|section|small|source|span|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|tr|u|ul|video";
+const HTML_TAG = new RegExp(`</?(?:${HTML_TAGS})(?=[\\s>/])[^>]*>`, "g");
+const LINK = /!?\[([^\]]*)\]\([^)]*\)/g;
+// A paired marker around text that touches it on both sides, as Markdown
+// requires: `**bold**`, `~~gone~~`, `` `code` ``, but not `a ** 2`.
+const PAIRED = /(\*\*|~~|`)(?=\S)(.+?)(?<=\S)\1/g;
+// Single `*` or `_` emphasis must stand apart from word characters, so
+// `snake_case`, `*.log` and `a * b` stay. `__dunder__` names stay too.
+const SINGLE = /(^|[^\w*])([*_])(?=[^\s*_])([^*_]*?[^\s*_])\2(?![\w*])/g;
+const STRONG_UNDERSCORE = /(^|\W)__(?=\S)([^_]*?\s[^_]*?)(?<=\S)__(?!\w)/g;
+const LINE_PREFIX = /^\s*(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/;
+
+const proseLine = (line: string): string => {
+  let text = line;
+  // Quotes can nest and wrap list items: `> - [x] done`.
+  for (let previous = ""; previous !== text;) {
+    previous = text;
+    text = text.replace(LINE_PREFIX, "");
+  }
+  return text
+    .replace(LINK, "$1")
+    .replace(HTML_TAG, " ")
+    .replace(PAIRED, "$2")
+    .replace(STRONG_UNDERSCORE, "$1$2")
+    .replace(SINGLE, "$1$3");
+};
+
+/** The text shown under a fragment's title in the list. */
+export const plainPreview = (body: string): string => {
+  const kept: string[] = [];
+  let fenced = false;
+  for (const line of body.split(/\r?\n/)) {
+    if (FENCE.test(line)) {
+      // The fence line carries only the marker and a language name.
+      fenced = !fenced;
+      continue;
+    }
+    kept.push(fenced ? line : proseLine(line));
+  }
+  return kept.join(" ").replace(/\s+/g, " ").trim().slice(0, PREVIEW_LENGTH);
+};

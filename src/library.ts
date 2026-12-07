@@ -7,6 +7,7 @@ import {
   type App,
   type TAbstractFile,
 } from "obsidian";
+import { plainPreview } from "./preview";
 
 export interface Fragment {
   path: string;
@@ -65,19 +66,6 @@ const bodyOf = (source: string): string => {
   return info.exists ? source.slice(info.contentStart).replace(/^\r?\n/, "") : source;
 };
 const utf8Length = (value: string): number => new TextEncoder().encode(value).length;
-const plainPreview = (body: string): string =>
-  body
-    // Keep the label, drop the link/image target.
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    // Raw HTML tags read as noise in a one-line preview; leave a word break.
-    .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
-    // Leading list and quote markers, per line.
-    .replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+/gm, "")
-    // Remaining heading, emphasis, code and strikethrough marks.
-    .replace(/[#*_`>[\]~]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 140);
 const run = async <A>(operation: () => Promise<A>): Promise<A> => {
   const result = await Effect.runPromise(
     Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })),
