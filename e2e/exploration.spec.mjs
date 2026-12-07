@@ -52,7 +52,7 @@ test("deleting the file externally keeps the draft and offers recovery", async (
     const file = app.vault.getAbstractFileByPath(path);
     if (file) await app.vault.delete(file);
   }, path);
-  await expect(app.getByText(/deleted snippet.s unsaved draft was kept/i)).toBeVisible();
+  await expect(app.getByText(/unsaved draft of the deleted snippet .* was kept/i)).toBeVisible();
   await expect(app.getByRole("button", { name: "Copy draft", exact: true })).toBeVisible();
   await expect
     .poll(() =>
@@ -543,7 +543,7 @@ test("a dirty draft in another window survives a trash there", async ({ app, ses
             .locator("body")
             .innerText()
             .catch(() => "");
-          if (/deleted snippet.s unsaved draft was kept/i.test(text)) return true;
+          if (/unsaved draft of the deleted snippet .* was kept/i.test(text)) return true;
         }
         return false;
       })

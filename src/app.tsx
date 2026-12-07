@@ -534,7 +534,13 @@ function useRecoveries(
   // otherwise stay out of reach: offer it in the recovery block. The draft is
   // still kept for the note, so an external re-creation returns it as a
   // conflict, until the user dismisses it.
+  // The titles of notes that may leave a draft behind, read while their files
+  // exist, so the block can name a draft's note after the file is gone.
+  const titles = useRef(new Map<string, string>());
   useEffect(() => {
+    for (const entry of library.entries())
+      if (entry.path === owner.path || failedDrafts.current.has(entry.path))
+        titles.current.set(entry.path, entry.title);
     for (const [path, failed] of failedDrafts.current)
       if (path !== owner.path && library.fileStamp(path) === undefined)
         setRecoveries((current) =>
@@ -581,8 +587,20 @@ function useRecoveries(
     [setRecovered],
   );
 
+  // The block shows the oldest draft and how many are queued behind it.
+  const recovered = useMemo(() => {
+    const first = recoveries[0];
+    if (!first) return null;
+    const fileName = (first.path.split("/").pop() ?? first.path).replace(/\.md$/i, "");
+    return {
+      ...first,
+      title: titles.current.get(first.path) ?? fileName,
+      queued: recoveries.length,
+    };
+  }, [recoveries]);
+
   return {
-    recovered: recoveries[0] ?? null,
+    recovered,
     keepDeleted,
     dropRecovered,
     dismissRecovered,
@@ -4255,7 +4273,7 @@ function EditorPane() {
         aria-busy={creating}
       >
         <EditorToolbar scratchOpen={scratchOpen} toggleScratchpad={toggleScratchpad} />
-        {recovered && <RecoveredDraft text={recovered.text} onDismiss={dismissRecovered} />}
+        {recovered && <RecoveredDraft draft={recovered} onDismiss={dismissRecovered} />}
         {selectedItem ? (
           <>
             <div className={`fragments-editor-workspace ${scratchOpen ? "has-scratchpad" : ""}`}>
@@ -4444,13 +4462,27 @@ function EditorBanners() {
 
 // A draft whose file disappeared stays on screen until the user copies it out
 // or dismisses it, instead of vanishing with the deleted fragment.
-function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+// The block can stand above an unrelated note, so it names the snippet the
+// draft came from (its last known title) and, with more queued,
+// which one this is. The status text changes with each draft, so a screen
+// reader is told when the next one shows.
+function RecoveredDraft({
+  draft,
+  onDismiss,
+}: {
+  draft: Recovered & { title: string; queued: number };
+  onDismiss: () => void;
+}) {
   const labelId = useLabelId();
   const { copyText } = useAppContext();
   const [copied, flagCopied] = useTransientFlag(1200);
+  const { text, title, queued } = draft;
   return (
     <div className="fragments-recovered">
-      <p role="status">A deleted snippet’s unsaved draft was kept.</p>
+      <p role="status" aria-atomic="true">
+        The unsaved draft of the deleted snippet <strong dir="auto">“{title}”</strong> was kept.
+        {queued > 1 && ` Draft 1 of ${queued}.`}
+      </p>
       <textarea
         className="fragments-recovered-text"
         aria-labelledby={labelId("recovered")}
