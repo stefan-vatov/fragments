@@ -63,11 +63,16 @@ describe("syntax highlighting", () => {
     });
     // Nothing yet: two keystrokes in a row must not tokenise twice.
     expect(highlight).not.toHaveBeenCalled();
+    // The textarea text is transparent, so the overlay must already show what
+    // was typed; only the colouring waits for the pause.
+    const code = viewEl.querySelector(".fragments-highlight-editor code");
+    expect(code?.textContent).toBe("const a = 123;\n");
 
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
     });
     expect(highlight).toHaveBeenCalledTimes(1);
+    expect(code?.textContent).toBe("const a = 123;\n");
     highlight.mockRestore();
     await act(async () => root.unmount());
   });

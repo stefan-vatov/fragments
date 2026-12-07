@@ -42,6 +42,7 @@ import type { Fragment, FragmentLibrary } from "./library";
 import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
 import { indexFragments, matchScore, searchFragments, type SearchScope } from "./search";
+import { paintText } from "./overlay";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -478,11 +479,13 @@ function Preview({
 }
 
 function HighlightedEditor({
+  path,
   body,
   language,
   readOnly,
   onChange,
 }: {
+  path: string;
   body: string;
   language: string;
   readOnly: boolean;
@@ -490,20 +493,41 @@ function HighlightedEditor({
 }) {
   const pre = useRef<HTMLPreElement>(null);
   const code = useRef<HTMLElement>(null);
-  useEffect(() => {
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  // What the overlay last showed in full colour; a different fragment, grammar
+  // or load state is a new picture, not an edit of the old one.
+  const painted = useRef<string | null>(null);
+  const syncScroll = useCallback((): void => {
+    if (!pre.current || !textarea.current) return;
+    pre.current.scrollTop = textarea.current.scrollTop;
+    pre.current.scrollLeft = textarea.current.scrollLeft;
+  }, []);
+  useLayoutEffect(() => {
     const element = code.current;
     if (!element) return undefined;
-    // Re-tokenising a large body on every keystroke makes typing lag; paint
+    // The textarea text is transparent: the overlay is the only visible copy, so
+    // it must match before the browser paints. The trailing newline gives the
+    // overlay the same last empty line the textarea shows after Enter.
+    const source = `${body}\n`;
+    const identity = JSON.stringify([path, language, readOnly]);
+    if (painted.current !== identity) {
+      painted.current = identity;
+      highlightCode(element, source, language);
+      return undefined;
+    }
+    paintText(element, source);
+    // Re-tokenising a large body on every keystroke makes typing lag; recolour
     // shortly after the last change instead.
-    const timer = window.setTimeout(() => highlightCode(element, body, language), 100);
+    const timer = window.setTimeout(() => highlightCode(element, source, language), 100);
     return () => window.clearTimeout(timer);
-  }, [body, language]);
+  }, [path, body, language, readOnly]);
   return (
     <div className="fragments-highlight-editor">
       <pre ref={pre} aria-hidden="true">
         <code ref={code} />
       </pre>
       <textarea
+        ref={textarea}
         dir="auto"
         className="fragments-editor"
         aria-label="Fragment text"
@@ -511,12 +535,7 @@ function HighlightedEditor({
         value={body}
         readOnly={readOnly}
         onChange={(event) => onChange(event.target.value)}
-        onScroll={(event) => {
-          if (pre.current) {
-            pre.current.scrollTop = event.currentTarget.scrollTop;
-            pre.current.scrollLeft = event.currentTarget.scrollLeft;
-          }
-        }}
+        onScroll={syncScroll}
         placeholder={readOnly ? "Loading fragment…" : "Write your fragment…"}
       />
     </div>
@@ -2348,6 +2367,7 @@ function EditorPane() {
                 )}
                 {mode === "edit" ? (
                   <HighlightedEditor
+                    path={selectedItem.path}
                     body={draft}
                     language={selectedItem.language}
                     readOnly={!draftReady}
