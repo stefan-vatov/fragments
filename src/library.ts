@@ -828,7 +828,7 @@ export class FragmentLibrary {
       const item = this.fragments.get(path);
       if (!item) return;
       const body = this.bodyIndex.get(path) ?? "";
-      item.preview = plainPreview(body);
+      item.preview = plainPreview(body, item.language);
       item.searchText =
         `${item.title} ${item.collection} ${item.tags.join(" ")} ${body}`.toLowerCase();
       return;
@@ -851,7 +851,7 @@ export class FragmentLibrary {
               this.bodyStamps.set(file.path, stamp);
               this.failedIndex.delete(path);
               this.retryCounts.delete(path);
-              item.preview = plainPreview(body);
+              item.preview = plainPreview(body, item.language);
               item.searchText =
                 `${item.title} ${item.collection} ${item.tags.join(" ")} ${body}`.toLowerCase();
             },

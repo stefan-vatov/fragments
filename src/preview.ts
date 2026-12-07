@@ -1,5 +1,6 @@
-// One-line row previews. Fragments are mostly code, so only Markdown syntax that
-// cannot be code is removed: a lone `*`, `_`, `~`, `#`, `[`, `<` or `>` stays.
+// One-line row previews. Only a markdown fragment loses Markdown syntax, and
+// only syntax that cannot be code: a lone `*`, `_`, `~`, `#`, `[`, `<` or `>`
+// stays. Every other language keeps its characters as written.
 
 const FENCE = /^\s*(```|~~~)/;
 // Element names that read as markup, never as a generic (`<T>`, `Vec<u8>`).
@@ -31,8 +32,19 @@ const proseLine = (line: string): string => {
     .replace(SINGLE, "$1$3");
 };
 
-/** A fragment's plain text, on one line; a list row shows part of it. */
-export const plainPreview = (body: string): string => {
+// The language id, label and alias of Markdown, as a fragment's frontmatter
+// may spell it.
+const isMarkdown = (language: string): boolean =>
+  ["markdown", "md"].includes(language.trim().toLowerCase());
+
+const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/**
+ * A fragment's text on one line, whitespace collapsed; a list row shows part
+ * of it. Markdown prose syntax is removed for a markdown fragment only.
+ */
+export const plainPreview = (body: string, language: string): string => {
+  if (!isMarkdown(language)) return collapse(body);
   const kept: string[] = [];
   let fenced = false;
   for (const line of body.split(/\r?\n/)) {
@@ -43,5 +55,5 @@ export const plainPreview = (body: string): string => {
     }
     kept.push(fenced ? line : proseLine(line));
   }
-  return kept.join(" ").replace(/\s+/g, " ").trim();
+  return collapse(kept.join(" "));
 };

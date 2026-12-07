@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 import { FragmentLibrary } from "../src/library";
 import { createTestVault } from "./vault";
 
-const bodyNote = (body: string): string =>
-  `---\ntitle: Note\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\n${body}\n`;
+const bodyNote = (body: string, language: string): string =>
+  `---\ntitle: Note\ntags: []\nstarred: false\nlanguage: "${language}"\n---\n\n${body}\n`;
 
-const preview = async (body: string): Promise<string> => {
+const preview = async (body: string, language = "markdown"): Promise<string> => {
   const { app, addFile } = createTestVault();
-  addFile("Fragments/Note.md", bodyNote(body), 1_000);
+  addFile("Fragments/Note.md", bodyNote(body, language), 1_000);
   const library = new FragmentLibrary(app, { folder: "Fragments" });
   await library.load();
   return library.entries()[0]?.preview ?? "";
 };
 
-describe("list previews", () => {
+describe("list previews of markdown fragments", () => {
   it("keeps a link label without leaking its target", async () => {
     expect(await preview("see [docs](https://example.com/a)")).toBe("see docs");
   });
@@ -37,5 +37,29 @@ describe("list previews", () => {
   it("still collapses whitespace and keeps the whole text for the row to window", async () => {
     const text = await preview(`${"word  \n".repeat(60)}tail`);
     expect(text).toBe(`${"word ".repeat(60)}tail`);
+  });
+});
+
+describe("list previews of other languages", () => {
+  it("keeps code and plain text verbatim, whitespace collapsed", async () => {
+    expect(await preview('<div class="card"><h1>Title</h1></div>', "html")).toBe(
+      '<div class="card"><h1>Title</h1></div>',
+    );
+    expect(await preview("echo `date` > log\n# comment", "bash")).toBe(
+      "echo `date` > log # comment",
+    );
+    expect(await preview("**stars**   and [a](b)", "plaintext")).toBe("**stars** and [a](b)");
+  });
+
+  it("re-derives the preview when the language changes", async () => {
+    const { app, addFile, files } = createTestVault();
+    const file = addFile("Fragments/Note.md", bodyNote("**bold**", "plaintext"), 1_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    expect(library.entries()[0]?.preview).toBe("**bold**");
+    const entry = files.get("Fragments/Note.md");
+    if (entry) entry.text = bodyNote("**bold**", "markdown");
+    await library.refresh(file);
+    expect(library.entries()[0]?.preview).toBe("bold");
   });
 });

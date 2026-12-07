@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plainPreview } from "../src/preview";
 
-describe("row preview text", () => {
+describe("row preview text for markdown fragments", () => {
   it.each([
     ["git reset HEAD~1", "git reset HEAD~1"],
     ["def __init__(self):", "def __init__(self):"],
@@ -15,40 +15,73 @@ describe("row preview text", () => {
     ["let v: Vec<u8> = Vec::new();", "let v: Vec<u8> = Vec::new();"],
     ["snake_case_name and a * b", "snake_case_name and a * b"],
   ])("keeps code characters: %s", (body, expected) => {
-    expect(plainPreview(body)).toBe(expected);
+    expect(plainPreview(body, "markdown")).toBe(expected);
   });
 
   it("drops fence lines and keeps fenced code verbatim", () => {
-    expect(plainPreview("```python\nprint(*args, **kwargs)\n```\nafter")).toBe(
+    expect(plainPreview("```python\nprint(*args, **kwargs)\n```\nafter", "markdown")).toBe(
       "print(*args, **kwargs) after",
     );
-    expect(plainPreview("~~~\n# not a heading\n~~~")).toBe("# not a heading");
+    expect(plainPreview("~~~\n# not a heading\n~~~", "markdown")).toBe("# not a heading");
   });
 
   it("strips Markdown prose syntax", () => {
-    expect(plainPreview("# Title\n## Sub")).toBe("Title Sub");
-    expect(plainPreview("**bold**, __strong words__ and `code`")).toBe(
+    expect(plainPreview("# Title\n## Sub", "markdown")).toBe("Title Sub");
+    expect(plainPreview("**bold**, __strong words__ and `code`", "markdown")).toBe(
       "bold, strong words and code",
     );
-    expect(plainPreview("**bold** and ~~gone~~ and _italic_")).toBe("bold and gone and italic");
-    expect(plainPreview("- [x] 🚀 ship\n- [ ] test\n1. first")).toBe("🚀 ship test first");
-    expect(plainPreview("> - quoted item")).toBe("quoted item");
+    expect(plainPreview("**bold** and ~~gone~~ and _italic_", "markdown")).toBe(
+      "bold and gone and italic",
+    );
+    expect(plainPreview("- [x] 🚀 ship\n- [ ] test\n1. first", "markdown")).toBe(
+      "🚀 ship test first",
+    );
+    expect(plainPreview("> - quoted item", "markdown")).toBe("quoted item");
   });
 
   it("keeps link labels and image alt text without their targets", () => {
-    expect(plainPreview("see [docs](https://example.com/a) and ![diagram](d.png)")).toBe(
-      "see docs and diagram",
-    );
+    expect(
+      plainPreview("see [docs](https://example.com/a) and ![diagram](d.png)", "markdown"),
+    ).toBe("see docs and diagram");
   });
 
   it("removes real HTML tags only", () => {
-    expect(plainPreview('<div class="x">after<br>the break</div>')).toBe("after the break");
-    expect(plainPreview("<details><summary>More</summary>text</details>")).toBe("More text");
-    expect(plainPreview("Map<Key, Props> and <T>")).toBe("Map<Key, Props> and <T>");
+    expect(plainPreview('<div class="x">after<br>the break</div>', "markdown")).toBe(
+      "after the break",
+    );
+    expect(plainPreview("<details><summary>More</summary>text</details>", "markdown")).toBe(
+      "More text",
+    );
+    expect(plainPreview("Map<Key, Props> and <T>", "markdown")).toBe("Map<Key, Props> and <T>");
   });
 
   it("collapses whitespace and keeps the whole text for the row to window", () => {
-    const text = plainPreview(`word\n\n\tword ${"x".repeat(400)}`);
+    const text = plainPreview(`word\n\n\tword ${"x".repeat(400)}`, "markdown");
     expect(text).toBe(`word word ${"x".repeat(400)}`);
+  });
+});
+
+describe("row preview text for other languages", () => {
+  it.each([
+    ["html", '<div class="card"><h1>Title</h1><p>Body</p></div>'],
+    ["bash", "echo `date` > log"],
+    ["javascript", 'const re = "^_[a-z]+_$"; const s = "*x*"; // **not bold**'],
+    ["plaintext", "**literally stars** and [a](b)"],
+    ["python", "# a comment, not a heading"],
+    ["unknown-language", "- [x] stays"],
+  ])("keeps every character of %s verbatim", (language, body) => {
+    expect(plainPreview(body, language)).toBe(body);
+  });
+
+  it("keeps fence lines and collapses whitespace", () => {
+    expect(plainPreview("```js\n  const a = 1;\r\n\n\t```  ", "javascript")).toBe(
+      "```js const a = 1; ```",
+    );
+  });
+
+  it("reads the markdown language in any spelling", () => {
+    expect(plainPreview("**bold**", "Markdown")).toBe("bold");
+    expect(plainPreview("**bold**", " md ")).toBe("bold");
+    expect(plainPreview("**bold**", "markdownish")).toBe("**bold**");
   });
 });
