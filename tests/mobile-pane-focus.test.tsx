@@ -136,4 +136,74 @@ describe("mobile pane focus", () => {
     expect(editorPane()?.classList.contains("mobile-active")).toBe(true);
     await act(async () => root.unmount());
   });
+
+  it("toggles the navigation and steps back to the list on escape", async () => {
+    const { app, addFile } = createTestVault();
+    addFile("Fragments/Alpha.md", note("Alpha"), 2_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    Object.defineProperty(viewEl, "clientWidth", { value: 400, configurable: true });
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await tick();
+    });
+    const shown = (): string | undefined =>
+      ["sidebar", "list-pane", "editor-pane"].find((pane) =>
+        viewEl.querySelector(`.fragments-${pane}`)?.classList.contains("mobile-active"),
+      );
+    const toggle = viewEl.querySelector<HTMLButtonElement>(
+      'button[aria-label="Open navigation"]',
+    ) as HTMLButtonElement;
+    const escape = async (target: Element | null): Promise<void> => {
+      await act(async () => {
+        target?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        );
+        await tick();
+      });
+    };
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => {
+      toggle.click();
+      await tick();
+    });
+    expect(shown()).toBe("sidebar");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await act(async () => {
+      toggle.click();
+      await tick();
+    });
+    expect(shown()).toBe("list-pane");
+
+    await act(async () => {
+      toggle.click();
+      await tick();
+    });
+    await escape(document.activeElement);
+    expect(shown()).toBe("list-pane");
+
+    // In the editor, Escape in the text belongs to the text; elsewhere it is Back.
+    await act(async () => {
+      viewEl.querySelector<HTMLButtonElement>(".fragments-result")?.click();
+      await tick();
+    });
+    expect(shown()).toBe("editor-pane");
+    await escape(viewEl.querySelector("textarea.fragments-editor"));
+    expect(shown()).toBe("editor-pane");
+    await escape(viewEl.querySelector('button[aria-label="Copy fragment"]'));
+    expect(shown()).toBe("list-pane");
+    expect(document.activeElement).toBe(viewEl.querySelector(".fragments-result.is-selected"));
+    await act(async () => root.unmount());
+  });
 });

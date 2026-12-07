@@ -1700,6 +1700,11 @@ function usePaneFocus(pane: "nav" | "list" | "editor", view: FragmentsView, narr
   }, [pane, view, narrow]);
 }
 
+// Fields where Escape belongs to the text (cancelling an edit or a suggestion).
+const isTextEntry = (target: EventTarget): boolean =>
+  isElement(target) &&
+  (target.matches("input, textarea, select") || (target as HTMLElement).isContentEditable);
+
 export function AppShell(props: Props) {
   useSyncExternalStore(props.plugin.subscribeSettings, props.plugin.settingsSnapshot);
   const controller = useController(props);
@@ -1711,7 +1716,20 @@ export function AppShell(props: Props) {
   } as CSSProperties;
   return (
     <AppContext.Provider value={controller}>
-      <div className="fragments-app" style={style} data-narrow={narrow ? "true" : undefined}>
+      <div
+        className="fragments-app"
+        style={style}
+        data-narrow={narrow ? "true" : undefined}
+        onKeyDown={(event) => {
+          // Escape steps back to the list in a single-pane layout: from the
+          // navigation, and from the editor when it would not cancel typing.
+          const { mobilePane, dialog, setMobilePane } = controller;
+          if (event.key !== "Escape" || !narrow || dialog || event.defaultPrevented) return;
+          if (mobilePane === "list") return;
+          if (mobilePane === "editor" && isTextEntry(event.target)) return;
+          setMobilePane("list");
+        }}
+      >
         <MobileBar />
         <SidebarPane />
         <ListPane />
@@ -1731,11 +1749,15 @@ export function AppShell(props: Props) {
 }
 
 function MobileBar() {
-  const { setMobilePane, createFragment, view } = useAppContext();
+  const { mobilePane, setMobilePane, createFragment, view } = useAppContext();
   return (
     <>
       <div className="fragments-mobile-bar">
-        <button aria-label="Open navigation" onClick={() => setMobilePane("nav")}>
+        <button
+          aria-label="Open navigation"
+          aria-expanded={mobilePane === "nav"}
+          onClick={() => setMobilePane(mobilePane === "nav" ? "list" : "nav")}
+        >
           <Menu size={18} />
         </button>
         <span>FRAGMENTS</span>
