@@ -68,8 +68,13 @@ describe("Ctrl/Cmd+E", () => {
     // The text left with Edit; focus is on the pressed Preview button, not the body.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview snippet (Ctrl E)");
 
+    // Off macOS, Win/Meta+E is the system's, not the mode toggle.
     await act(async () => {
-      expect(press(document.activeElement!, { key: "e", metaKey: true })).toBe(false);
+      expect(press(document.activeElement!, { key: "e", metaKey: true })).toBe(true);
+    });
+    expect(pressed()).toBe("Preview snippet (Ctrl E)");
+    await act(async () => {
+      expect(press(document.activeElement!, { key: "e", ctrlKey: true })).toBe(false);
     });
     expect(pressed()).toBe("Edit snippet (Ctrl E)");
     expect(document.activeElement).toBe(viewEl.querySelector("textarea.fragments-editor"));

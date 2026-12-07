@@ -80,7 +80,7 @@ import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-emp
 import { normaliseTags, tagCommitNote, tagDraftFor } from "./tags";
 import { countCharacters, countWords, formatAge, plural, renameNote } from "./format";
 import { errorText, plainError } from "./errors";
-import { nextPane, viewShortcut } from "./shortcuts";
+import { modKey, nextPane, viewShortcut } from "./shortcuts";
 import { isShortWindow, scratchpadShown } from "./scratchpad";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
@@ -351,7 +351,7 @@ function useKeyboard(
       // but only keys aimed at the Fragments view belong to Fragments.
       const target = event.target;
       if (!keyForView(view, target)) return;
-      Option.match(viewShortcut(event), {
+      Option.match(viewShortcut(event, Platform.isMacOS), {
         onNone: () => undefined,
         onSome: (shortcut) =>
           Match.value(shortcut).pipe(
@@ -378,7 +378,7 @@ function useKeyboard(
             Match.exhaustive,
           ),
       });
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      if (modKey(event, Platform.isMacOS, "k")) {
         event.preventDefault();
         // Obsidian's own keymap listens on the bubble phase; claiming the key
         // during capture keeps the advertised shortcut alive on Linux, where
@@ -389,7 +389,7 @@ function useKeyboard(
           current === "palette" ? null : current === "collection" ? current : "palette",
         );
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      if (modKey(event, Platform.isMacOS, "s")) {
         event.preventDefault();
         // The scratchpad saves itself; its Ctrl+S must not save the fragment.
         if (!(isElement(target) && target.closest(".fragments-scratchpad"))) void save();
@@ -3520,7 +3520,7 @@ function Scratchpad({
         onChange={(event) => onChange(event.target.value)}
         onBlur={onSave}
         onKeyDown={(event) => {
-          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+          if (modKey(event, Platform.isMacOS, "s")) {
             event.preventDefault();
             event.stopPropagation();
             onSave();

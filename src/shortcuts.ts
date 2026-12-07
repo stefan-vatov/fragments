@@ -16,15 +16,24 @@ export interface KeyPress {
 export type ViewShortcut = "toggle-mode" | "next-pane" | "previous-pane" | "open-search";
 
 /**
- * Ctrl/Cmd+E toggles Edit and Preview; F6 and Shift+F6 cycle the panes; "/"
- * opens the header search (Shift may be needed to type it on some layouts).
- * Other modifiers leave the key to Obsidian and the system. Whether "/" was
- * typed into a field is for the caller to check.
+ * Whether the platform's Mod key alone is held with `key` (any case): Cmd on
+ * macOS, Ctrl elsewhere. On macOS Ctrl+E and Ctrl+K are text-editing keys
+ * (end of line, kill line), so Ctrl there is not Mod.
  */
-export function viewShortcut(press: KeyPress): Option.Option<ViewShortcut> {
+export function modKey(press: KeyPress, mac: boolean, key: string): boolean {
+  const mod = mac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
+  return mod && !press.altKey && !press.shiftKey && press.key.toLowerCase() === key;
+}
+
+/**
+ * Mod+E (Cmd on macOS, Ctrl elsewhere) toggles Edit and Preview; F6 and
+ * Shift+F6 cycle the panes; "/" opens the header search (Shift may be needed
+ * to type it on some layouts). Other modifiers leave the key to Obsidian and
+ * the system. Whether "/" was typed into a field is for the caller to check.
+ */
+export function viewShortcut(press: KeyPress, mac: boolean): Option.Option<ViewShortcut> {
   const command = press.ctrlKey || press.metaKey;
-  if (command && !press.altKey && !press.shiftKey && press.key.toLowerCase() === "e")
-    return Option.some("toggle-mode");
+  if (modKey(press, mac, "e")) return Option.some("toggle-mode");
   if (press.key === "F6" && !command && !press.altKey)
     return Option.some(press.shiftKey ? "previous-pane" : "next-pane");
   if (press.key === "/" && !command && !press.altKey) return Option.some("open-search");
