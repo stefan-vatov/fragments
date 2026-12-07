@@ -2118,6 +2118,46 @@ function SidebarPane() {
   );
 }
 
+// The chip row scrolls sideways without a scrollbar: a vertical mouse wheel
+// scrolls it, faded edges show that more chips sit past either end, and the
+// pressed chip is kept in view.
+function useScrollableRow(shown: boolean, active: string) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = row.current;
+    if (!node) return undefined;
+    const mark = (): void => {
+      const max = node.scrollWidth - node.clientWidth;
+      node.toggleAttribute("data-overflow-start", node.scrollLeft > 1);
+      node.toggleAttribute("data-overflow-end", node.scrollLeft < max - 1);
+    };
+    const wheel = (event: WheelEvent): void => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (node.scrollWidth <= node.clientWidth) return;
+      // Wheel lines and pages arrive as small numbers; scale them to pixels.
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? node.clientWidth : 1;
+      event.preventDefault();
+      node.scrollLeft += event.deltaY * unit;
+    };
+    const observer = new (observerFor(node))(mark);
+    observer.observe(node);
+    node.addEventListener("scroll", mark, { passive: true });
+    node.addEventListener("wheel", wheel, { passive: false });
+    mark();
+    return () => {
+      observer.disconnect();
+      node.removeEventListener("scroll", mark);
+      node.removeEventListener("wheel", wheel);
+    };
+  }, [shown]);
+  useEffect(() => {
+    row.current
+      ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [active]);
+  return row;
+}
+
 // Toggle chips in one toolbar: a single tab stop on the pressed chip, arrows
 // between chips; pressing the active tag again clears it. A scope without tags
 // has nothing to filter by, so the row is left out.
@@ -2131,9 +2171,11 @@ function TagChips({
   setTagFilter: (tag: string) => void;
 }) {
   const labelId = useLabelId();
+  const row = useScrollableRow(tags.length > 0, tagFilter);
   if (tags.length === 0) return null;
   return (
     <div
+      ref={row}
       className="fragments-filter-row"
       role="toolbar"
       aria-labelledby={labelId("filter")}

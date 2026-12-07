@@ -140,4 +140,47 @@ describe("tag filter chips", () => {
     expect(viewEl.querySelector(".fragments-filter-row")).toBeNull();
     await act(async () => root.unmount());
   });
+
+  it("scrolls the chip row with a vertical wheel and marks the overflowing edges", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const { app, addFile } = createTestVault();
+    addFile("Fragments/One.md", note("One", "alpha, beta, gamma, delta, epsilon"), 1_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+    });
+    const row = viewEl.querySelector<HTMLElement>(".fragments-filter-row") as HTMLElement;
+    Object.defineProperty(row, "scrollWidth", { configurable: true, value: 437 });
+    Object.defineProperty(row, "clientWidth", { configurable: true, value: 311 });
+    row.dispatchEvent(new Event("scroll"));
+    expect(row.hasAttribute("data-overflow-start")).toBe(false);
+    expect(row.hasAttribute("data-overflow-end")).toBe(true);
+
+    const wheel = new WheelEvent("wheel", { deltaY: 60, bubbles: true, cancelable: true });
+    row.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(row.scrollLeft).toBe(60);
+    row.dispatchEvent(new Event("scroll"));
+    expect(row.hasAttribute("data-overflow-start")).toBe(true);
+    expect(row.hasAttribute("data-overflow-end")).toBe(true);
+
+    // A sideways gesture keeps its native behaviour.
+    const sideways = new WheelEvent("wheel", { deltaX: 40, deltaY: 5, cancelable: true });
+    row.dispatchEvent(sideways);
+    expect(sideways.defaultPrevented).toBe(false);
+    await act(async () => root.unmount());
+  });
 });

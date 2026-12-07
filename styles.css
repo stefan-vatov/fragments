@@ -333,6 +333,22 @@
   margin-top: 12px;
   scrollbar-width: none;
 }
+/* Faded edges show chips past either end of the row. */
+.fragments-filter-row[data-overflow-end] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+.fragments-filter-row[data-overflow-start] {
+  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+}
+.fragments-filter-row[data-overflow-start][data-overflow-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 28px,
+    #000 calc(100% - 28px),
+    transparent
+  );
+}
 .fragments-filter-row button {
   flex: 0 0 auto;
   height: 26px;
