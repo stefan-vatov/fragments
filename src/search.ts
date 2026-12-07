@@ -68,6 +68,14 @@ export function countTags(fragments: readonly Fragment[]): [string, number][] {
   return [...counts].sort((a, b) => b[1] - a[1] || compareNames(a[0], b[0]));
 }
 
+/** A query's terms: lower-cased, split on whitespace, a leading "#" dropped. */
+export const searchTerms = (query: string): string[] =>
+  query
+    .toLowerCase()
+    .split(/\s+/)
+    .map((term) => term.replace(/^#/, ""))
+    .filter(Boolean);
+
 function fieldScore(text: string, term: string): number {
   if (text === term) return 120;
   if (text.startsWith(term)) return 100 - Math.min(text.length - term.length, 20) / 4;
@@ -91,11 +99,7 @@ function fieldScore(text: string, term: string): number {
 // One text field's fuzzy score, exposed so the palette ranks results the same
 // way the fragment list does instead of requiring a contiguous substring.
 export function matchScore(text: string, query: string): number {
-  const terms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .map((term) => term.replace(/^#/, ""))
-    .filter(Boolean);
+  const terms = searchTerms(query);
   if (terms.length === 0) return 0;
   const haystack = text.toLowerCase();
   let total = 0;
@@ -148,11 +152,7 @@ export function searchFragments(index: SearchEntry[], options: SearchOptions): F
     includeBody = false,
     now = Date.now(),
   } = options;
-  const terms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .map((term) => term.replace(/^#/, ""))
-    .filter(Boolean);
+  const terms = searchTerms(query);
   const results: RankedFragment[] = [];
   for (const entry of index) {
     if (!matchesScope(entry.fragment, scope, now)) continue;
@@ -171,4 +171,95 @@ export function searchFragments(index: SearchEntry[], options: SearchOptions): F
   }
   if (limit === undefined) results.sort((a, b) => compare(a, b, sort));
   return results.map((result) => result.fragment);
+}
+
+/** The characters of a row preview shown before the row's own ellipsis. */
+export const PREVIEW_LENGTH = 140;
+// How much text a preview keeps before a match it was moved to show: short
+// enough that the match stays in view in the narrowest list pane (about 28
+// characters wide).
+const PREVIEW_LEAD = 12;
+
+/**
+ * Where the query's terms occur in `text`, ignoring case: sorted, merged
+ * [start, end) ranges. Only whole-term occurrences count, not the scattered
+ * letters of a fuzzy match. Text whose lower-case form has a different length
+ * gets none, since its offsets would not line up.
+ */
+export function matchRanges(text: string, query: string): Array<[number, number]> {
+  const lower = text.toLowerCase();
+  if (lower.length !== text.length) return [];
+  const found: Array<[number, number]> = [];
+  for (const term of searchTerms(query))
+    for (let at = lower.indexOf(term); at >= 0; at = lower.indexOf(term, at + term.length))
+      found.push([at, at + term.length]);
+  found.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of found) {
+    const last = merged.at(-1);
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  return merged;
+}
+
+/**
+ * The part of a fragment's plain text its row shows. It is the start of the
+ * text unless the first match of `query` would end past the shown length;
+ * then the window opens about PREVIEW_LEAD characters before that match, at a
+ * word start when there is one, behind an ellipsis.
+ */
+export function previewWindow(text: string, query: string, length = PREVIEW_LENGTH): string {
+  const first = matchRanges(text, query)[0];
+  if (!first || first[1] <= length) return text.slice(0, length);
+  let start = Math.max(0, first[0] - PREVIEW_LEAD);
+  const space = text.indexOf(" ", start);
+  if (space >= 0 && space < first[0]) start = space + 1;
+  // Never open on the second half of a surrogate pair.
+  if (/[\uDC00-\uDFFF]/.test(text[start] ?? "")) start += 1;
+  return `…${text.slice(start, start + length)}`;
+}
+
+/**
+ * A list row's preview for `query`: windowed on the terms the row's title and
+ * tags do not already show, so a body-only match says why the row is listed.
+ */
+export function rowPreview(
+  fragment: Pick<Fragment, "title" | "tags" | "preview">,
+  query: string,
+): string {
+  const shown = `${fragment.title} ${fragment.tags.join(" ")}`.toLowerCase();
+  const hidden = searchTerms(query).filter((term) => !shown.includes(term));
+  return previewWindow(fragment.preview, hidden.join(" "));
+}
+
+/** The tag a palette row shows: the first containing a query term, else the first. */
+export function matchingTag(tags: readonly string[], query: string): string | undefined {
+  const terms = searchTerms(query);
+  return tags.find((tag) => terms.some((term) => tag.toLowerCase().includes(term))) ?? tags[0];
+}
+
+/**
+ * The palette's snippet results: fuzzy matches on title and tags, best first,
+ * then most recently edited. When any fragment contains every term as typed,
+ * fragments that match only by scattered letters are left out.
+ */
+export function paletteMatches(entries: readonly Fragment[], query: string, limit = 8): Fragment[] {
+  const terms = searchTerms(query);
+  const scores = new Map<string, number>();
+  const whole = new Set<string>();
+  for (const item of entries) {
+    const haystack = `${item.title} ${item.tags.join(" ")}`;
+    const score = matchScore(haystack, query);
+    if (score < 0) continue;
+    scores.set(item.path, score);
+    const lower = haystack.toLowerCase();
+    if (terms.every((term) => lower.includes(term))) whole.add(item.path);
+  }
+  return entries
+    .filter((item) => (whole.size > 0 ? whole.has(item.path) : scores.has(item.path)))
+    .sort(
+      (a, b) => (scores.get(b.path) ?? 0) - (scores.get(a.path) ?? 0) || b.modified - a.modified,
+    )
+    .slice(0, limit);
 }

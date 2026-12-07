@@ -47,9 +47,8 @@ describe("row preview text", () => {
     expect(plainPreview("Map<Key, Props> and <T>")).toBe("Map<Key, Props> and <T>");
   });
 
-  it("collapses whitespace and caps the length", () => {
+  it("collapses whitespace and keeps the whole text for the row to window", () => {
     const text = plainPreview(`word\n\n\tword ${"x".repeat(400)}`);
-    expect(text.startsWith("word word x")).toBe(true);
-    expect(text.length).toBe(140);
+    expect(text).toBe(`word word ${"x".repeat(400)}`);
   });
 });

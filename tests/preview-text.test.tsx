@@ -34,9 +34,8 @@ describe("list previews", () => {
     expect(await preview("**bold** and ~~gone~~ and _italic_")).toBe("bold and gone and italic");
   });
 
-  it("still collapses whitespace and caps the length", async () => {
-    const text = await preview(`${"word ".repeat(60)}tail`);
-    expect(text.length).toBeLessThanOrEqual(140);
-    expect(text.startsWith("word word")).toBe(true);
+  it("still collapses whitespace and keeps the whole text for the row to window", async () => {
+    const text = await preview(`${"word  \n".repeat(60)}tail`);
+    expect(text).toBe(`${"word ".repeat(60)}tail`);
   });
 });

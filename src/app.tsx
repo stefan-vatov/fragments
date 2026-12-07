@@ -54,7 +54,10 @@ import {
   countTags,
   indexFragments,
   inScope,
-  matchScore,
+  matchingTag,
+  matchRanges,
+  paletteMatches,
+  rowPreview,
   searchFragments,
   type SearchScope,
 } from "./search";
@@ -817,11 +820,31 @@ function LanguageInput({
   );
 }
 
+// Text with the query's terms marked, to show why a result matched.
+function Highlight({ text, query }: { text: string; query: string }) {
+  const ranges = matchRanges(text, query);
+  if (ranges.length === 0) return <>{text}</>;
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  for (const [start, end] of ranges) {
+    if (start > at) parts.push(text.slice(at, start));
+    parts.push(
+      <mark key={start} className="fragments-hit">
+        {text.slice(start, end)}
+      </mark>,
+    );
+    at = end;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return <>{parts}</>;
+}
+
 // A row shows this many tags and counts the rest.
 const ROW_TAGS = 2;
 
 function ResultRow({
   item,
+  query,
   position,
   count,
   idPrefix,
@@ -833,6 +856,7 @@ function ResultRow({
   onKeyDown,
 }: {
   item: Fragment;
+  query: string;
   position: number;
   count: number;
   idPrefix: string;
@@ -866,12 +890,18 @@ function ResultRow({
     >
       <span className="fragments-result-title">
         <span className="fragments-result-name" id={`${id}-title`} dir="auto" title={item.title}>
-          {item.title}
+          <Highlight text={item.title} query={query} />
         </span>
         {item.starred && <Star size={12} fill="currentColor" />}
       </span>
       <span className="fragments-result-preview" dir="auto">
-        {item.preview || (indexing(item.path) ? "Indexing…" : "No content yet")}
+        {item.preview ? (
+          <Highlight text={rowPreview(item, query)} query={query} />
+        ) : indexing(item.path) ? (
+          "Indexing…"
+        ) : (
+          "No content yet"
+        )}
       </span>
       <span className="fragments-result-meta" id={`${id}-meta`}>
         <span>
@@ -879,7 +909,7 @@ function ResultRow({
               make room for it. */}
           {shownTags.map((tag) => (
             <small key={tag} style={{ flexShrink: tag.length === longestTag ? 1 : 0 }}>
-              #{tag}
+              <Highlight text={`#${tag}`} query={query} />
             </small>
           ))}
           {item.tags.length > ROW_TAGS && (
@@ -923,6 +953,7 @@ const renderedRows = (start: number, end: number, selectedIndex: number): number
 
 function VirtualList({
   items,
+  query,
   selected,
   select,
   open,
@@ -931,6 +962,8 @@ function VirtualList({
   indexing,
 }: {
   items: Fragment[];
+  /** The search the rows mark their matches for. */
+  query: string;
   selected: string | null;
   /** Selection only: arrow keys walk the list without leaving it. */
   select: (path: string) => void;
@@ -1106,6 +1139,7 @@ function VirtualList({
             <ResultRow
               key={item.path}
               item={item}
+              query={query}
               position={position}
               count={items.length}
               idPrefix={idPrefix}
@@ -1376,22 +1410,6 @@ function useFragmentMutations({
   const waitForMutations = useCallback((): Promise<void> => mutations.current, []);
   return { toggleStar, updateTags, rename, move, trash, waitForMutations };
 }
-
-// The palette's own result list: nothing else renders it, so it is only built
-// while the dialog is open.
-const paletteResults = (entries: Fragment[], query: string): Fragment[] => {
-  const scores = new Map<string, number>();
-  for (const item of entries) {
-    const score = matchScore(`${item.title} ${item.tags.join(" ")}`, query);
-    if (score >= 0) scores.set(item.path, score);
-  }
-  return entries
-    .filter((item) => scores.has(item.path))
-    .sort(
-      (a, b) => (scores.get(b.path) ?? 0) - (scores.get(a.path) ?? 0) || b.modified - a.modified,
-    )
-    .slice(0, 8);
-};
 
 function useRestoredState(view: FragmentsView): FragmentsViewState | null {
   // Obsidian restores the serialised state before the first render; plain
@@ -1695,7 +1713,9 @@ function usePalette({
 }) {
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteIndex, setPaletteIndex] = useState(0);
-  const paletteItems = dialog === "palette" ? paletteResults(entries, paletteQuery) : [];
+  // The palette's own result list: nothing else renders it, so it is only
+  // built while the dialog is open.
+  const paletteItems = dialog === "palette" ? paletteMatches(entries, paletteQuery) : [];
   useEffect(() => {
     setPaletteIndex((current) => Math.min(current, paletteItems.length));
   }, [paletteItems.length]);
@@ -2451,6 +2471,7 @@ function ListPane() {
         {filtered.length ? (
           <VirtualList
             items={filtered}
+            query={query}
             selected={selected}
             select={preview}
             open={choose}
@@ -3034,7 +3055,7 @@ function GlobalSearch() {
                 onClick={() => select(fragment.path)}
               >
                 <span className="fragments-global-result-title" dir="auto">
-                  {fragment.title}
+                  <Highlight text={fragment.title} query={query} />
                 </span>
                 <span className="fragments-global-result-detail" dir="auto">
                   {fragment.collection || "All Snippets"}
@@ -3742,9 +3763,9 @@ function Dialogs() {
                       >
                         <FileText size={16} aria-hidden="true" />
                         <span dir="auto" title={item.title}>
-                          {item.title}
+                          <Highlight text={item.title} query={paletteQuery} />
                         </span>
-                        <small>{item.tags[0] ? `#${item.tags[0]}` : ""}</small>
+                        <PaletteTag tags={item.tags} query={paletteQuery} />
                       </button>
                     ))}
                   </div>
@@ -3775,6 +3796,12 @@ function Dialogs() {
       )}
     </>
   );
+}
+
+// The tag a palette row shows: the one that matched, if any.
+function PaletteTag({ tags, query }: { tags: readonly string[]; query: string }) {
+  const tag = matchingTag(tags, query);
+  return <small>{tag ? <Highlight text={`#${tag}`} query={query} /> : ""}</small>;
 }
 
 function CollectionForm() {

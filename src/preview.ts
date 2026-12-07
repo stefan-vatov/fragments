@@ -1,8 +1,6 @@
 // One-line row previews. Fragments are mostly code, so only Markdown syntax that
 // cannot be code is removed: a lone `*`, `_`, `~`, `#`, `[`, `<` or `>` stays.
 
-const PREVIEW_LENGTH = 140;
-
 const FENCE = /^\s*(```|~~~)/;
 // Element names that read as markup, never as a generic (`<T>`, `Vec<u8>`).
 const HTML_TAGS =
@@ -33,7 +31,7 @@ const proseLine = (line: string): string => {
     .replace(SINGLE, "$1$3");
 };
 
-/** The text shown under a fragment's title in the list. */
+/** A fragment's plain text, on one line; a list row shows part of it. */
 export const plainPreview = (body: string): string => {
   const kept: string[] = [];
   let fenced = false;
@@ -45,5 +43,5 @@ export const plainPreview = (body: string): string => {
     }
     kept.push(fenced ? line : proseLine(line));
   }
-  return kept.join(" ").replace(/\s+/g, " ").trim().slice(0, PREVIEW_LENGTH);
+  return kept.join(" ").replace(/\s+/g, " ").trim();
 };

@@ -720,6 +720,16 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* A matched term in a search result: an accent tint behind full-strength
+   text, which keeps 4.5:1 where muted text on the tint would not, even in a
+   tag pill on the selected row. Obsidian's own highlight colours are
+   replaced. */
+.fragments-app mark.fragments-hit {
+  padding: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--frag-accent) 16%, transparent);
+  color: var(--frag-text);
+}
 .fragments-result-meta {
   display: flex;
   align-items: center;
