@@ -68,7 +68,7 @@ import { paintText } from "./overlay";
 import { focusFirst, focusLost, useFocusAfterRender, useFocusWhenRemoved } from "./focus";
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
-import { listEmptyState, noSnippetsMatch } from "./list-empty";
+import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-empty";
 import { normaliseTags, tagHint } from "./tags";
 import { countCharacters, countWords, formatAge, plural } from "./format";
 
@@ -3262,7 +3262,9 @@ function GlobalSearch() {
               </button>
             ))
           ) : (
-            <p className="fragments-global-no-results">No matching titles or tags</p>
+            <p className="fragments-global-no-results" role="status" dir="auto">
+              {noTitlesOrTagsMatch(query)}
+            </p>
           )}
           {results.length > 0 && (
             <div className="fragments-global-results-hint" aria-hidden="true">

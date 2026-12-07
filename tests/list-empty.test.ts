@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listEmptyState, noSnippetsMatch } from "../src/list-empty";
+import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "../src/list-empty";
 
 describe("listEmptyState", () => {
   it("echoes the query and offers a wider search outside All", () => {
@@ -56,5 +56,13 @@ describe("noSnippetsMatch", () => {
   it("names the trimmed query and cuts a long one", () => {
     expect(noSnippetsMatch("  docker ")).toBe("No snippets match “docker”");
     expect(noSnippetsMatch("y".repeat(40))).toBe(`No snippets match “${"y".repeat(31)}…”`);
+  });
+});
+
+describe("noTitlesOrTagsMatch", () => {
+  it("names the query and points to the list for body text", () => {
+    expect(noTitlesOrTagsMatch(" qa-global ")).toBe(
+      "No titles or tags match “qa-global”. Search body text from the list.",
+    );
   });
 });

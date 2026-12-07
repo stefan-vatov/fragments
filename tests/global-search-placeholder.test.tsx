@@ -97,4 +97,15 @@ describe("the global search field", () => {
     ).toEqual(["git"]);
     await act(async () => root.unmount());
   });
+
+  it("names the query when nothing matches and points to the list", async () => {
+    const { viewEl, root, query } = await mount();
+    await query("zzqx");
+    const empty = viewEl.querySelector(".fragments-global-no-results");
+    expect(empty?.textContent).toBe(
+      "No titles or tags match “zzqx”. Search body text from the list.",
+    );
+    expect(empty?.getAttribute("role")).toBe("status");
+    await act(async () => root.unmount());
+  });
 });

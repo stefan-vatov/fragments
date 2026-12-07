@@ -23,6 +23,10 @@ const shorten = (text: string): string => {
 export const noSnippetsMatch = (query: string): string =>
   `No snippets match “${shorten(query.trim())}”`;
 
+/** The header search's line when no title or tag matches `query`. */
+export const noTitlesOrTagsMatch = (query: string): string =>
+  `No titles or tags match “${shorten(query.trim())}”. Search body text from the list.`;
+
 /**
  * Picks the empty list's copy by its cause: a query or tag that matched nothing,
  * a scope that holds nothing yet, or an empty library.
