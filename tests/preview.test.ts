@@ -25,6 +25,17 @@ describe("row preview text for markdown fragments", () => {
     expect(plainPreview("~~~\n# not a heading\n~~~", "markdown")).toBe("# not a heading");
   });
 
+  it("keeps indented code verbatim", () => {
+    expect(
+      plainPreview("Match names:\n\n    ^_[a-z]+_$\n\tlet *p = &x;\n\nThen **go**", "markdown"),
+    ).toBe("Match names: ^_[a-z]+_$ let *p = &x; Then go");
+    expect(plainPreview("    # not a heading\n\n    _kept_", "markdown")).toBe(
+      "# not a heading _kept_",
+    );
+    // An indented line that continues a paragraph is prose, as in Markdown.
+    expect(plainPreview("Some **bold**\n    and _more_", "markdown")).toBe("Some bold and more");
+  });
+
   it("strips Markdown prose syntax", () => {
     expect(plainPreview("# Title\n## Sub", "markdown")).toBe("Title Sub");
     expect(plainPreview("**bold**, __strong words__ and `code`", "markdown")).toBe(
