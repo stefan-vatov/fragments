@@ -253,7 +253,7 @@ function useFlushOnLeave(
 function useDraft(
   library: FragmentLibrary,
   selected: string | null,
-  modified: number | undefined,
+  diskStamp: number | undefined,
   creationRevision: number,
 ) {
   // Returning to a path, or reusing an untitled filename, starts a new buffer.
@@ -350,7 +350,7 @@ function useDraft(
     return () => {
       active = false;
     };
-  }, [owner, modified, library, readAttempt]);
+  }, [owner, diskStamp, library, readAttempt]);
 
   // An external delete (including a trash in another window) removes the file
   // without a save attempt here; keep the pending text reachable instead of
@@ -1091,7 +1091,10 @@ function useController({ plugin, view, handle }: Props) {
   const draftState = useDraft(
     library,
     selectedItem?.path ?? null,
-    selectedItem?.modified,
+    // The file's own stamp, not the row's "last edited" time: that time stays
+    // on our last body save, so a later external edit would never reach the
+    // open editor.
+    selectedItem ? library.fileStamp(selectedItem.path) : undefined,
     creationRevision,
   );
   const { body, draft, dirty, ready: draftReady, save, edit } = draftState;
