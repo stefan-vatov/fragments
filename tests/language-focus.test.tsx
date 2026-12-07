@@ -72,6 +72,23 @@ describe("language field focus", () => {
     expect(current?.value).toBe("Python");
     expect(document.activeElement).toBe(current);
     expect(current).toBe(input);
+
+    // Further picks reuse the field's one suggester; another instance would
+    // stack a second live list on the same input.
+    const created = picks.length;
+    const rust = findLanguage("rust");
+    await act(async () => {
+      picks.at(-1)?.(rust as LanguageChoice);
+      await tick(80);
+    });
+    expect(vault.files.get("Fragments/Note.md")?.text).toMatch(/language: "?rust/);
+    expect(picks.length).toBe(created);
+    await act(async () => {
+      picks.at(-1)?.(python as LanguageChoice);
+      await tick(80);
+    });
+    expect(vault.files.get("Fragments/Note.md")?.text).toMatch(/language: "?python/);
+    expect(picks.length).toBe(created);
     await act(async () => root.unmount());
   });
 });

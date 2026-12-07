@@ -681,14 +681,19 @@ function LanguageInput({
     target.addEventListener("keydown", cancel, true);
     return () => target.removeEventListener("keydown", cancel, true);
   }, [item.language]);
+  // One suggester per field for its whole life: a new one per language change
+  // would stack another live list on the same input. The pick goes through a
+  // ref so it always commits against the current language.
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
   useEffect(() => {
     if (!ref.current) return undefined;
     const suggest = new LanguageSuggest(plugin.app, ref.current, (choice) => {
       selected.current = choice.id;
-      commit(choice.id);
+      commitRef.current(choice.id);
     });
     return () => suggest.close();
-  }, [plugin.app, commit]);
+  }, [plugin.app]);
   return (
     <input
       dir="auto"
