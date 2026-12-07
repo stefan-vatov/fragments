@@ -303,13 +303,27 @@
   color: var(--frag-on-accent);
   font-weight: 800;
 }
-.fragments-brand kbd {
-  color: var(--frag-subtle);
-  font-size: 11px;
-}
+/* The command palette button: a search icon and a key cap drawn by the app
+   instead of Obsidian's kbd style, which is a white chip in light themes. */
 .fragments-brand button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 28px;
   padding: 0 6px;
+  color: var(--frag-muted);
+}
+.fragments-brand kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--frag-line);
+  border-radius: 4px;
+  box-shadow: none;
+  background: var(--frag-chip);
+  color: var(--frag-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
 }
 .fragments-brand button:hover {
   background: var(--frag-control-hover);

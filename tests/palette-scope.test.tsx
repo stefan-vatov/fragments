@@ -69,7 +69,7 @@ describe("command palette and the active collection scope", () => {
       const { host, root, files } = await renderShell();
       try {
         await act(async () =>
-          host.querySelector<HTMLButtonElement>('[aria-label="Search commands"]')!.click(),
+          host.querySelector<HTMLButtonElement>('[aria-label="Command palette (Ctrl K)"]')!.click(),
         );
         const input = element()!;
         await act(async () => {

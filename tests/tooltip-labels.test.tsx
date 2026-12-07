@@ -86,7 +86,9 @@ describe("region and field names", () => {
     });
 
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Search commands"]')?.click();
+      viewEl
+        .querySelector<HTMLButtonElement>('button[aria-label="Command palette (Ctrl K)"]')
+        ?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     const dialog = viewEl.querySelector("dialog");

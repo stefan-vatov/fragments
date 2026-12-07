@@ -2060,7 +2060,12 @@ function SidebarPane() {
             <span className="fragments-brand-mark">F</span>
             <strong>FRAGMENTS</strong>
           </div>
-          <button aria-label="Search commands" onClick={() => setDialog("palette")}>
+          <button
+            aria-label={`Command palette (${shortcut})`}
+            aria-keyshortcuts={Platform.isMacOS ? "Meta+K" : "Control+K"}
+            onClick={() => setDialog("palette")}
+          >
+            <Search size={13} aria-hidden="true" />
             <kbd>{shortcut}</kbd>
           </button>
         </header>

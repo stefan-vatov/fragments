@@ -130,7 +130,7 @@ test("collection dialog validates, traps focus, cancels and creates nested colle
       ),
     )
     .toBe(true);
-  await app.getByRole("button", { name: "Search commands", exact: true }).click();
+  await app.getByRole("button", { name: /^Command palette \(/ }).click();
   const palette = app.getByRole("dialog", { name: "Command palette", exact: true });
   const query = palette.getByRole("combobox", { name: "Search commands and snippets" });
   await query.fill("Playwright desk");

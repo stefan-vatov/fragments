@@ -41,7 +41,9 @@ describe("command palette", () => {
     });
 
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Search commands"]')?.click();
+      viewEl
+        .querySelector<HTMLButtonElement>('button[aria-label="Command palette (Ctrl K)"]')
+        ?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
 
@@ -72,7 +74,9 @@ describe("command palette", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     });
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Search commands"]')?.click();
+      viewEl
+        .querySelector<HTMLButtonElement>('button[aria-label="Command palette (Ctrl K)"]')
+        ?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     const input = viewEl.querySelector<HTMLInputElement>(

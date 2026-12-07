@@ -40,7 +40,7 @@ describe("icon-only buttons", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     });
 
-    for (const name of ["Search commands", "New collection", "Move to trash"]) {
+    for (const name of ["Command palette (Ctrl K)", "New collection", "Move to trash"]) {
       expect(viewEl.querySelector(`button[aria-label="${name}"]`)).not.toBeNull();
     }
     await act(async () => root.unmount());

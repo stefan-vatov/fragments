@@ -75,7 +75,9 @@ describe("palette results", () => {
 
     // Opening the palette computes and sorts the list.
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Search commands"]')?.click();
+      viewEl
+        .querySelector<HTMLButtonElement>('button[aria-label="Command palette (Ctrl K)"]')
+        ?.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(fragmentSorts).toBeGreaterThan(0);

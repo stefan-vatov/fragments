@@ -71,7 +71,9 @@ describe("enter during an IME composition", () => {
   it("does not close the command palette", async () => {
     const { root, viewEl } = await mount();
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Search commands"]')?.click();
+      viewEl
+        .querySelector<HTMLButtonElement>('button[aria-label="Command palette (Ctrl K)"]')
+        ?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     const input = viewEl.querySelector<HTMLInputElement>("input.fragments-palette-input");
