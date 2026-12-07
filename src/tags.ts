@@ -9,12 +9,14 @@ export interface NormalisedTags {
 
 // Obsidian reads letters, numbers, `_`, `-`, `/` and emoji in a tag. Spaces end
 // a tag; anything else (`+`, `.`, `&`, `#` …) makes the whole value unreadable.
-const READABLE = /[\p{L}\p{N}\p{M}_\-/\p{Extended_Pictographic}]/u;
-// Emoji sequences also join with a zero-width joiner and variation selector 16.
-const EMOJI_JOINERS = new Set([0x200d, 0xfe0f].map((code) => String.fromCodePoint(code)));
+// Emoji include flags (regional indicator pairs), skin-tone modifiers and
+// variation selector 16. A zero-width joiner is not readable: it turns the
+// whole value into plain text, so it is removed and the emoji it joined stay.
+const READABLE =
+  /[\p{L}\p{N}\p{M}_\-/\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u{FE0F}]/u;
 const readable = (text: string): string =>
   Array.from(text)
-    .filter((character) => READABLE.test(character) || EMOJI_JOINERS.has(character))
+    .filter((character) => READABLE.test(character))
     .join("");
 
 const normaliseTag = (entry: string): string =>

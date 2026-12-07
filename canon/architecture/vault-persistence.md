@@ -27,8 +27,10 @@ stores `tags`, `starred`, `language`, and an optional `title`; the Markdown body
 is the fragment. These files remain editable in Obsidian or another editor.
 Tags committed in the editor are written in a form Obsidian reads as tags:
 whitespace becomes `-`; characters other than letters, numbers, marks, `_`,
-`-`, `/` and emoji are removed; repeated slashes collapse and leading or
-trailing slashes are dropped; values left empty or made only of ASCII digits
+`-`, `/` and emoji are removed, where emoji include flags, skin-tone
+modifiers and variation selectors but not the zero-width joiner, which
+Obsidian does not read; repeated slashes collapse and leading or trailing
+slashes are dropped; values left empty or made only of ASCII digits
 are not written. Tags are lowercased and deduplicated in order, and the editor
 names any tag it changed or left out. Tags already in a note are read as
 written; a commit whose written form equals the note's tags writes nothing.

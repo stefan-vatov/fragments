@@ -19,9 +19,21 @@ describe("normaliseTags", () => {
     });
   });
 
-  it("keeps emoji joined by a zero-width joiner", () => {
-    const coder = `dev${String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb)}`;
-    expect(normaliseTags(coder).tags).toEqual([coder]);
+  it("removes the zero-width joiner Obsidian cannot read and names the change", () => {
+    const joined = `dev${String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb)}`;
+    const split = `dev${String.fromCodePoint(0x1f469, 0x1f4bb)}`;
+    expect(normaliseTags(joined)).toEqual({ tags: [split], adjusted: [split], dropped: [] });
+  });
+
+  it("keeps flags, skin tones and variation selectors", () => {
+    const flag = String.fromCodePoint(0x1f1e7, 0x1f1ec);
+    const thumb = String.fromCodePoint(0x1f44d, 0x1f3fd);
+    const heart = `a${String.fromCodePoint(0x2764, 0xfe0f)}b`;
+    expect(normaliseTags(`${flag}, bg${flag}, ${thumb}, ${heart}`)).toEqual({
+      tags: [flag, `bg${flag}`, thumb, heart],
+      adjusted: [],
+      dropped: [],
+    });
   });
 
   it("removes characters a tag cannot hold and tidies slashes", () => {
