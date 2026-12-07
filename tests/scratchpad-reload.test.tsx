@@ -109,6 +109,9 @@ describe("scratchpad save recovery", () => {
         await tick(100);
       });
       expect(status()).toBe("conflict");
+      const notice = (): string | null | undefined =>
+        viewEl.querySelector(".fragments-error-notice")?.textContent;
+      expect(notice()).toContain("choose Reload from disk");
 
       expect(document.activeElement).toBe(pad());
       expect(vault.files.get(padPath)?.text).toBe("External text");
@@ -145,6 +148,8 @@ describe("scratchpad save recovery", () => {
       });
       expect(pad()?.value).toBe("External text");
       expect(status()).toBe("saved");
+      // The reload resolved the conflict, so its alert goes with it.
+      expect(notice()).toBeUndefined();
 
       await act(async () => {
         pad()?.focus();

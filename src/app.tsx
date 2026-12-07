@@ -114,17 +114,21 @@ const windowOf = (view: FragmentsView): Window =>
 const observerFor = (node: Element): typeof ResizeObserver =>
   (node.ownerDocument.defaultView ?? window).ResizeObserver;
 
-type ErrorSink = (message: string) => void;
+type ErrorSink = (update: (current: string | null) => string | null) => void;
 // Notices created by Obsidian belong to the host window, but the user may be
 // working in a popout. Mounted views register a sink so the error renders
 // beside the editor; the host Notice stays as the fallback when no view is up.
 const errorSinks = new Set<ErrorSink>();
 const errorNotice = (error: Error): void => {
   if (errorSinks.size > 0) {
-    for (const sink of errorSinks) sink(error.message);
+    for (const sink of errorSinks) sink(() => error.message);
     return;
   }
   new Notice(error.message);
+};
+// Takes back an alert that no longer applies, unless another one replaced it.
+const withdrawNotice = (message: string): void => {
+  for (const sink of errorSinks) sink((current) => (current === message ? null : current));
 };
 
 // A rename, move or trash refused by an external-edit conflict: the conflict
@@ -138,7 +142,7 @@ const refusalNotice = (error: Error): void => {
 function useInViewErrors() {
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
-    const sink: ErrorSink = (next) => setMessage(next);
+    const sink: ErrorSink = (update) => setMessage(update);
     errorSinks.add(sink);
     return () => {
       errorSinks.delete(sink);
@@ -2216,6 +2220,8 @@ interface ScratchpadSession {
   conflicted: boolean;
   pending: Promise<void>;
   timer?: number;
+  // The conflict alert this session raised; Reload from disk resolves it.
+  conflictNotice?: string;
 }
 
 function useScratchpad(library: FragmentLibrary, path: string) {
@@ -2253,6 +2259,7 @@ function useScratchpad(library: FragmentLibrary, path: string) {
           if (error instanceof ScratchpadConflictError) current.conflicted = true;
           if (session.current === current) {
             setStatus(current.conflicted ? "conflict" : "error");
+            if (first && current.conflicted) current.conflictNotice = error.message;
             if (first) errorNotice(error);
           }
         });
@@ -2336,6 +2343,8 @@ function useScratchpad(library: FragmentLibrary, path: string) {
         current.saved = loaded;
         current.ready = true;
         current.conflicted = false;
+        if (current.conflictNotice !== undefined) withdrawNotice(current.conflictNotice);
+        current.conflictNotice = undefined;
         setText(loaded);
         setStatus(library.hasScratchpad() ? "saved" : "empty");
       })
