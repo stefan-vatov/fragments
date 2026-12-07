@@ -116,6 +116,16 @@ const FOLDER_CHARACTERS = /[\\:*?"<>|]/;
 const checkSegment = (segment: string): Result.Result<string, Error> => {
   if (FOLDER_CHARACTERS.test(segment))
     return Result.fail(new Error('Collection names can’t contain \\ : * ? " < > |.'));
+  // Obsidian hides dot folders, so the collection would vanish from the vault.
+  if (segment.startsWith("."))
+    return Result.fail(
+      new Error("Collection names can’t start with “.”; Obsidian hides those folders."),
+    );
+  // Windows drops a trailing dot or space, so the folder would not keep this name.
+  if (/[. ]$/.test(segment))
+    return Result.fail(
+      new Error("Collection names can’t end with “.” or a space; Windows removes them."),
+    );
   // Windows reserves device names with or without an extension ("con.txt").
   if (RESERVED_NAMES.has((segment.split(".")[0] ?? "").toLowerCase()))
     return Result.fail(new Error(`“${segment}” is reserved on Windows.`));

@@ -44,7 +44,11 @@ a case variant, and a nested name keeps an existing parent's spelling. A
 folder segment containing `\ : * ? " < > |`, or a Windows device name
 (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, with or without an
 extension), is refused with an explanation; the name is never rewritten.
-`.` and `..` segments, empty names and segments over 200 bytes stay refused.
+Whitespace around each segment is trimmed and empty segments are dropped.
+A segment that then starts with `.` (including one made only of dots), which
+Obsidian hides, or ends with `.`, which Windows removes, is refused the same
+way. `.` and `..` segments, empty names and segments over 200 bytes stay
+refused. Each refusal is a punctuated sentence.
 
 The README's Use section requires Fragments to read external
 file changes and avoid overwriting a note changed while a draft was open.

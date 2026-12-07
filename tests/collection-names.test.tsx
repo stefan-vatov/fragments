@@ -70,6 +70,8 @@ describe("collection names", () => {
     await expect(fragmentLibrary.createCollection("con")).rejects.toThrow(
       "“con” is reserved on Windows.",
     );
+    await expect(fragmentLibrary.createCollection(".hidden")).rejects.toThrow(/start with “.”/);
+    await expect(fragmentLibrary.createCollection("trail.")).rejects.toThrow(/end with “.”/);
     expect(fragmentLibrary.collections()).toEqual([]);
   });
 });
@@ -107,6 +109,22 @@ describe("collectionPath", () => {
     expect(path("nul.txt")).toBe("error: “nul.txt” is reserved on Windows.");
     expect(path("console")).toBe("console");
     expect(path("com10")).toBe("com10");
+  });
+
+  it("refuses segments Obsidian would hide or Windows would rename", () => {
+    const hidden = "error: Collection names can’t start with “.”; Obsidian hides those folders.";
+    const trailing = "error: Collection names can’t end with “.” or a space; Windows removes them.";
+    expect(path(".hidden")).toBe(hidden);
+    expect(path("Work/.git")).toBe(hidden);
+    expect(path("...")).toBe(hidden);
+    expect(path("trail.")).toBe(trailing);
+    expect(path("Work/trail. ")).toBe(trailing);
+    expect(path("a .")).toBe(trailing);
+    expect(path("a.\u00a0")).toBe(trailing);
+    // Dots inside a name stay allowed, and "." and ".." keep their own message.
+    expect(path("Notes v1.2")).toBe("Notes v1.2");
+    expect(path("a.b/c")).toBe("a.b/c");
+    expect(path("..")).toMatch(/segments/);
   });
 
   it("keeps the traversal and length limits", () => {
