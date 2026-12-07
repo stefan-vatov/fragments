@@ -651,6 +651,20 @@ export class FragmentLibrary {
   }
 
   async move(path: string, collection: string): Promise<string> {
+    return (await this.moveTitled(path, collection)).path;
+  }
+
+  /**
+   * Moves like `move`, and also reports the title the note ends with (a name
+   * already used in the collection gets a number). `title` is the note's
+   * current title when the caller knows it better than the index, which can
+   * still hold the title from before a rename that just finished.
+   */
+  async moveTitled(
+    path: string,
+    collection: string,
+    title?: string,
+  ): Promise<{ path: string; title: string }> {
     const fileResult = this.file(path);
     if (Result.isFailure(fileResult)) return Promise.reject(fileResult.failure);
     const file = fileResult.success;
@@ -658,16 +672,17 @@ export class FragmentLibrary {
     await this.ensureFolder(folder);
     const requestedPath = `${folder}/${file.name}`;
     const occupied = this.app.vault.getAbstractFileByPath(requestedPath);
-    const title = this.entries().find((entry) => entry.path === path)?.title ?? file.basename;
-    const unique = occupied && occupied !== file ? this.availableTitle(title, path) : title;
-    const base = unique === title ? safeFileName(file.basename) : safeFileName(unique);
+    const current =
+      title ?? this.entries().find((entry) => entry.path === path)?.title ?? file.basename;
+    const unique = occupied && occupied !== file ? this.availableTitle(current, path) : current;
+    const base = unique === current ? safeFileName(file.basename) : safeFileName(unique);
     const next = this.availablePath(folder, base, file);
     await toPromise(moveDestination(next, this.scratchpadPath()));
-    if (next === path) return path;
+    if (next === path) return { path, title: current };
     await run(() => this.app.fileManager.renameFile(file, next));
     this.remove(path);
     await this.refresh(file);
-    if (unique !== title) {
+    if (unique !== current) {
       const titleResult = await Effect.runPromise(
         Effect.result(
           Effect.tryPromise({
@@ -692,7 +707,7 @@ export class FragmentLibrary {
       }
       await this.refresh(file);
     }
-    return file.path;
+    return { path: file.path, title: unique };
   }
 
   async trash(path: string): Promise<void> {

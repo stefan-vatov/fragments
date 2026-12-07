@@ -1533,15 +1533,23 @@ function useFragmentMutations({
       await transition(selectedItem, file, async () => {
         await save(false);
         let previous = file.path;
+        let title = selectedItem.title;
+        let wanted = title;
         // The title field commits on blur, but a collection change can move the
         // focus before that blur lands. Persist the visible title here so the
         // move never publishes a stale one.
         const requested = titleDraft?.trim();
         if (requested && requested !== selectedItem.title) {
-          previous = await library.rename(previous, requested);
+          const renamed = await library.renameTitled(previous, requested);
+          previous = renamed.path;
+          title = renamed.title;
+          wanted = requested;
         }
-        const next = await library.move(previous, value);
-        selectRelocated(source, previous, file, next);
+        const next = await library.moveTitled(previous, value, title);
+        selectRelocated(source, previous, file, next.path);
+        // A title the collection already holds gets a number, as a rename does.
+        const note = renameNote(wanted, next.title);
+        if (note !== null) inViewNotice({ text: note, tone: "info" });
       });
     });
     if (Result.isFailure(result)) {
