@@ -459,6 +459,8 @@
   flex-direction: column;
   min-width: 0;
   background: var(--frag-editor);
+  /* The scratchpad stacks by the pane's own width, whatever the window is. */
+  container: fragments-editor / inline-size;
 }
 .fragments-editor-header {
   position: relative;
@@ -500,25 +502,37 @@
   display: grid;
   place-items: center;
 }
+.fragments-scratch-toggle .is-stacked {
+  display: none;
+}
+/* In a short window the fragment body keeps a usable minimum; when the
+   properties, body and footer cannot all fit, the workspace scrolls instead
+   of collapsing the body to nothing. */
 .fragments-editor-workspace {
   display: flex;
   flex: 1;
   min-width: 0;
   min-height: 0;
+  overflow-y: auto;
 }
 .fragments-fragment-content {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
+  min-height: min-content;
+}
+.fragments-fragment-content > :is(.fragments-highlight-editor, .fragments-preview) {
+  min-height: 120px;
 }
 .fragments-editor-workspace.has-scratchpad .fragments-fragment-content {
-  flex: 0 0 50%;
+  flex: 1 1 0;
 }
+/* Beside the fragment the pad takes a bounded share, so the fragment keeps
+   most of the width. */
 .fragments-scratchpad {
   display: flex;
-  flex: 0 0 50%;
+  flex: 0 0 clamp(240px, 38%, 480px);
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -565,6 +579,30 @@
 .fragments-scratchpad-header [data-status="conflict"],
 .fragments-scratchpad-header [data-status="error"] {
   color: #f08076;
+}
+/* A narrow editor pane stacks the pad under the fragment. The fragment keeps
+   three quarters, so its body (not just the block with its properties and
+   footer) stays larger than the pad. */
+@container fragments-editor (max-width: 760px) {
+  .fragments-scratch-toggle .is-side {
+    display: none;
+  }
+  .fragments-scratch-toggle .is-stacked {
+    display: block;
+  }
+  .fragments-editor-workspace.has-scratchpad {
+    flex-direction: column;
+  }
+  .fragments-editor-workspace.has-scratchpad .fragments-fragment-content {
+    flex: 3 1 0;
+  }
+  .fragments-scratchpad {
+    flex: 1 1 0;
+    min-height: 96px;
+    max-height: 40%;
+    border-top: 1px solid var(--frag-line);
+    border-left: 0;
+  }
 }
 .fragments-title-wrap {
   display: flex;
@@ -1128,16 +1166,12 @@
     transform: none;
   }
 }
-@media (max-width: 800px) {
+@media (max-width: 1000px) {
   .fragments-sidebar {
     flex-basis: 180px;
   }
   .fragments-list-pane {
     flex-basis: 250px;
-  }
-  .fragments-editor-header {
-    gap: 6px;
-    padding: 0 12px;
   }
 }
 @media (max-width: 900px) {
@@ -1154,17 +1188,6 @@
   }
   .fragments-editor-header > button {
     min-height: 32px;
-  }
-  .fragments-editor-workspace.has-scratchpad {
-    flex-direction: column;
-  }
-  .fragments-editor-workspace.has-scratchpad .fragments-fragment-content,
-  .fragments-scratchpad {
-    flex: 1 1 50%;
-  }
-  .fragments-scratchpad {
-    border-top: 1px solid var(--frag-line);
-    border-left: 0;
   }
 }
 @media (max-width: 800px) {
@@ -1307,19 +1330,6 @@
 .fragments-app[data-narrow="true"] .fragments-title-wrap {
   flex: 1 1 100%;
   order: -1;
-}
-.fragments-app[data-narrow="true"] .fragments-editor-workspace.has-scratchpad {
-  flex-direction: column;
-}
-.fragments-app[data-narrow="true"]
-  .fragments-editor-workspace.has-scratchpad
-  .fragments-fragment-content,
-.fragments-app[data-narrow="true"] .fragments-scratchpad {
-  flex: 1 1 50%;
-}
-.fragments-app[data-narrow="true"] .fragments-scratchpad {
-  border-top: 1px solid var(--frag-line);
-  border-left: 0;
 }
 
 /* Touch input needs comfortable hit areas; the desktop sizes below 44 px are

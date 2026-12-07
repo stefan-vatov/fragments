@@ -26,6 +26,8 @@ import {
   FilePlus2,
   Folder,
   Menu,
+  PanelBottomClose,
+  PanelBottomOpen,
   PanelRightClose,
   PanelRightOpen,
   Pencil,
@@ -1839,7 +1841,19 @@ function ScratchpadToggle({ open, toggle }: { open: boolean; toggle: () => void 
       title={open ? "Hide scratchpad" : "Show scratchpad"}
       onClick={toggle}
     >
-      {open ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+      {/* The pad sits beside or below the fragment by the pane's width (CSS
+          container query); the matching icon shows. */}
+      {open ? (
+        <>
+          <PanelRightClose className="is-side" size={15} />
+          <PanelBottomClose className="is-stacked" size={15} />
+        </>
+      ) : (
+        <>
+          <PanelRightOpen className="is-side" size={15} />
+          <PanelBottomOpen className="is-stacked" size={15} />
+        </>
+      )}
     </button>
   );
 }
