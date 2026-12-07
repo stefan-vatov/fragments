@@ -1,3 +1,16 @@
+## [1.6.9](https://github.com/stefan-vatov/fragments/compare/1.6.8...1.6.9) (2026-12-07)
+
+### Bug Fixes
+
+- **editor:** colour syntax with obsidian code tokens ([c8a1d39](https://github.com/stefan-vatov/fragments/commit/c8a1d392e1713f19fcdbc4c3d83832536255d7d9))
+- **editor:** make the recovered-draft banner readable and keep the header in place ([3192663](https://github.com/stefan-vatov/fragments/commit/3192663ea8254430bc842c26881dbf07e9af2454))
+- **preview:** keep rendered links and tags readable for any accent ([da88bad](https://github.com/stefan-vatov/fragments/commit/da88bad738b21238401e985e43eae5810ba14f5f))
+- **sidebar:** style the command palette key cap and button ([7f7e1ff](https://github.com/stefan-vatov/fragments/commit/7f7e1ff81c86cb62c3b2bfe6a77c962711dd5247))
+- **theme:** derive frag tokens from obsidian theme variables ([eb1191c](https://github.com/stefan-vatov/fragments/commit/eb1191cf4ec7682fe75f05ff6a51f40e4581ffc5))
+- **theme:** follow the obsidian accent and keep accent off running text ([f463489](https://github.com/stefan-vatov/fragments/commit/f46348996d6a341b7da23d9665ce0d568d0bfe89))
+- **theme:** give palette and dialog placeholders the legible subtle step ([9888139](https://github.com/stefan-vatov/fragments/commit/9888139bf77575926f4529c28befa14d1385d3af))
+- **theme:** use the obsidian interface font ([e258a48](https://github.com/stefan-vatov/fragments/commit/e258a48f12ae65e7d740692daebc9b2b96c64686))
+
 ## [1.6.8](https://github.com/stefan-vatov/fragments/compare/1.6.7...1.6.8) (2026-12-07)
 
 ### Bug Fixes
