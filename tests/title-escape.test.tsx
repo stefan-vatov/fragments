@@ -119,4 +119,26 @@ describe("title field", () => {
     expect(vault.files.get("Fragments/Beta.md")?.text).toContain("Body.\nhi!");
     await act(async () => root.unmount());
   });
+
+  it("returns focus to the renamed title in Preview", async () => {
+    const { root, viewEl, vault } = await mount();
+    await act(async () => {
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Preview fragment"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    await act(async () => {
+      input?.focus();
+      (input as HTMLInputElement).value = "Gamma";
+      input?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect([...vault.files.keys()]).toEqual(["Fragments/Gamma.md"]);
+    const title = viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]');
+    expect(title?.value).toBe("Gamma");
+    expect(document.activeElement).toBe(title);
+    await act(async () => root.unmount());
+  });
 });

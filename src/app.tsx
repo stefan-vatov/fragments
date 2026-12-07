@@ -2580,6 +2580,7 @@ function EditorToolbar({
   const titleInput = useRef<HTMLInputElement>(null);
   // Enter committed the title: focus must land somewhere after the rename.
   const titleCommitted = useRef(false);
+  const focusAfterRender = useFocusAfterRender();
   const focusedCreation = useRef(creationRevision);
   useLayoutEffect(() => {
     if (creating || focusedCreation.current === creationRevision || !titleInput.current) return;
@@ -2588,13 +2589,21 @@ function EditorToolbar({
     titleInput.current.select();
   }, [creating, creationRevision]);
   // Keep the uncontrolled field in sync with the committed title unless the user
-  // is editing it: remounting the input on every title change would drop the
-  // text typed but not yet committed.
+  // has typed into it: remounting the input on every title change would drop
+  // the text typed but not yet committed. A focused field the user has not
+  // touched still follows (a rename remounts it with the old title first).
+  const shownTitle = useRef<{ input: HTMLInputElement; title: string } | null>(null);
   useEffect(() => {
     const input = titleInput.current;
-    if (!input || input === input.ownerDocument.activeElement) return;
-    if (input.value !== selectedItem?.title) input.value = selectedItem?.title ?? "";
-  }, [selectedItem?.title]);
+    if (!input) return;
+    const shown =
+      shownTitle.current?.input === input ? shownTitle.current.title : input.defaultValue;
+    const untouched = input.value === shown;
+    if (input === input.ownerDocument.activeElement && !untouched) return;
+    const title = selectedItem?.title ?? "";
+    if (input.value !== title) input.value = title;
+    shownTitle.current = { input, title };
+  }, [selectedItem?.title, selectedItem?.path, creationRevision]);
   return (
     <header className="fragments-editor-header">
       {/* First in the DOM, as it is drawn first (above the title) in all but
@@ -2630,9 +2639,10 @@ function EditorToolbar({
                   // showing text the fragment never received.
                   if (!renamed && input.isConnected) input.value = selectedItem.title;
                   // Enter already moved to the fragment text. Without one
-                  // (Preview) the title keeps focus.
+                  // (Preview) focus returns to the title, which a rename
+                  // replaces: focus the new field once it has rendered.
                   if (!committed || !focusLost(input.ownerDocument)) return;
-                  focusFirst(
+                  focusAfterRender(
                     () => pane?.querySelector<HTMLElement>("textarea.fragments-editor"),
                     () => titleInput.current,
                   );
