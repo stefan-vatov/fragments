@@ -817,6 +817,9 @@ function LanguageInput({
   );
 }
 
+// A row shows this many tags and counts the rest.
+const ROW_TAGS = 2;
+
 function ResultRow({
   item,
   position,
@@ -844,6 +847,8 @@ function ResultRow({
   // screen reader where this row sits in the whole list. The name is the title;
   // tags and age are its description.
   const id = `${idPrefix}-${position}`;
+  const shownTags = item.tags.slice(0, ROW_TAGS);
+  const longestTag = Math.max(0, ...shownTags.map((tag) => tag.length));
   return (
     <button
       data-path={item.path}
@@ -860,7 +865,7 @@ function ResultRow({
       onKeyDown={(event) => onKeyDown(event, position)}
     >
       <span className="fragments-result-title">
-        <span className="fragments-result-name" id={`${id}-title`} dir="auto">
+        <span className="fragments-result-name" id={`${id}-title`} dir="auto" title={item.title}>
           {item.title}
         </span>
         {item.starred && <Star size={12} fill="currentColor" />}
@@ -870,9 +875,25 @@ function ResultRow({
       </span>
       <span className="fragments-result-meta" id={`${id}-meta`}>
         <span>
-          {item.tags.slice(0, 2).map((tag) => (
-            <small key={tag}>#{tag}</small>
+          {/* Only the longest tag shrinks, so a short one is never cut to
+              make room for it. */}
+          {shownTags.map((tag) => (
+            <small key={tag} style={{ flexShrink: tag.length === longestTag ? 1 : 0 }}>
+              #{tag}
+            </small>
           ))}
+          {item.tags.length > ROW_TAGS && (
+            <small
+              className="fragments-result-more"
+              title={item.tags
+                .slice(ROW_TAGS)
+                .map((tag) => `#${tag}`)
+                .join(" ")}
+            >
+              <span aria-hidden="true">+{item.tags.length - ROW_TAGS}</span>
+              <span className="fragments-sr-only">{item.tags.length - ROW_TAGS} more tags</span>
+            </small>
+          )}
         </span>
         <time
           dateTime={new Date(item.modified).toISOString()}

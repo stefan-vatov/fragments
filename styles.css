@@ -730,15 +730,17 @@
   font-size: var(--frag-fs-meta);
   line-height: 20px;
 }
-.fragments-result-meta span {
+.fragments-result-meta > span {
   display: flex;
   gap: 4px;
   min-width: 0;
   overflow: hidden;
 }
+/* No tag takes more than 16ch; only the longest shown tag shrinks below that. */
 .fragments-result-meta small {
   display: block;
   min-width: 0;
+  max-width: 16ch;
   height: 19px;
   padding: 0 7px;
   overflow: hidden;
@@ -759,6 +761,12 @@
 }
 .fragments-result.is-selected .fragments-result-meta small {
   color: var(--frag-text);
+}
+.fragments-result-meta .fragments-result-more {
+  flex-shrink: 0;
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 2px;
 }
 .fragments-result-meta time {
   flex: 0 0 auto;
@@ -1953,7 +1961,9 @@
   .fragments-app :is(.fragments-editor-header, .fragments-filter-row, .fragments-tags) button {
     position: relative;
   }
-  .fragments-app :is(.fragments-editor-header, .fragments-filter-row, .fragments-tags) button::after {
+  .fragments-app
+    :is(.fragments-editor-header, .fragments-filter-row, .fragments-tags)
+    button::after {
     content: "";
     position: absolute;
     inset: -8px -4px;
