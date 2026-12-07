@@ -50,14 +50,14 @@ export default class FragmentsPlugin extends Plugin {
     });
     this.addCommand({
       id: "new-fragment",
-      name: "New fragment",
+      name: "New snippet",
       callback: () => {
         void this.openAndCreate();
       },
     });
     this.addCommand({
       id: "search",
-      name: "Search fragments",
+      name: "Search snippets",
       callback: () => {
         void this.openSearch();
       },
