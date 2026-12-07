@@ -69,6 +69,12 @@ describe("deleting the open fragment externally", () => {
       "textarea.fragments-recovered-text",
     );
     expect(recovered?.value).toBe("Draft text");
+    // The banner sits under the editor header, so the title and toolbar stay put.
+    const header = viewEl.querySelector(".fragments-editor-header");
+    const banner = viewEl.querySelector(".fragments-recovered");
+    expect(
+      header && banner && header.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     const copied: string[] = [];
     Object.assign(navigator, {

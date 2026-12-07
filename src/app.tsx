@@ -3245,7 +3245,6 @@ function EditorPane() {
         className={`fragments-editor-pane ${mobilePane === "editor" ? "mobile-active" : ""}`}
         aria-busy={creating}
       >
-        {recovered && <RecoveredDraft text={recovered.text} onDismiss={dismissRecovered} />}
         <EditorToolbar
           scratchOpen={scratchOpen}
           toggleScratchpad={() => {
@@ -3255,6 +3254,7 @@ function EditorPane() {
             });
           }}
         />
+        {recovered && <RecoveredDraft text={recovered.text} onDismiss={dismissRecovered} />}
         {selectedItem ? (
           <>
             <div className={`fragments-editor-workspace ${scratchOpen ? "has-scratchpad" : ""}`}>
@@ -3442,10 +3442,14 @@ function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => vo
         value={text}
       />
       <div className="fragments-recovered-actions">
-        <button type="button" onClick={() => void navigator.clipboard?.writeText(text)}>
+        <button
+          type="button"
+          className="fragments-primary"
+          onClick={() => void navigator.clipboard?.writeText(text)}
+        >
           Copy draft
         </button>
-        <button type="button" onClick={onDismiss}>
+        <button type="button" className="fragments-recovered-dismiss" onClick={onDismiss}>
           Dismiss
         </button>
       </div>

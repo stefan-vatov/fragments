@@ -1706,24 +1706,48 @@
   }
 }
 
-/* A recuperated draft sits above the editor until it is copied or dismissed. */
+/* A recovered draft sits under the editor header until it is copied or
+   dismissed, so the title and toolbar stay where they were. */
 .fragments-recovered {
   display: grid;
   gap: 8px;
-  margin: 12px;
+  margin: 12px 20px 0;
   padding: 12px;
-  border: 1px solid var(--frag-line);
+  border: 1px solid color-mix(in srgb, var(--frag-danger) 40%, transparent);
   border-radius: 8px;
   background: var(--frag-panel);
+  color: var(--frag-text);
+  font-size: 13px;
 }
-
-.fragments-recovered textarea {
+.fragments-recovered p {
+  margin: 0;
+}
+.fragments-app .fragments-recovered textarea {
   width: 100%;
   min-height: 96px;
+  padding: 8px 10px;
   resize: vertical;
+  border: 1px solid var(--frag-control-line);
+  border-radius: var(--frag-radius);
+  background: var(--frag-control);
+  color: var(--frag-text);
+  font-family: var(--frag-snippet-font, var(--font-monospace));
+  font-size: 13px;
 }
-
 .fragments-recovered-actions {
   display: flex;
   gap: 8px;
+}
+.fragments-recovered-actions .fragments-primary {
+  height: 30px !important;
+  padding: 0 12px !important;
+}
+.fragments-recovered-actions .fragments-recovered-dismiss {
+  height: 30px;
+  padding: 0 10px;
+  color: var(--frag-muted);
+}
+.fragments-recovered-actions .fragments-recovered-dismiss:hover {
+  background: var(--frag-control-hover);
+  color: var(--frag-text);
 }
