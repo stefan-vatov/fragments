@@ -75,7 +75,7 @@ describe("actions in a popout window", () => {
     });
 
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Copy fragment"]')?.click();
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label="Copy snippet"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     expect(popoutWrite).toHaveBeenCalledWith("Body.\n");

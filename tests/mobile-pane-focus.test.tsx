@@ -231,7 +231,7 @@ describe("mobile pane focus", () => {
     expect(shown()).toBe("editor-pane");
     await escape(viewEl.querySelector("textarea.fragments-editor"));
     expect(shown()).toBe("editor-pane");
-    await escape(viewEl.querySelector('button[aria-label="Copy fragment"]'));
+    await escape(viewEl.querySelector('button[aria-label="Copy snippet"]'));
     expect(shown()).toBe("list-pane");
     expect(document.activeElement).toBe(viewEl.querySelector(".fragments-result.is-selected"));
     await act(async () => root.unmount());

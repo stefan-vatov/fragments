@@ -871,7 +871,7 @@ function Preview({
           // A throwing post-processor or embed must not leave a blank pane.
           const error = element.ownerDocument.createElement("p");
           error.className = "fragments-preview-error";
-          error.textContent = "This fragment could not be previewed.";
+          error.textContent = "This snippet could not be previewed.";
           ref.current.replaceChildren(error);
         });
       return () => {
@@ -1004,7 +1004,7 @@ function HighlightedEditor({
         onKeyDown={typedAhead.onKeyDown}
         onBlur={typedAhead.onBlur}
         onScroll={syncScroll}
-        placeholder={readOnly ? "Loading fragment…" : "Write your fragment…"}
+        placeholder={readOnly ? "Loading snippet…" : "Write your snippet…"}
       />
     </div>
   );
@@ -1552,7 +1552,7 @@ function useFragmentMutations({
     const pending = [...(transitioning.get(path)?.keys() ?? [])].at(-1);
     return pending
       ? Result.succeed(pending)
-      : Result.fail(new Error("Fragment is no longer available."));
+      : Result.fail(new Error("Snippet is no longer available."));
   };
   const enqueue = (task: () => Promise<void>): Promise<void> => {
     const run = mutations.current.then(task, task);
@@ -2397,8 +2397,8 @@ const hiddenLabels = {
   search: "Search snippets",
   filter: "Filter by tag",
   nav: "Fragments navigation",
-  title: "Fragment title",
-  text: "Fragment text",
+  title: "Snippet title",
+  text: "Snippet text",
   language: "Language",
   collection: "Collection",
   tags: "Edit tags",
@@ -3906,7 +3906,7 @@ function EditorToolbar({
           <div className="fragments-mode-switch" role="group" aria-labelledby={labelId("mode")}>
             <button
               className={mode === "edit" ? "mode-active" : ""}
-              aria-label={`Edit fragment (${MODE_SHORTCUT})`}
+              aria-label={`Edit snippet (${MODE_SHORTCUT})`}
               aria-keyshortcuts={Platform.isMacOS ? "Meta+E" : "Control+E"}
               aria-pressed={mode === "edit"}
               onClick={() => setMode("edit")}
@@ -3915,7 +3915,7 @@ function EditorToolbar({
             </button>
             <button
               className={mode === "preview" ? "mode-active" : ""}
-              aria-label={`Preview fragment (${MODE_SHORTCUT})`}
+              aria-label={`Preview snippet (${MODE_SHORTCUT})`}
               aria-keyshortcuts={Platform.isMacOS ? "Meta+E" : "Control+E"}
               aria-pressed={mode === "preview"}
               onClick={() => setMode("preview")}
@@ -3926,7 +3926,7 @@ function EditorToolbar({
           <ScratchpadToggle open={scratchOpen} toggle={toggleScratchpad} />
           <button
             className="fragments-primary fragments-copy"
-            aria-label="Copy fragment"
+            aria-label="Copy snippet"
             disabled={!draftReady}
             onClick={() => void copy().then((done) => done && flagCopied())}
           >
@@ -4270,7 +4270,7 @@ function EditorPane() {
           </>
         ) : showCreating ? (
           <div className="fragments-welcome" role="status">
-            <p>Creating fragment…</p>
+            <p>Creating snippet…</p>
           </div>
         ) : (
           // The scratchpad is an independent shared file; keep it reachable
@@ -4278,10 +4278,10 @@ function EditorPane() {
           <div className={`fragments-editor-workspace ${scratchOpen ? "has-scratchpad" : ""}`}>
             <div className="fragments-welcome">
               <FilePlus2 size={32} />
-              <h2>Your fragment library</h2>
-              <p>Choose a fragment or create one to begin.</p>
+              <h2>Your snippet library</h2>
+              <p>Choose a snippet or create one to begin.</p>
               <button className="fragments-primary" onClick={() => void createFragment()}>
-                New fragment
+                New snippet
               </button>
             </div>
             {scratchOpen && (
@@ -4330,7 +4330,7 @@ function EditorBanners() {
       )}
       {readFailed && (
         <div className="fragments-read-error">
-          <span role="alert">This fragment could not be loaded.</span>
+          <span role="alert">This snippet could not be loaded.</span>
           <button onClick={retryRead}>Retry</button>
         </div>
       )}
@@ -4346,7 +4346,7 @@ function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => vo
   const [copied, flagCopied] = useTransientFlag(1200);
   return (
     <div className="fragments-recovered">
-      <p role="status">A deleted fragment’s unsaved draft was kept.</p>
+      <p role="status">A deleted snippet’s unsaved draft was kept.</p>
       <textarea
         className="fragments-recovered-text"
         aria-labelledby={labelId("recovered")}

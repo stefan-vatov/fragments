@@ -74,7 +74,7 @@ describe("deleting the open fragment externally", () => {
     const banner = viewEl.querySelector(".fragments-recovered");
     // The status is the message alone, not the buttons whose label swaps.
     expect(banner?.querySelector('[role="status"]')?.textContent).toBe(
-      "A deleted fragment’s unsaved draft was kept.",
+      "A deleted snippet’s unsaved draft was kept.",
     );
     expect(
       header && banner && header.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING,

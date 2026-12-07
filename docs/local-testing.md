@@ -223,7 +223,7 @@ try {
     .getByRole('option', { name: /Welcome/ });
   await expect(welcome).toBeVisible();
   await welcome.click();
-  await expect(page.getByLabel('Fragment title', { exact: true })).toHaveValue('Welcome');
+  await expect(page.getByLabel('Snippet title', { exact: true })).toHaveValue('Welcome');
   await search.fill('');
   await page.screenshot({ path: join(session.root, 'exploration.png') });
 } finally {

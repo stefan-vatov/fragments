@@ -93,7 +93,7 @@ describe("global search focus", () => {
     await press(input, "Enter");
     expect(viewEl.querySelector<HTMLInputElement>(".fragments-title-input")?.value).toBe("Alpha");
     expect(input.value).toBe("");
-    expect(accessibleName(document.activeElement)).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Snippet text");
     await act(async () => root.unmount());
   });
 
@@ -110,7 +110,7 @@ describe("global search focus", () => {
     expect(input.value).toBe("");
     expect(document.activeElement).toBe(input);
     await press(input, "Escape");
-    expect(accessibleName(document.activeElement)).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Snippet text");
     await act(async () => root.unmount());
   });
 

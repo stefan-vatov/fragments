@@ -137,14 +137,14 @@ describe("renaming a reused untitled filename", () => {
       expect(titleInput(host).value).toBe("First note");
       expect(titleInput(host).readOnly).toBe(true);
       expect(host.querySelector(".fragments-editor")?.hasAttribute("readonly")).toBe(true);
-      expect(host.textContent).not.toContain("Creating fragment…");
+      expect(host.textContent).not.toContain("Creating snippet…");
       expect(files.size).toBe(1);
       // A slow creation does say so.
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 350));
       });
       expect(host.querySelector(".fragments-title-input")).toBeNull();
-      expect(host.textContent).toContain("Creating fragment…");
+      expect(host.textContent).toContain("Creating snippet…");
       await act(async () => {
         resume();
         await creation;

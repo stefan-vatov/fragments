@@ -63,15 +63,15 @@ describe("Ctrl/Cmd+E", () => {
     await act(async () => {
       expect(press(text, { key: "e", ctrlKey: true })).toBe(false);
     });
-    expect(pressed()).toBe("Preview fragment (Ctrl E)");
+    expect(pressed()).toBe("Preview snippet (Ctrl E)");
     expect(viewEl.querySelector("textarea.fragments-editor")).toBeNull();
     // The text left with Edit; focus is on the pressed Preview button, not the body.
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview fragment (Ctrl E)");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview snippet (Ctrl E)");
 
     await act(async () => {
       expect(press(document.activeElement!, { key: "e", metaKey: true })).toBe(false);
     });
-    expect(pressed()).toBe("Edit fragment (Ctrl E)");
+    expect(pressed()).toBe("Edit snippet (Ctrl E)");
     expect(document.activeElement).toBe(viewEl.querySelector("textarea.fragments-editor"));
     await act(async () => root.unmount());
   });
@@ -83,7 +83,7 @@ describe("Ctrl/Cmd+E", () => {
     await act(async () => {
       press(search, { key: "e", ctrlKey: true });
     });
-    expect(pressed()).toBe("Preview fragment (Ctrl E)");
+    expect(pressed()).toBe("Preview snippet (Ctrl E)");
     expect(document.activeElement).toBe(search);
     await act(async () => root.unmount());
   });
@@ -102,7 +102,7 @@ describe("Ctrl/Cmd+E", () => {
     await act(async () => {
       expect(press(text, { key: "e", ctrlKey: true, shiftKey: true })).toBe(true);
     });
-    expect(pressed()).toBe("Edit fragment (Ctrl E)");
+    expect(pressed()).toBe("Edit snippet (Ctrl E)");
     await act(async () => root.unmount());
   });
 
@@ -111,7 +111,7 @@ describe("Ctrl/Cmd+E", () => {
     await act(async () => {
       expect(press(document.body, { key: "e", ctrlKey: true })).toBe(false);
     });
-    expect(pressed()).toBe("Preview fragment (Ctrl E)");
+    expect(pressed()).toBe("Preview snippet (Ctrl E)");
     await act(async () => root.unmount());
   });
 

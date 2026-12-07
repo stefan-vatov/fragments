@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, expect, libraryRoot } from "./fixtures.mjs";
 
-const title = (page) => page.getByRole("textbox", { name: "Fragment title", exact: true });
-const editor = (page) => page.getByRole("textbox", { name: "Fragment text", exact: true });
+const title = (page) => page.getByRole("textbox", { name: "Snippet title", exact: true });
+const editor = (page) => page.getByRole("textbox", { name: "Snippet text", exact: true });
 const search = (page) => page.getByRole("textbox", { name: "Search snippets", exact: true });
 const navigation = (page) => page.getByRole("navigation", { name: "Fragments navigation" });
 const row = (page, name) =>
@@ -27,7 +27,7 @@ async function choose(page, name) {
   await search(page).fill(name);
   await row(page, name).click();
   await search(page).fill("");
-  await page.getByRole("button", { name: /^Edit fragment/ }).click();
+  await page.getByRole("button", { name: /^Edit snippet/ }).click();
   await expect(editor(page)).toBeEditable();
 }
 
@@ -52,7 +52,7 @@ test("deleting the file externally keeps the draft and offers recovery", async (
     const file = app.vault.getAbstractFileByPath(path);
     if (file) await app.vault.delete(file);
   }, path);
-  await expect(app.getByText(/deleted fragment.s unsaved draft was kept/i)).toBeVisible();
+  await expect(app.getByText(/deleted snippet.s unsaved draft was kept/i)).toBeVisible();
   await expect(app.getByRole("button", { name: "Copy draft", exact: true })).toBeVisible();
   await expect
     .poll(() =>
@@ -80,7 +80,7 @@ test("trash removes the open note and moves selection on", async ({ app, session
         ),
       )
       .toBe(true);
-    await expect(app.getByRole("button", { name: /^Edit fragment/ })).toBeVisible();
+    await expect(app.getByRole("button", { name: /^Edit snippet/ })).toBeVisible();
   } finally {
     await app.evaluate(() => {
       window.confirm = window.__fragmentsQaConfirm;
@@ -292,10 +292,10 @@ test("empty library creates a first fragment from the empty state", async ({ app
     for (const child of [...folder.children]) await app.vault.delete(child, true);
   }, libraryRoot);
   await expect(
-    app.getByText("Choose a fragment or create one to begin.", { exact: true }),
+    app.getByText("Choose a snippet or create one to begin.", { exact: true }),
   ).toBeVisible();
   await expect(app.locator(".fragments-result")).toHaveCount(0);
-  await app.getByRole("main").getByRole("button", { name: "New fragment", exact: true }).click();
+  await app.getByRole("main").getByRole("button", { name: "New snippet", exact: true }).click();
   await expect(title(app)).toHaveValue(/Untitled snippet/);
   await expect
     .poll(() =>
@@ -543,7 +543,7 @@ test("a dirty draft in another window survives a trash there", async ({ app, ses
             .locator("body")
             .innerText()
             .catch(() => "");
-          if (/deleted fragment.s unsaved draft was kept/i.test(text)) return true;
+          if (/deleted snippet.s unsaved draft was kept/i.test(text)) return true;
         }
         return false;
       })
@@ -806,7 +806,7 @@ test("an open preview refreshes on external edits", async ({ app, session }) => 
     );
   }, note);
   await choose(app, "Preview Refresh");
-  await app.getByRole("button", { name: /^Preview fragment/ }).click();
+  await app.getByRole("button", { name: /^Preview snippet/ }).click();
   await expect(app.locator(".fragments-preview")).toContainText("original");
   await session.host.evaluate(async (path) => {
     const file = app.vault.getFileByPath(path);
@@ -859,7 +859,7 @@ test("copying a fragment copies the unsaved draft", async ({ app, session }) => 
   });
   try {
     await editor(app).fill("DRAFT COPY TEXT");
-    await app.getByRole("button", { name: "Copy fragment", exact: true }).click();
+    await app.getByRole("button", { name: "Copy snippet", exact: true }).click();
     await expect.poll(() => app.evaluate(() => window.__fragmentsQaCopied)).toBe("DRAFT COPY TEXT");
   } finally {
     await app.evaluate(() => {
@@ -896,7 +896,7 @@ test("copying in preview copies the persisted body", async ({ app, session }) =>
     );
   }, note);
   await choose(app, "Preview Copy");
-  await app.getByRole("button", { name: /^Preview fragment/ }).click();
+  await app.getByRole("button", { name: /^Preview snippet/ }).click();
   await app.evaluate(() => {
     window.__fragmentsQaClipboard = navigator.clipboard.writeText.bind(navigator.clipboard);
     window.__fragmentsQaCopied = null;
@@ -906,7 +906,7 @@ test("copying in preview copies the persisted body", async ({ app, session }) =>
     };
   });
   try {
-    await app.getByRole("button", { name: "Copy fragment", exact: true }).click();
+    await app.getByRole("button", { name: "Copy snippet", exact: true }).click();
     await expect
       .poll(() => app.evaluate(() => window.__fragmentsQaCopied))
       .toBe("preview copy body");
@@ -1066,7 +1066,7 @@ test("case-only rename keeps a single file", async ({ app, session }) => {
 
 test("changing collection in preview keeps the preview", async ({ app, session }) => {
   await choose(app, "Playwright desk");
-  await app.getByRole("button", { name: /^Preview fragment/ }).click();
+  await app.getByRole("button", { name: /^Preview snippet/ }).click();
   await expect(app.locator(".fragments-preview")).toContainText("saffron telescope");
   await app.getByRole("combobox", { name: "Collection", exact: true }).selectOption("Other");
   await expect(app.locator(".fragments-preview")).toContainText("saffron telescope");
@@ -1130,7 +1130,7 @@ test("rapid sort toggles stay consistent", async ({ app }) => {
 
 test("starring in preview keeps the preview open", async ({ app }) => {
   await choose(app, "Playwright desk");
-  await app.getByRole("button", { name: /^Preview fragment/ }).click();
+  await app.getByRole("button", { name: /^Preview snippet/ }).click();
   await expect(app.locator(".fragments-preview")).toBeVisible();
   await app.getByRole("button", { name: "Star", exact: true, pressed: false }).click();
   await expect(app.locator(".fragments-preview")).toBeVisible();
@@ -1185,7 +1185,7 @@ test("rapid external edits keep the local draft and the external file", async ({
       "---\ntitle: Rapid Conflict\ntags: []\nstarred: false\nlanguage: plaintext\n---\n\nexternal two",
     );
   }, note);
-  await app.getByRole("textbox", { name: "Fragment title", exact: true }).press("ControlOrMeta+s");
+  await app.getByRole("textbox", { name: "Snippet title", exact: true }).press("ControlOrMeta+s");
   await expect.poll(() => readNote(disk(session, "Rapid Conflict.md"))).toContain("external two");
   await expect(editor(app)).toHaveValue("LOCAL DRAFT");
   await expect
@@ -1320,7 +1320,7 @@ test("renaming a collection folder while dirty keeps the draft", async ({ app, s
     await expect(editor(app)).toHaveValue("UNSAVED FOLDER DRAFT");
     await expect(title(app)).toHaveValue("Playwright desk");
     await expect(app.getByRole("button", { name: "Copy draft", exact: true })).toHaveCount(0);
-    await expect(app.getByText("Fragment is no longer available.")).toHaveCount(0);
+    await expect(app.getByText("Snippet is no longer available.")).toHaveCount(0);
   } finally {
     await session.host.evaluate(async (root) => {
       const folder = app.vault.getAbstractFileByPath(`${root}/Examples Renamed`);
@@ -1420,7 +1420,7 @@ test("an over-long collection name reports failure in the dialog", async ({ app 
 });
 
 test("the advertised Ctrl+K shortcut opens the command palette", async ({ app }) => {
-  await app.getByRole("textbox", { name: "Fragment title", exact: true }).click();
+  await app.getByRole("textbox", { name: "Snippet title", exact: true }).click();
   await app.keyboard.press("Control+k");
   await expect(app.getByRole("dialog", { name: "Command palette", exact: true })).toBeVisible();
 });

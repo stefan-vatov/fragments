@@ -75,7 +75,7 @@ describe("title field", () => {
     // Focus moves into the text during the keydown; its default would type a newline.
     expect(enter.defaultPrevented).toBe(true);
     expect([...vault.files.keys()]).toEqual(["Fragments/Beta.md"]);
-    expect(accessibleName(document.activeElement)).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Snippet text");
     await act(async () => root.unmount());
   });
 
@@ -124,7 +124,7 @@ describe("title field", () => {
   it("returns focus to the renamed title in Preview", async () => {
     const { root, viewEl, vault } = await mount();
     await act(async () => {
-      viewEl.querySelector<HTMLButtonElement>('button[aria-label^="Preview fragment"]')?.click();
+      viewEl.querySelector<HTMLButtonElement>('button[aria-label^="Preview snippet"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     const input = viewEl.querySelector<HTMLInputElement>("input.fragments-title-input");

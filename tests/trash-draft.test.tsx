@@ -71,7 +71,7 @@ describe("trashing a fragment with unsaved edits", () => {
     }
 
     expect(trashed.get("Fragments/Alpha.md")?.text).toContain("UNSAVED EDITS");
-    expect(notices).not.toContain("Fragment is no longer available.");
+    expect(notices).not.toContain("Snippet is no longer available.");
 
     await act(async () => {
       root.unmount();

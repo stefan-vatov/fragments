@@ -49,7 +49,7 @@ describe("editor header order", () => {
       "Search all fragments by title or tag",
       "Clear global search",
       "Back to snippet list",
-      "Fragment title",
+      "Snippet title",
     ]);
     await act(async () => root.unmount());
   });

@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, expect, libraryRoot } from "./fixtures.mjs";
 
-const title = (page) => page.getByRole("textbox", { name: "Fragment title", exact: true });
-const editor = (page) => page.getByRole("textbox", { name: "Fragment text", exact: true });
+const title = (page) => page.getByRole("textbox", { name: "Snippet title", exact: true });
+const editor = (page) => page.getByRole("textbox", { name: "Snippet text", exact: true });
 const search = (page) => page.getByRole("textbox", { name: "Search snippets", exact: true });
 const navigation = (page) => page.getByRole("navigation", { name: "Fragments navigation" });
 const notePath = (page) => page.locator(".fragments-title-wrap small").getAttribute("title");
@@ -28,7 +28,7 @@ async function choose(page, name) {
   await search(page).fill(name);
   await row(page, name).click();
   await search(page).fill("");
-  await page.getByRole("button", { name: /^Edit fragment/ }).click();
+  await page.getByRole("button", { name: /^Edit snippet/ }).click();
   await expect(editor(page)).toBeEditable();
 }
 
@@ -64,9 +64,9 @@ test("create, rename, edit, star and preview persist ordinary Markdown", async (
     .getByRole("button", { name: /^Starred/ })
     .click();
   await expect(row(app, "Playwright notebook")).toBeVisible();
-  await app.getByRole("button", { name: /^Preview fragment/ }).click();
+  await app.getByRole("button", { name: /^Preview snippet/ }).click();
   await expect(app.locator(".fragments-preview")).toContainText("Saved through the real editor.");
-  await app.getByRole("button", { name: /^Edit fragment/ }).click();
+  await app.getByRole("button", { name: /^Edit snippet/ }).click();
   await expect(editor(app)).toHaveValue("# Playwright notebook\n\nSaved through the real editor.");
 });
 

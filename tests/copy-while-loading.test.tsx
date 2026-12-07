@@ -61,7 +61,7 @@ describe("copy while the fragment is still loading", () => {
       root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
     });
 
-    const copy = viewEl.querySelector<HTMLButtonElement>('button[aria-label="Copy fragment"]');
+    const copy = viewEl.querySelector<HTMLButtonElement>('button[aria-label="Copy snippet"]');
     expect(copy).not.toBeNull();
     expect(copy?.disabled).toBe(true);
 

@@ -46,7 +46,7 @@ const mountWithFailedCopy = async () => {
   });
   vi.useFakeTimers();
   await act(async () => {
-    viewEl.querySelector<HTMLButtonElement>('button[aria-label="Copy fragment"]')?.click();
+    viewEl.querySelector<HTMLButtonElement>('button[aria-label="Copy snippet"]')?.click();
   });
   const toast = (): HTMLElement | null => viewEl.querySelector(".fragments-toast");
   const advance = async (ms: number): Promise<void> => {

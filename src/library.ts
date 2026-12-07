@@ -972,7 +972,7 @@ export class FragmentLibrary {
     const file = this.app.vault.getAbstractFileByPath(this.resolvePath(path));
     return file instanceof TFile && this.contains(file.path)
       ? Result.succeed(file)
-      : Result.fail(new Error("Fragment is no longer available."));
+      : Result.fail(new Error("Snippet is no longer available."));
   }
 
   private async ensureFolder(path: string): Promise<void> {

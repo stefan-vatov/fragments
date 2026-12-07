@@ -205,7 +205,7 @@ describe("dialog focus", () => {
     expect(viewEl.querySelector<HTMLInputElement>(".fragments-title-input")?.value).toBe(
       "Docker compose",
     );
-    expect(accessibleName(document.activeElement)).toBe("Fragment text");
+    expect(accessibleName(document.activeElement)).toBe("Snippet text");
     await act(async () => root.unmount());
   });
 
