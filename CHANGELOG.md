@@ -1,3 +1,33 @@
+## [1.6.6](https://github.com/stefan-vatov/fragments/compare/1.6.5...1.6.6) (2026-12-07)
+
+### Bug Fixes
+
+- **a11y:** announce toggle state once ([948de6f](https://github.com/stefan-vatov/fragments/commit/948de6f455943ef67f1f4fe7929457d93e16e958))
+- **a11y:** expose list position and short names for fragment options ([fc14852](https://github.com/stefan-vatov/fragments/commit/fc148521fb093c8d8a986b3379c313d11b449b77))
+- **a11y:** give the command palette combobox and listbox semantics ([31360db](https://github.com/stefan-vatov/fragments/commit/31360db8d0548fdcefb8b6406d7b4cfbc1752b6f))
+- **a11y:** label regions without triggering obsidian tooltips ([dac997c](https://github.com/stefan-vatov/fragments/commit/dac997c5feee560b94f22c023251f81b32c9d9c8))
+- **a11y:** link the collection error to its field ([217a136](https://github.com/stefan-vatov/fragments/commit/217a1361063b2b6eabe85d39a454f0e709fa2908))
+- **a11y:** make the sidebar a single tab stop with arrow navigation ([0ec3213](https://github.com/stefan-vatov/fragments/commit/0ec3213017cc74ca1047f88310939c0185ccb20c))
+- **a11y:** mark current scope and pressed tag chips correctly ([e8abbf5](https://github.com/stefan-vatov/fragments/commit/e8abbf5c2221224fca17a986f6b2a68d062a06b1))
+- **a11y:** order the header search before the title ([a3b7101](https://github.com/stefan-vatov/fragments/commit/a3b7101d1871e99ee6eec710c9670858b08bb2a7))
+- **a11y:** show focus rings on primary buttons and drop the palette's inner frame ([19195ab](https://github.com/stefan-vatov/fragments/commit/19195abb0996f2a1ffe6d433ee6590949235b245))
+- **editor:** drop a stale save failure once the conflict banner explains it ([c2d358f](https://github.com/stefan-vatov/fragments/commit/c2d358fff824cd804613045448ef551b9386a6be))
+- **editor:** keep keys typed while a title rename moves the note ([5822374](https://github.com/stefan-vatov/fragments/commit/582237445372590212eeb9de924603202843a31d))
+- **editor:** keep one language suggester per field ([b9c1968](https://github.com/stefan-vatov/fragments/commit/b9c196822a7bceada7d5f8f445812e8c5b04f8db))
+- **editor:** return focus to the renamed title in preview ([5113e74](https://github.com/stefan-vatov/fragments/commit/5113e74886423e2e480a27e9c8678c084949c94b))
+- **editor:** show a conflict refusal once, in the banner ([8bb2d48](https://github.com/stefan-vatov/fragments/commit/8bb2d48c1ffcf97bb538f833a3fd994d58e6fb69))
+- **i18n:** derive list and result text direction from content ([9ac93fd](https://github.com/stefan-vatov/fragments/commit/9ac93fd6e3c7d418f71382bfb49c3d5649720349))
+- **keyboard:** scope shortcuts with cross-window node checks in popouts ([86d3743](https://github.com/stefan-vatov/fragments/commit/86d3743b8e467a6f06a66c8246007a2797685d04))
+- **layout:** agree on the single-pane breakpoint at exactly 800 px ([6f65fda](https://github.com/stefan-vatov/fragments/commit/6f65fda091b85e949740edd0adf6f6f8d6db7cc0))
+- **list:** keep a tab stop and focus when the selected row scrolls away ([53b101b](https://github.com/stefan-vatov/fragments/commit/53b101bc2db627004488517002063e5145d2fc66))
+- **list:** keep arrow navigation inside the list in single-pane layout ([30f34b5](https://github.com/stefan-vatov/fragments/commit/30f34b54afcb483837148d47eac733dcd83abce7))
+- **list:** open the row the arrows reached when enter follows at once ([0d5426b](https://github.com/stefan-vatov/fragments/commit/0d5426b5b59ea0cf64b6f020d54fb225ddbf334f))
+- **list:** show the sort value and disable sorting while searching ([1f03896](https://github.com/stefan-vatov/fragments/commit/1f038967262a5432aadb26d0111fb66b02c33e0e))
+- **mobile:** make navigation a toggle and close it on escape ([5e9ca20](https://github.com/stefan-vatov/fragments/commit/5e9ca2007ea1abda7d3ffc2164e9f80802275ca6))
+- **scratchpad:** clear the conflict alert after reload from disk ([efdac8e](https://github.com/stefan-vatov/fragments/commit/efdac8eccf76ed92e129e2e55b59daf30b1ea0b1))
+- **search:** clear on escape, refocus after clear and reach results by keyboard ([0ac9794](https://github.com/stefan-vatov/fragments/commit/0ac979457180f2aa34574cec958aebfd607e5b44))
+- **tags:** leave the note untouched when its tags are committed unchanged ([65a6fe7](https://github.com/stefan-vatov/fragments/commit/65a6fe719492cc4d43fa6673110b9d1ee87726ef))
+
 ## [1.6.5](https://github.com/stefan-vatov/fragments/compare/1.6.4...1.6.5) (2026-12-07)
 
 ### Bug Fixes
