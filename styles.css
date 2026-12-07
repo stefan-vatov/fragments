@@ -733,9 +733,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Meta text steps up to muted on the tinted selected row to keep 4.5:1. */
+/* Meta text steps up to muted on the tinted selected row to keep 4.5:1; a
+   tag pill there sits on the chip fill over the tint, so it takes the text
+   colour. */
 .fragments-result.is-selected .fragments-result-meta {
   color: var(--frag-muted);
+}
+.fragments-result.is-selected .fragments-result-meta small {
+  color: var(--frag-text);
 }
 .fragments-result-meta time {
   flex: 0 0 auto;
