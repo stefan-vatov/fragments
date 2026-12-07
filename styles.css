@@ -618,6 +618,9 @@
 }
 .fragments-title-wrap input {
   width: 100%;
+  min-width: 0;
+  /* Shows where a long title is cut while the field is not being edited. */
+  text-overflow: ellipsis;
   padding: 0;
   border: 0;
   background: none;
@@ -809,6 +812,15 @@
   background: var(--frag-chip);
   color: #d0d0d0;
   font-size: 11px;
+}
+/* A long tag stays inside the editor column; its full text is in the tooltip. */
+.fragments-tags span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 24px;
 }
 .fragments-tags button {
   border-style: dashed;

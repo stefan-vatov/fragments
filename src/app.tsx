@@ -2360,6 +2360,7 @@ function EditorToolbar({
               ref={titleInput}
               key={`${creationRevision}:${selectedItem.path}`}
               aria-label="Fragment title"
+              title={selectedItem.title}
               defaultValue={selectedItem.title}
               readOnly={creating}
               onFocus={clearTitleRejected}
@@ -2483,6 +2484,48 @@ function CollectionPicker({
   );
 }
 
+// The inline tag editor's state. Its draft belongs to the fragment it was
+// opened for: a selection change commits it there, not to the replacement.
+function useTagEditor(
+  selectedItem: Fragment | undefined,
+  updateTags: (value: string, path?: string) => Promise<void>,
+) {
+  const [editingTags, setEditingTags] = useState(false);
+  const [tagDraft, setTagDraft] = useState("");
+  const cancelTags = useRef(false);
+  const tagButton = useRef<HTMLButtonElement>(null);
+  const focusAfterRender = useFocusAfterRender();
+  const tagTarget = useRef<string | null>(null);
+  const previousPath = useRef<string | null>(selectedItem?.path ?? null);
+  useEffect(() => {
+    const path = selectedItem?.path ?? null;
+    if (previousPath.current === path) return;
+    previousPath.current = path;
+    if (tagTarget.current !== null && !cancelTags.current)
+      void updateTags(tagDraft, tagTarget.current);
+    tagTarget.current = null;
+    cancelTags.current = false;
+    setEditingTags(false);
+  }, [selectedItem?.path]);
+  const finishTags = (): void => {
+    if (!cancelTags.current) void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
+    cancelTags.current = false;
+    tagTarget.current = null;
+    setEditingTags(false);
+  };
+  return {
+    editingTags,
+    setEditingTags,
+    tagDraft,
+    setTagDraft,
+    cancelTags,
+    tagTarget,
+    finishTags,
+    tagButton,
+    focusAfterRender,
+  };
+}
+
 function EditorPane() {
   const {
     mobilePane,
@@ -2504,8 +2547,9 @@ function EditorPane() {
     recovered,
     dismissRecovered,
   } = useAppContext();
-  const [editingTags, setEditingTags] = useState(false);
-  const [tagDraft, setTagDraft] = useState("");
+  const tagEditor = useTagEditor(selectedItem, updateTags);
+  const { editingTags, setEditingTags, tagDraft, setTagDraft, cancelTags, tagTarget } = tagEditor;
+  const { finishTags, tagButton, focusAfterRender } = tagEditor;
   const scratchHost = view as Partial<
     Pick<FragmentsView, "readScratchOpen" | "rememberScratchOpen">
   >;
@@ -2517,29 +2561,6 @@ function EditorPane() {
     saveScratchpad,
     reloadScratchpad,
   } = useScratchpad(library, library.scratchpadPath());
-  const cancelTags = useRef(false);
-  const tagButton = useRef<HTMLButtonElement>(null);
-  const focusAfterRender = useFocusAfterRender();
-  // The fragment the open tag editor belongs to; a selection change must commit
-  // the draft to that fragment, not to the one replacing it.
-  const tagTarget = useRef<string | null>(null);
-  const previousPath = useRef<string | null>(selectedItem?.path ?? null);
-  useEffect(() => {
-    const path = selectedItem?.path ?? null;
-    if (previousPath.current === path) return;
-    previousPath.current = path;
-    if (tagTarget.current !== null && !cancelTags.current)
-      void updateTags(tagDraft, tagTarget.current);
-    tagTarget.current = null;
-    cancelTags.current = false;
-    setEditingTags(false);
-  }, [selectedItem?.path]);
-  const finishTags = (): void => {
-    if (!cancelTags.current) void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
-    cancelTags.current = false;
-    tagTarget.current = null;
-    setEditingTags(false);
-  };
   return (
     <>
       <main
@@ -2581,7 +2602,9 @@ function EditorPane() {
                     className={`fragments-tags ${selectedItem.tags.length || editingTags ? "has-tags" : ""}`}
                   >
                     {selectedItem.tags.map((tag) => (
-                      <span key={tag}>#{tag}</span>
+                      <span key={tag} title={`#${tag}`}>
+                        #{tag}
+                      </span>
                     ))}
                     {editingTags ? (
                       <input
