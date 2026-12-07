@@ -3,15 +3,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** A lazily resolved focus candidate: the element may only exist after a render. */
 export type FocusTarget = () => HTMLElement | null | undefined;
 
+// Chromium's FocusOptions.focusVisible (not yet in TypeScript's DOM types):
+// a moved focus shows its ring even when a pointer started the action.
+const visibleFocus: FocusOptions & { focusVisible: boolean } = { focusVisible: true };
+
 // Keyboard focus must not fall to <body> when the control holding it closes or
 // unmounts (a dialog React already removed, a tag field that unmounts on
 // commit). Focus the first candidate that is still in the document and can
 // take focus; a hidden pane's control refuses it, so the next one is tried.
+// Focus moved for the user is drawn with its ring, so a mouse user who
+// created a collection sees where focus went.
 export const focusFirst = (...targets: FocusTarget[]): boolean => {
   for (const target of targets) {
     const element = target();
     if (!element?.isConnected) continue;
-    element.focus();
+    element.focus(visibleFocus);
     if (element.ownerDocument.activeElement === element) return true;
   }
   return false;
