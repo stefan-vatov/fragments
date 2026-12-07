@@ -6,6 +6,7 @@ validation:
   - tests/body-roundtrip.test.tsx
   - tests/vault-frontmatter.test.ts
   - tests/collection-names.test.tsx
+  - tests/tags.test.ts
   - tests/stale-read.test.tsx
   - tests/external-rename-draft.test.tsx
   - tests/fragment-conflict-reload.test.tsx
@@ -24,6 +25,13 @@ The README's published product contract makes each fragment
 an ordinary Markdown note under the selected vault folder. YAML frontmatter
 stores `tags`, `starred`, `language`, and an optional `title`; the Markdown body
 is the fragment. These files remain editable in Obsidian or another editor.
+Tags committed in the editor are written in a form Obsidian reads as tags:
+whitespace becomes `-`; characters other than letters, numbers, marks, `_`,
+`-`, `/` and emoji are removed; repeated slashes collapse and leading or
+trailing slashes are dropped; values left empty or made only of ASCII digits
+are not written. Tags are lowercased and deduplicated in order, and the editor
+names any tag it changed or left out. Tags already in a note are read as
+written; a commit whose written form equals the note's tags writes nothing.
 Collections correspond to subfolders of the library folder.
 
 A new collection name is compared with the existing collections without

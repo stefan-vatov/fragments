@@ -61,6 +61,7 @@ import { focusFirst, focusLost, useFocusAfterRender } from "./focus";
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState } from "./list-empty";
+import { normaliseTags, tagHint } from "./tags";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -1108,15 +1109,6 @@ function useTitleRejection(path: string | undefined, dirty: boolean) {
   return { titleRejected, setTitleRejected, clearTitleRejected, titleSaving, setTitleSaving };
 }
 
-// Collapse repeats so "Work, work" stores one tag and renders one chip.
-const parseTags = (value: string): string[] => [
-  ...new Set(
-    value
-      .split(",")
-      .map((tag) => tag.trim().replace(/^#/, "").toLowerCase())
-      .filter(Boolean),
-  ),
-];
 const sameTags = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((tag, index) => tag === b[index]);
 
@@ -1213,7 +1205,9 @@ function useFragmentMutations({
   const updateTags = async (value: string, path?: string): Promise<void> => {
     const source = path ?? selectedItem?.path;
     if (!source) return;
-    const tags = parseTags(value);
+    // Stored the way Obsidian reads tags; repeats collapse so "Work, work"
+    // stores one tag and renders one chip.
+    const { tags } = normaliseTags(value);
     // Committing the tags the note already has writes nothing: a frontmatter
     // write would reformat the YAML without changing what it says.
     const current = library.entries().find((item) => item.path === source)?.tags;
@@ -3155,13 +3149,25 @@ function useTagEditor(
     cancelTags.current = false;
     setEditingTags(false);
   }, [selectedItem?.path]);
+  // A commit that had to change the typed tags says so for two seconds.
+  const [tagNote, setTagNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tagNote) return undefined;
+    const timer = window.setTimeout(() => setTagNote(null), 2_000);
+    return () => window.clearTimeout(timer);
+  }, [tagNote]);
+  useEffect(() => setTagNote(null), [selectedItem?.path]);
   const finishTags = (): void => {
-    if (!cancelTags.current) void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
+    if (!cancelTags.current) {
+      void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
+      setTagNote(tagHint(normaliseTags(tagDraft)));
+    }
     cancelTags.current = false;
     tagTarget.current = null;
     setEditingTags(false);
   };
   return {
+    tagNote,
     editingTags,
     setEditingTags,
     tagDraft,
@@ -3298,6 +3304,10 @@ function EditorPane() {
                         + tag
                       </button>
                     )}
+                    {/* The live region stays mounted so the note is announced. */}
+                    <output className="fragments-tag-note" title={tagEditor.tagNote ?? undefined}>
+                      {tagEditor.tagNote}
+                    </output>
                   </div>
                 </div>
                 <EditorBanners />
