@@ -993,7 +993,9 @@ function ResultRow({
                 .join(" ")}
             >
               <span aria-hidden="true">+{item.tags.length - ROW_TAGS}</span>
-              <span className="fragments-sr-only">{item.tags.length - ROW_TAGS} more tags</span>
+              <span className="fragments-sr-only">
+                {plural(item.tags.length - ROW_TAGS, "more tag", "more tags")}
+              </span>
             </small>
           )}
         </span>

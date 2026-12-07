@@ -63,6 +63,13 @@ describe("tags on a list row", () => {
     await act(async () => root.unmount());
   });
 
+  it("names a single hidden tag in the singular", async () => {
+    const { viewEl, root } = await mount([["Fragments/Three.md", note("Three", ["a", "b", "c"])]]);
+    const more = rowFor(viewEl, "Three").querySelector<HTMLElement>(".fragments-result-more");
+    expect(more?.querySelector(".fragments-sr-only")?.textContent).toBe("1 more tag");
+    await act(async () => root.unmount());
+  });
+
   it("lets only the longer tag shrink", async () => {
     const { viewEl, root } = await mount([
       ["Fragments/Mixed.md", note("Mixed", ["a-really-long-tag-name", "go"])],
