@@ -11,42 +11,51 @@
   height: 100%;
 }
 .fragments-app {
-  /* Every colour in the stylesheet goes through these tokens. */
-  --frag-bg: #1a1a1a;
-  --frag-panel: #1c1c1c;
-  --frag-editor: #212121;
-  --frag-popover: #212121;
-  --frag-code-block: #181818;
-  --frag-line: #303030;
-  --frag-line-soft: #292929;
-  --frag-text: #eee;
-  --frag-muted: #aaa;
-  --frag-subtle: #929292;
-  --frag-danger: #f08076;
+  /* Every colour comes from the active Obsidian theme; Fragments keeps no
+     palette of its own. */
+  --frag-bg: var(--background-secondary);
+  --frag-panel: var(--background-primary-alt);
+  --frag-editor: var(--background-primary);
+  --frag-popover: var(--modal-background, var(--background-primary));
+  --frag-code-block: var(--code-background);
+  --frag-line: var(--background-modifier-border);
+  --frag-line-soft: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+  --frag-text: var(--text-normal);
+  --frag-muted: var(--text-muted);
+  /* Meta, labels, counts and placeholders: one step below muted that stays
+     legible (at least 4.5:1); Obsidian's faint text is for decoration only. */
+  --frag-subtle: color-mix(in oklab, var(--text-muted) 85%, var(--text-faint));
+  --frag-danger: color-mix(in oklab, var(--text-error) 85%, var(--text-normal));
   --frag-accent: #f0a500;
   --frag-accent-hover: #ffbd2b;
   --frag-on-accent: #171717;
   --frag-accent-tint: #3a301d;
   --frag-accent-line: #936616;
-  --frag-control: #242424;
-  --frag-control-hover: #303030;
-  --frag-control-line: #3b3b3b;
-  --frag-control-line-hover: #5a5a5a;
-  --frag-hover: #252525;
-  --frag-selected: #292929;
-  --frag-chip: #292929;
-  --frag-selection: #f0a50088;
-  --frag-overlay: #000b;
-  --frag-shadow-popover: 0 12px 30px #0008;
-  --frag-shadow-modal: 0 22px 80px #0008;
-  --frag-code: #d3d3d3;
-  --frag-code-comment: #8d9a89;
-  --frag-code-keyword: #d59ad8;
-  --frag-code-string: #b6d58d;
-  --frag-code-value: #dfaf77;
-  --frag-code-function: #8bc8e8;
-  --frag-code-property: #e3bd7b;
-  --frag-radius: 6px;
+  --frag-control: var(--background-modifier-form-field);
+  --frag-control-hover: var(--background-modifier-hover);
+  /* Field edges, nudged toward muted text so a field stays visible (at least
+     3:1 against the pane around it). */
+  --frag-control-line: color-mix(
+    in oklab,
+    var(--text-muted) 65%,
+    var(--background-modifier-border-hover)
+  );
+  --frag-control-line-hover: var(--text-muted);
+  --frag-hover: var(--background-modifier-hover);
+  --frag-selected: var(--background-modifier-active-hover);
+  --frag-chip: var(--background-modifier-hover);
+  --frag-selection: var(--text-selection);
+  --frag-overlay: var(--background-modifier-cover);
+  --frag-shadow-popover: var(--shadow-s);
+  --frag-shadow-modal: var(--shadow-l);
+  --frag-code: var(--code-normal);
+  --frag-code-comment: var(--code-comment);
+  --frag-code-keyword: var(--code-keyword);
+  --frag-code-string: var(--code-string);
+  --frag-code-value: var(--code-value);
+  --frag-code-function: var(--code-function);
+  --frag-code-property: var(--code-property);
+  --frag-radius: var(--radius-s);
   display: flex;
   width: 100%;
   height: 100%;
@@ -97,10 +106,6 @@
 .fragments-app ::selection {
   background: var(--frag-selection);
   color: inherit;
-}
-.fragments-app * {
-  scrollbar-color: var(--frag-control-line-hover) transparent;
-  scrollbar-width: thin;
 }
 .fragments-app :where(button, input, select, textarea) {
   margin: 0;
@@ -376,7 +381,7 @@
   flex: 0 0 auto;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--frag-control-line);
+  border: 1px solid var(--frag-line);
   border-radius: 999px;
   color: var(--frag-text);
   background: var(--frag-chip);
@@ -505,7 +510,7 @@
   height: 19px;
   padding: 0 7px;
   overflow: hidden;
-  border: 1px solid var(--frag-control-line);
+  border: 1px solid var(--frag-line);
   border-radius: 999px;
   background: var(--frag-chip);
   color: var(--frag-muted);
@@ -909,7 +914,7 @@
   flex: 0 0 auto;
   height: 26px;
   padding: 0 9px;
-  border: 1px solid var(--frag-control-line);
+  border: 1px solid var(--frag-line);
   border-radius: 999px;
   background: var(--frag-chip);
   color: var(--frag-text);
@@ -937,6 +942,7 @@
 }
 .fragments-tags button {
   border-style: dashed;
+  border-color: var(--frag-control-line);
   background: transparent;
   color: var(--frag-subtle);
 }
