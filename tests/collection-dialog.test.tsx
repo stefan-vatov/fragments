@@ -76,11 +76,15 @@ describe("new collection dialog", () => {
 
     expect(host.querySelector(".fragments-small-dialog")).toBeNull();
     expect(library.collections()).toEqual(["reading"]);
-    // The new collection's row takes focus; the scope does not change.
-    expect((document.activeElement as HTMLElement | null)?.dataset.collection).toBe("reading");
-    expect(
-      host.querySelector(".fragments-navigation [aria-current='page']")?.textContent,
-    ).toContain("All snippets");
+    // The scope switches to the new collection and its row takes focus as the
+    // navigation's tab stop.
+    const row = document.activeElement as HTMLElement | null;
+    expect(row?.dataset.collection).toBe("reading");
+    expect(row?.getAttribute("aria-current")).toBe("page");
+    expect(row?.tabIndex).toBe(0);
+    expect(host.querySelector("input.fragments-search-input")?.getAttribute("placeholder")).toBe(
+      "Search in reading…",
+    );
 
     // An existing name, in any case, is refused in place.
     await act(async () => open!.click());

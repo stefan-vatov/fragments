@@ -1732,8 +1732,15 @@ function useController({ plugin, view, handle }: Props) {
   const [tagFilter, setTagFilter] = useState(restored?.tagFilter ?? "");
   const [sort, setSort] = useState<"recent" | "name">(restored?.sort ?? "recent");
   const [mode, setMode] = useState<"edit" | "preview">(restored?.mode ?? "edit");
+  // A new collection becomes the scope. The pane stays put: in the single-pane
+  // layout the navigation, which holds its row, stays on screen.
+  const openCollection = useCallback((name: string): void => {
+    setScope({ kind: "collection", value: name });
+    setTagFilter("");
+    setQuery("");
+  }, []);
   const { dialog, setDialog, dialogReturn, newCollection, setNewCollection, ...collectionForm } =
-    useDialogState(library);
+    useDialogState(library, openCollection);
   const [mobilePane, setMobilePane] = useState<MobilePane>(restored?.mobilePane ?? "list");
   const narrow = useNarrowLayout(view);
   // Keep the serialised state current so a workspace restore sees the last view.
@@ -2082,12 +2089,18 @@ function useDialogStateReset(
   }, [dialog, resetCollectionError, setNewCollection, setPaletteIndex, setPaletteQuery]);
 }
 
-function useDialogState(library: FragmentLibrary) {
+function useDialogState(library: FragmentLibrary, openCollection: (name: string) => void) {
   const [dialog, setDialog] = useState<Dialog>(null);
   // Where focus goes when the open dialog closes; null returns it to the opener.
   const dialogReturn = useRef<DialogReturn>(null);
   const [newCollection, setNewCollection] = useState("");
-  const form = useCollectionCreate(library, setNewCollection, setDialog, dialogReturn);
+  const form = useCollectionCreate(
+    library,
+    setNewCollection,
+    setDialog,
+    dialogReturn,
+    openCollection,
+  );
   return { dialog, setDialog, dialogReturn, newCollection, setNewCollection, ...form };
 }
 
@@ -2096,6 +2109,7 @@ function useCollectionCreate(
   setNewCollection: (value: string) => void,
   setDialog: (value: Dialog) => void,
   dialogReturn: RefObject<DialogReturn>,
+  openCollection: (name: string) => void,
 ) {
   const [collectionPending, setCollectionPending] = useState(false);
   const [collectionError, setCollectionError] = useState<string | null>(null);
@@ -2109,7 +2123,9 @@ function useCollectionCreate(
     await (async () => {
       const result = await attempt(async () => {
         const created = await library.createCollection(name);
-        // The new collection's row takes focus, so the result is visible.
+        // The list switches to the new collection and its row takes focus,
+        // so the result is visible and ready for a first snippet.
+        openCollection(created);
         dialogReturn.current = { collection: created };
         setNewCollection("");
         setDialog(null);
