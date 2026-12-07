@@ -101,10 +101,9 @@ export default class FragmentsPlugin extends Plugin {
           .filter((entry) => entry.path === oldPath || entry.path.startsWith(`${oldPath}/`))
           .map((entry) => [entry.path, `${file.path}${entry.path.slice(oldPath.length)}`] as const);
         if (file instanceof TFile) {
-          this.library.remove(oldPath);
           // The open draft still writes to the old path: point it at the new
           // file and persist before the list rebuild moves the selection away.
-          this.library.relocate(oldPath, file.path);
+          this.library.renamed(oldPath, file.path);
           void this.flushDrafts()
             .catch(() => undefined)
             .then(() => this.library.refresh(file));
@@ -112,7 +111,7 @@ export default class FragmentsPlugin extends Plugin {
           return;
         }
         if (!(file instanceof TFolder)) return;
-        // A list scoped to the renamed collection follows it to the new name.
+        // A list scoped to the renamed collection follows it once it is applied.
         this.library.folderMoved(oldPath, file.path);
         // Obsidian announces a folder before it re-keys the descendants, each in
         // its own later event. Until then the moved notes exist under neither
@@ -202,7 +201,14 @@ export default class FragmentsPlugin extends Plugin {
     }
     void this.flushDrafts()
       .catch(() => undefined)
-      .then(() => this.library.load(moved));
+      .then(() => {
+        const loaded = this.library.load(moved);
+        // load() publishes the moved notes before it first waits, so a list
+        // scoped to the moved collection follows it in the same render and
+        // keeps its open note.
+        this.library.folderMoveApplied(oldPath);
+        return loaded;
+      });
   }
 
   activateView(options: { reveal?: boolean } = {}): Promise<WorkspaceLeaf | undefined> {

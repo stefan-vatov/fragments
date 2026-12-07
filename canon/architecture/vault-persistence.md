@@ -3,6 +3,7 @@ status: reference
 scope: [fragments]
 validation:
   - e2e/fragments.spec.mjs
+  - e2e/exploration.spec.mjs
   - tests/body-roundtrip.test.tsx
   - tests/vault-frontmatter.test.ts
   - tests/collection-names.test.tsx
@@ -94,10 +95,13 @@ block or choosing "Load file version" discards every kept draft for that
 note, older ones included; a discarded draft never returns.
 
 A local rename retains the selected file and typed title while metadata writes
-settle. External renames within the configured library retain the open editor
-and its draft even when that note is outside the current list filter. Neither
-an intermediate indexing gap nor a late vault event authorizes switching the
-editor to another note.
+settle. External renames and moves within the configured library, of the open
+note or of a folder above it, retain the open editor and its draft, including
+keys typed while the move lands, even when that note is outside the current
+list filter. They are not removals: keyboard focus stays where it was. Only a
+real removal of the open note (a delete, or a move out of the library) may move
+focus. Neither an intermediate indexing gap nor a late vault event authorizes
+switching the editor to another note.
 
 The scratchpad is shared across fragments and persists in
 `_fragments-scratchpad.md` inside the selected library folder. It survives

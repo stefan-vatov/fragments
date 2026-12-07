@@ -609,12 +609,32 @@ function useRecoveries(
   };
 }
 
+// Returning to a path, or reusing an untitled filename, starts a new buffer.
+// An external rename or move of the open note is the same draft under a new
+// path: its owner follows the note, so the buffer, its pending save and the
+// keystrokes typed meanwhile are kept instead of re-read from the file.
+function useDraftOwner(
+  library: FragmentLibrary,
+  selected: string | null,
+  creationRevision: number,
+): DraftOwner {
+  const current = useRef<{ owner: DraftOwner; revision: number } | null>(null);
+  const previous = current.current;
+  if (previous && previous.revision === creationRevision) {
+    const { owner } = previous;
+    if (owner.path === selected) return owner;
+    if (owner.path !== null && selected !== null && library.relocation(owner.path) === selected) {
+      owner.path = selected;
+      return owner;
+    }
+  }
+  const owner: DraftOwner = { path: selected, edits: 0 };
+  current.current = { owner, revision: creationRevision };
+  return owner;
+}
+
 function useDraft(library: FragmentLibrary, selected: string | null, creationRevision: number) {
-  // Returning to a path, or reusing an untitled filename, starts a new buffer.
-  const owner = useMemo<DraftOwner>(
-    () => ({ path: selected, edits: 0 }),
-    [selected, creationRevision],
-  );
+  const owner = useDraftOwner(library, selected, creationRevision);
   const [buffer, setBuffer] = useState<DraftBuffer | null>(null);
   // Failed autosaves belong to the draft that failed: another fragment's
   // first save must not inherit its backoff.
@@ -2179,6 +2199,8 @@ function useCollectionScopeKept(
     // While the library folder itself is missing (deleted, or renamed and not
     // yet re-read) no collection can be told apart from a vanished one.
     if (!folderExists) return;
+    // A collection whose folder is mid-move is announced once applied.
+    if (scope.kind === "collection" && library.movePending(scope.value ?? "")) return;
     const previous = seen.current;
     seen.current = collections;
     Option.match(vanishedCollection(scope, previous, collections), {
@@ -2189,7 +2211,7 @@ function useCollectionScopeKept(
         setScope(survivingScope(name, collections));
       },
     });
-  }, [view, collections, folderExists, scope, setScope]);
+  }, [view, library, collections, folderExists, scope, setScope]);
   useEffect(() => {
     if (!listFocusOwed.current) return;
     listFocusOwed.current = false;
@@ -2219,7 +2241,7 @@ function useController({ plugin, view, handle }: Props) {
   const narrow = useNarrowLayout(view);
   // Keep the serialised state current so a workspace restore sees the last view.
   usePersistedState(view, { selected, scope, query, tagFilter, sort, mode, mobilePane });
-  const selectedItem = pickSelected(entries, selected, transitioning.current);
+  const { selectedItem, noteKey } = useOpenNote(library, entries, selected, transitioning);
   const draftState = useDraft(library, selectedItem?.path ?? null, creationRevision);
   const { announcement, announce } = useAnnouncer();
   const { body, draft, dirty, ready: draftReady, save, edit } = draftState;
@@ -2359,6 +2381,7 @@ function useController({ plugin, view, handle }: Props) {
     now,
     showCreating,
     selectedItem: showCreating ? undefined : selectedItem,
+    noteKey,
     body,
     draft,
     dirty,
@@ -2537,6 +2560,46 @@ function pickSelected(
     entries.find((item) => item.path === selected) ??
     (selected ? [...(transitioning.get(selected)?.values() ?? [])].at(-1)?.item : undefined)
   );
+}
+
+// An external rename or move of the open note, or of a folder above it, evicts
+// its row before the note is indexed under the new path. The note has not
+// gone: the last item shown stays on screen through that gap, so the editor,
+// its draft and focus stay put instead of reacting to a removal. A move out of
+// the library, or a note whose file is gone, is a removal. `noteKey` names the
+// note across such moves, so fields keyed by it are not remounted (and do not
+// lose focus) when only its path changed.
+function useOpenNote(
+  library: FragmentLibrary,
+  entries: Fragment[],
+  selected: string | null,
+  transitioning: RefObject<FragmentTransitions>,
+) {
+  const shown = useRef<{ item: Fragment | undefined; path: string | null; key: string | null }>({
+    item: undefined,
+    path: null,
+    key: null,
+  });
+  const found = pickSelected(entries, selected, transitioning.current);
+  const last = shown.current;
+  const moved = selected ? library.relocation(selected) : undefined;
+  const kept =
+    found ??
+    (last.item &&
+    selected !== null &&
+    last.item.path === selected &&
+    moved !== undefined &&
+    library.contains(moved) &&
+    library.fileAt(selected) !== undefined
+      ? last.item
+      : undefined);
+  const followed =
+    last.path !== null && selected !== null && library.relocation(last.path) === selected;
+  const noteKey = last.path === selected || followed ? last.key : selected;
+  useEffect(() => {
+    shown.current = { item: kept, path: selected, key: noteKey };
+  });
+  return { selectedItem: kept, noteKey };
 }
 
 // The dialog's Enter key and a click can submit twice before the first
@@ -4008,6 +4071,7 @@ function EditorToolbar({
     creationFocus,
     creating,
     draftReady,
+    noteKey,
     setMobilePane,
     rename,
     toggleStar,
@@ -4063,7 +4127,7 @@ function EditorToolbar({
             <input
               dir="auto"
               ref={titleInput}
-              key={`${creationRevision}:${selectedItem.path}`}
+              key={`${creationRevision}:${noteKey ?? selectedItem.path}`}
               className="fragments-title-input"
               aria-labelledby={labelId("title")}
               title={selectedItem.title}
@@ -4394,6 +4458,7 @@ function EditorPane() {
     titleSaving,
     narrow,
     filtered,
+    noteKey,
   } = useAppContext();
   useEditorFocusKept(view, {
     selectedItem,
@@ -4436,7 +4501,7 @@ function EditorPane() {
                     }}
                   />
                   <LanguageInput
-                    key={selectedItem.path}
+                    key={noteKey ?? selectedItem.path}
                     item={selectedItem}
                     library={library}
                     plugin={plugin}

@@ -8,7 +8,7 @@ import {
   type TAbstractFile,
 } from "obsidian";
 import { plainPreview } from "./preview";
-import { collectionOf } from "./collection-scope";
+import { collectionOf, movedCollection } from "./collection-scope";
 
 export interface Fragment {
   path: string;
@@ -286,6 +286,9 @@ export class FragmentLibrary {
   private readonly bodyStamps = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private readonly moveListeners = new Set<(from: string, to: string) => void>();
+  // Folder moves inside the library whose notes are still being re-keyed,
+  // by vault path, as library-relative [from, to].
+  private readonly pendingMoves = new Map<string, [string, string]>();
   private revision = 0;
   private generation = 0;
   private readonly pending = new Map<string, Promise<void>>();
@@ -320,6 +323,7 @@ export class FragmentLibrary {
   /**
    * Listens for collections renamed or moved within the library outside
    * Fragments, with library-relative names, so a view scoped to one can follow it.
+   * A move is announced once its notes are indexed under the new path.
    */
   onCollectionMoved = (listener: (from: string, to: string) => void): (() => void) => {
     this.moveListeners.add(listener);
@@ -327,19 +331,34 @@ export class FragmentLibrary {
   };
 
   /**
-   * A vault folder was renamed or moved. Only a collection that stays inside the
-   * library is announced: renaming the library folder itself keeps every
-   * collection name, and a collection moved out of it is gone.
+   * A vault folder was renamed or moved; its notes follow in later events. Only
+   * a collection that stays inside the library is tracked: renaming the library
+   * folder itself keeps every collection name, and a collection moved out of
+   * it is gone.
    */
   folderMoved = (from: string, to: string): void => {
     const root = this.folder();
     Option.match(Option.all([collectionOf(root, from), collectionOf(root, to)]), {
       onNone: () => undefined,
-      onSome: ([previous, next]) => {
-        for (const listener of this.moveListeners) listener(previous, next);
+      onSome: (move) => {
+        this.pendingMoves.set(from, move);
       },
     });
   };
+
+  /** The folder move from `from` has been applied: announce it. */
+  folderMoveApplied = (from: string): void => {
+    const move = this.pendingMoves.get(from);
+    if (!move) return;
+    this.pendingMoves.delete(from);
+    for (const listener of this.moveListeners) listener(...move);
+  };
+
+  /** Whether collection `name` is inside a folder move not yet applied. */
+  movePending = (name: string): boolean =>
+    [...this.pendingMoves.values()].some(([from, to]) =>
+      Option.isSome(movedCollection(name, from, to)),
+    );
 
   snapshot = (): number => this.revision;
   entries = (): Fragment[] => [...this.fragments.values()];
@@ -397,6 +416,26 @@ export class FragmentLibrary {
     }
     this.relocations.set(from, to);
     for (const [key, value] of this.relocations) if (key === value) this.relocations.delete(key);
+  };
+  /**
+   * An external rename moved a note: its old path leaves the index, writes
+   * addressed to it land on the new file, and the record of our last write and
+   * the writes still queued follow the note, so the open draft's next save is
+   * not mistaken for a conflict with its own earlier save.
+   */
+  renamed = (from: string, to: string): void => {
+    const written = this.written.get(from);
+    const queued = this.pending.get(from);
+    this.remove(from);
+    this.relocate(from, to);
+    if (written) this.written.set(to, written);
+    if (!queued || this.pending.has(to)) return;
+    this.pending.set(to, queued);
+    void queued
+      .catch(() => undefined)
+      .then(() => {
+        if (this.pending.get(to) === queued) this.pending.delete(to);
+      });
   };
   relocation = (path: string): string | undefined => this.relocations.get(path);
   contains = (path: string): boolean => {
@@ -506,7 +545,7 @@ export class FragmentLibrary {
 
   async read(path: string): Promise<string> {
     // Switching back to a note must read after its queued draft saves finish.
-    await this.pending.get(path)?.catch(() => undefined);
+    await this.pending.get(this.resolvePath(path))?.catch(() => undefined);
     const fileResult = this.file(path);
     if (Result.isFailure(fileResult)) return Promise.reject(fileResult.failure);
     const file = fileResult.success;
@@ -609,7 +648,7 @@ export class FragmentLibrary {
           // ourselves as current, so our own write is not reported as an
           // external edit.
           const current = bodyOf(source);
-          const written = this.written.get(path);
+          const written = this.written.get(file.path);
           // Only the draft that wrote this body may treat it as current; a
           // different window's snapshot must see it as an external change.
           const ownWrite =
@@ -638,8 +677,8 @@ export class FragmentLibrary {
           return Result.getOrThrowWith(result, (error) => error);
         }),
       );
-      this.written.set(path, { body, owner });
-      this.edited.set(path, Date.now());
+      this.written.set(file.path, { body, owner });
+      this.edited.set(file.path, Date.now());
       await this.refresh(file);
     });
   }
@@ -1014,11 +1053,14 @@ export class FragmentLibrary {
   }
 
   private async queue(path: string, operation: () => Promise<void>): Promise<void> {
-    const previous = this.pending.get(path) ?? Promise.resolve();
+    // A draft addressed to a note's old path writes to the file that exists
+    // now: queue it behind the writes already addressed to that file.
+    const key = this.resolvePath(path);
+    const previous = this.pending.get(key) ?? Promise.resolve();
     const current = previous.catch(() => undefined).then(operation);
-    this.pending.set(path, current);
+    this.pending.set(key, current);
     await current.finally(() => {
-      if (this.pending.get(path) === current) this.pending.delete(path);
+      if (this.pending.get(key) === current) this.pending.delete(key);
     });
   }
 

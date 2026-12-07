@@ -1566,3 +1566,48 @@ test("a collection renamed outside Fragments keeps the scope under its new name"
   await expect(row(app, "Playwright desk")).toBeVisible();
   await expect(renamed).toBeFocused();
 });
+
+test("renaming the open note or a folder above it keeps the note open and focus in its text", async ({
+  app,
+  session,
+}) => {
+  await session.host.evaluate(async (root) => {
+    await app.vault.createFolder(`${root}/Outer/Inner`);
+    await app.vault.create(
+      `${root}/Outer/Inner/Moving.md`,
+      '---\ntitle: "Playwright moving"\n---\n\nstart',
+    );
+  }, libraryRoot);
+  await choose(app, "Playwright moving");
+  await editor(app).click();
+  await app.keyboard.press("Control+End");
+  const rename = (from, to) =>
+    session.host.evaluate(
+      async ([from, to]) => {
+        await app.fileManager.renameFile(app.vault.getAbstractFileByPath(from), to);
+      },
+      [`${libraryRoot}/${from}`, `${libraryRoot}/${to}`],
+    );
+  // Keys typed while each rename lands stay in the same note, and the text
+  // keeps focus: none of these moves is a removal.
+  const steps = [
+    ["Outer/Inner", "Outer/Inner renamed", "Outer/Inner renamed/Moving.md"],
+    ["Outer", "Outer renamed", "Outer renamed/Inner renamed/Moving.md"],
+    ["Outer renamed/Inner renamed/Moving.md", "Moved.md", "Moved.md"],
+  ];
+  let expected = "start";
+  for (const [index, [from, to, path]] of steps.entries()) {
+    const typed = ` step${index}`;
+    await Promise.all([app.keyboard.type(typed, { delay: 15 }), rename(from, to)]);
+    expected += typed;
+    await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute(
+      "title",
+      `${libraryRoot}/${path}`,
+    );
+    await expect(editor(app)).toBeFocused();
+    await expect(editor(app)).toHaveValue(expected);
+    await expect(title(app)).toHaveValue("Playwright moving");
+    await expect.poll(() => readNote(disk(session, path))).toMatch(new RegExp(`${expected}$`));
+  }
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toHaveCount(0);
+});
