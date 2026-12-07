@@ -778,7 +778,8 @@ function HighlightedEditor({
   const typedAhead = useTypeAhead(textarea, body, readOnly, onChange);
   return (
     <div className="fragments-highlight-editor">
-      <pre ref={pre} aria-hidden="true">
+      {/* A scrollable box is a tab stop in Chromium; this mirror is not one. */}
+      <pre ref={pre} aria-hidden="true" tabIndex={-1}>
         <code ref={code} />
       </pre>
       <textarea

@@ -65,6 +65,8 @@ describe("syntax highlighting", () => {
     // was typed; only the colouring waits for the pause.
     const code = viewEl.querySelector(".fragments-highlight-editor code");
     expect(code?.textContent).toBe("const a = 123;\n");
+    // The scrolling mirror stays out of the tab order.
+    expect(viewEl.querySelector<HTMLElement>(".fragments-highlight-editor pre")?.tabIndex).toBe(-1);
 
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
