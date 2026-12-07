@@ -3818,8 +3818,10 @@ function EditorBanners() {
   return (
     <>
       {conflicted && (
-        <div className="fragments-read-error fragments-conflict" role="alert">
-          <span>This note changed outside Fragments.</span>
+        // Only the message is live: the copy button's "Copied" swap would
+        // otherwise re-announce the alert (the app's status says "Copied").
+        <div className="fragments-read-error fragments-conflict">
+          <span role="alert">This note changed outside Fragments.</span>
           <button onClick={() => void copy().then((done) => done && flagCopied())}>
             <CopyLabel copied={copied}>Copy my draft</CopyLabel>
           </button>
@@ -3827,8 +3829,8 @@ function EditorBanners() {
         </div>
       )}
       {readFailed && (
-        <div className="fragments-read-error" role="alert">
-          <span>This fragment could not be loaded.</span>
+        <div className="fragments-read-error">
+          <span role="alert">This fragment could not be loaded.</span>
           <button onClick={retryRead}>Retry</button>
         </div>
       )}
@@ -3843,8 +3845,8 @@ function RecoveredDraft({ text, onDismiss }: { text: string; onDismiss: () => vo
   const { copyText } = useAppContext();
   const [copied, flagCopied] = useTransientFlag(1200);
   return (
-    <div className="fragments-recovered" role="status">
-      <p>A deleted fragment’s unsaved draft was kept.</p>
+    <div className="fragments-recovered">
+      <p role="status">A deleted fragment’s unsaved draft was kept.</p>
       <textarea
         className="fragments-recovered-text"
         aria-labelledby={labelId("recovered")}

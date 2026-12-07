@@ -105,7 +105,7 @@ describe("an external-edit conflict on a fragment", () => {
     // The file is protected, the draft stays visible and the way out is offered.
     expect(ui.disk()).toBe(`${header}external body\n`);
     expect(ui.editor()?.value).toBe("my draft");
-    expect(ui.banner()?.getAttribute("role")).toBe("alert");
+    expect(ui.banner()?.querySelector('[role="alert"]')).not.toBeNull();
     expect(ui.banner()?.textContent).toContain("changed outside Fragments");
     expect(ui.footer()).toContain("Changed on disk");
 
@@ -113,6 +113,11 @@ describe("an external-edit conflict on a fragment", () => {
     await wait(1_500);
     expect(ui.disk()).toBe(`${header}external body\n`);
     expect(ui.banner()).not.toBeNull();
+    // Only the message is live, so the copy button's "Copied" is not re-read.
+    expect(ui.banner()?.getAttribute("role")).toBeNull();
+    expect(ui.banner()?.querySelector('[role="alert"]')?.textContent).toBe(
+      "This note changed outside Fragments.",
+    );
 
     await act(async () => {
       ui.button("Load file version")?.focus();
