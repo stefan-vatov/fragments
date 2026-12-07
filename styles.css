@@ -198,6 +198,13 @@
   --frag-fs-ui: var(--font-ui-small, 13px);
   --frag-fs-body: 14px;
   --frag-fs-title: 17px;
+  /* Motion: one set of curves and durations. Colour changes fade at the fast
+     step, presses ease out, and the toast enters a little slower. */
+  --frag-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --frag-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --frag-dur-fast: 120ms;
+  --frag-dur-press: 160ms;
+  --frag-dur-toast: 200ms;
   display: flex;
   width: 100%;
   height: 100%;
@@ -1534,10 +1541,18 @@
 .fragments-editor-footer button:hover:not(:disabled) {
   background: var(--frag-control-hover);
 }
+/* Every property of a state change arrives together: the border fades with
+   the fill and the text instead of snapping ahead of them. */
 .fragments-app button:not(.fragments-result) {
   transition:
-    color 120ms ease,
-    background-color 120ms ease;
+    color var(--frag-dur-fast) ease,
+    background-color var(--frag-dur-fast) ease,
+    border-color var(--frag-dur-fast) ease;
+}
+.fragments-app :is(.fragments-field :is(select, input), .fragments-title-wrap input) {
+  transition:
+    background-color var(--frag-dur-fast) ease,
+    border-color var(--frag-dur-fast) ease;
 }
 .fragments-welcome {
   display: flex;
