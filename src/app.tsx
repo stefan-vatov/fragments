@@ -1385,6 +1385,30 @@ function useDelayedFlag(flag: boolean, ms: number): boolean {
   return flag && shown;
 }
 
+// The tag counts and the filtered list the panes render.
+function useListData(
+  entries: Fragment[],
+  filter: {
+    scope: SearchScope;
+    tagFilter: string;
+    query: string;
+    sort: "recent" | "name";
+    now: number;
+  },
+) {
+  const { scope, tagFilter, query, sort, now } = filter;
+  const tags = useMemo(() => countTags(entries), [entries]);
+  // The list's chips count only what the current scope holds; a chip for a tag
+  // the scope lacks would filter the list to nothing.
+  const scopeTags = useMemo(() => countTags(inScope(entries, scope, now)), [entries, scope, now]);
+  const searchIndex = useMemo(() => indexFragments(entries), [entries]);
+  const filtered = useMemo(
+    () => searchFragments(searchIndex, { scope, tagFilter, query, sort, includeBody: true, now }),
+    [searchIndex, scope, tagFilter, query, sort, now],
+  );
+  return { tags, scopeTags, searchIndex, filtered };
+}
+
 function useController({ plugin, view, handle }: Props) {
   const library = plugin.library;
   const { entries, now } = useEntries(library);
@@ -1400,10 +1424,8 @@ function useController({ plugin, view, handle }: Props) {
   const [tagFilter, setTagFilter] = useState(restored?.tagFilter ?? "");
   const [sort, setSort] = useState<"recent" | "name">(restored?.sort ?? "recent");
   const [mode, setMode] = useState<"edit" | "preview">(restored?.mode ?? "edit");
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [newCollection, setNewCollection] = useState("");
-  const { createCollection, collectionPending, collectionError, resetCollectionError } =
-    useCollectionCreate(library, setNewCollection, setDialog);
+  const { dialog, setDialog, dialogReturn, newCollection, setNewCollection, ...collectionForm } =
+    useDialogState(library);
   const [mobilePane, setMobilePane] = useState<MobilePane>(restored?.mobilePane ?? "list");
   const narrow = useNarrowLayout(view);
   // Keep the serialised state current so a workspace restore sees the last view.
@@ -1424,16 +1446,13 @@ function useController({ plugin, view, handle }: Props) {
     setTitleRejected: titleState.setTitleRejected,
     setTitleSaving: titleState.setTitleSaving,
   });
-  const tags = useMemo(() => countTags(entries), [entries]);
-  // The list's chips count only what the current scope holds; a chip for a tag
-  // the scope lacks would filter the list to nothing.
-  const scopeTags = useMemo(() => countTags(inScope(entries, scope, now)), [entries, scope, now]);
-  const searchIndex = useMemo(() => indexFragments(entries), [entries]);
-
-  const filtered = useMemo(
-    () => searchFragments(searchIndex, { scope, tagFilter, query, sort, includeBody: true, now }),
-    [searchIndex, scope, tagFilter, query, sort, now],
-  );
+  const { tags, scopeTags, searchIndex, filtered } = useListData(entries, {
+    scope,
+    tagFilter,
+    query,
+    sort,
+    now,
+  });
 
   const filterKey = JSON.stringify([scope, tagFilter, query, sort]);
   const previousFilter = useRef(filterKey);
@@ -1529,15 +1548,22 @@ function useController({ plugin, view, handle }: Props) {
     if (Result.isFailure(result)) errorNotice(result.failure as Error);
   };
 
-  const palette = usePalette({ dialog, entries, chooseGlobal, createFragment, setDialog });
+  const palette = usePalette({
+    dialog,
+    dialogReturn,
+    entries,
+    chooseGlobal,
+    createFragment,
+    setDialog,
+  });
   const { paletteQuery, setPaletteQuery, paletteIndex, setPaletteIndex } = palette;
-  const { paletteItems, choosePalette, dialogReturn } = palette;
+  const { paletteItems, choosePalette } = palette;
   useDialogStateReset(
     dialog,
     setPaletteQuery,
     setPaletteIndex,
     setNewCollection,
-    resetCollectionError,
+    collectionForm.resetCollectionError,
   );
 
   return {
@@ -1603,28 +1629,28 @@ function useController({ plugin, view, handle }: Props) {
     setPaletteQuery,
     setPaletteIndex,
     setNewCollection,
-    createCollection,
-    collectionPending,
-    collectionError,
-    resetCollectionError,
+    ...collectionForm,
   };
 }
 
+/** Where focus lands when a dialog closes: the fragment text, a new collection's row, or (null) the opener. */
+type DialogReturn = "editor" | { collection: string } | null;
+
 function usePalette({
   dialog,
+  dialogReturn,
   entries,
   chooseGlobal,
   createFragment,
   setDialog,
 }: {
   dialog: Dialog;
+  dialogReturn: RefObject<DialogReturn>;
   entries: Fragment[];
   chooseGlobal: (path: string) => void;
   createFragment: () => Promise<void>;
   setDialog: (dialog: Dialog) => void;
 }) {
-  // Where focus goes when the open dialog closes; null returns it to the opener.
-  const dialogReturn = useRef<"editor" | null>(null);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteIndex, setPaletteIndex] = useState(0);
   const paletteItems = dialog === "palette" ? paletteResults(entries, paletteQuery) : [];
@@ -1645,7 +1671,6 @@ function usePalette({
     if (index === paletteItems.length) void createFragment();
   };
   return {
-    dialogReturn,
     paletteQuery,
     setPaletteQuery,
     paletteIndex,
@@ -1738,10 +1763,20 @@ function useDialogStateReset(
   }, [dialog, resetCollectionError, setNewCollection, setPaletteIndex, setPaletteQuery]);
 }
 
+function useDialogState(library: FragmentLibrary) {
+  const [dialog, setDialog] = useState<Dialog>(null);
+  // Where focus goes when the open dialog closes; null returns it to the opener.
+  const dialogReturn = useRef<DialogReturn>(null);
+  const [newCollection, setNewCollection] = useState("");
+  const form = useCollectionCreate(library, setNewCollection, setDialog, dialogReturn);
+  return { dialog, setDialog, dialogReturn, newCollection, setNewCollection, ...form };
+}
+
 function useCollectionCreate(
   library: FragmentLibrary,
   setNewCollection: (value: string) => void,
   setDialog: (value: Dialog) => void,
+  dialogReturn: RefObject<DialogReturn>,
 ) {
   const [collectionPending, setCollectionPending] = useState(false);
   const [collectionError, setCollectionError] = useState<string | null>(null);
@@ -1754,7 +1789,9 @@ function useCollectionCreate(
     setCollectionError(null);
     await (async () => {
       const result = await attempt(async () => {
-        await library.createCollection(name);
+        const created = await library.createCollection(name);
+        // The new collection's row takes focus, so the result is visible.
+        dialogReturn.current = { collection: created };
         setNewCollection("");
         setDialog(null);
       });
@@ -2083,6 +2120,7 @@ function SidebarPane() {
           {collections.map((collection) => (
             <button
               key={collection}
+              data-collection={collection}
               className={scope.kind === "collection" && scope.value === collection ? "active" : ""}
               aria-current={
                 scope.kind === "collection" && scope.value === collection ? "page" : undefined
@@ -3426,6 +3464,14 @@ function Dialogs() {
       focusFirst(
         () =>
           target === "editor" ? container.querySelector<HTMLElement>(".fragments-editor") : null,
+        () => {
+          if (target === null || target === "editor") return null;
+          const row = [
+            ...container.querySelectorAll<HTMLElement>(".fragments-navigation [data-collection]"),
+          ].find((candidate) => candidate.dataset.collection === target.collection);
+          row?.scrollIntoView?.({ block: "nearest" });
+          return row;
+        },
         // Anything focusable inside the view will take focus.
         () => (opener && container.contains(opener) ? (opener as HTMLElement) : null),
         () => container.querySelector<HTMLElement>("input.fragments-search-input"),
@@ -3572,6 +3618,12 @@ function CollectionForm() {
     resetCollectionError,
   } = useAppContext();
   const nameLabel = useId();
+  const nameInput = useRef<HTMLInputElement>(null);
+  // A refused name leaves the field ready to correct, even when the submit
+  // button (disabled while pending) held focus.
+  useEffect(() => {
+    if (collectionError) nameInput.current?.focus();
+  }, [collectionError]);
   return (
     <form
       className="fragments-small-dialog"
@@ -3590,6 +3642,7 @@ function CollectionForm() {
         </button>
       </header>
       <input
+        ref={nameInput}
         dir="auto"
         className="fragments-collection-input"
         aria-labelledby={nameLabel}

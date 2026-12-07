@@ -76,5 +76,23 @@ describe("new collection dialog", () => {
 
     expect(host.querySelector(".fragments-small-dialog")).toBeNull();
     expect(library.collections()).toEqual(["reading"]);
+    // The new collection's row takes focus; the scope does not change.
+    expect((document.activeElement as HTMLElement | null)?.dataset.collection).toBe("reading");
+    expect(
+      host.querySelector(".fragments-navigation [aria-current='page']")?.textContent,
+    ).toContain("All Snippets");
+
+    // An existing name, in any case, is refused in place.
+    await act(async () => open!.click());
+    const again = host.querySelector<HTMLInputElement>('input[placeholder="Collection name"]');
+    await setInput(again!, "Reading");
+    await pressEnter(again!);
+    expect(host.querySelector(".fragments-small-dialog")).not.toBeNull();
+    expect(host.querySelector("#fragments-collection-error")?.textContent).toBe(
+      "A collection named “reading” already exists.",
+    );
+    expect(document.activeElement).toBe(again);
+    expect(library.collections()).toEqual(["reading"]);
+    await act(async () => root.unmount());
   });
 });
