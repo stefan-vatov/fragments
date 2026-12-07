@@ -1100,8 +1100,11 @@
   color: var(--frag-subtle);
   font-size: var(--frag-fs-meta);
 }
+/* The results open over the toolbar: positioned buttons (touch hit areas, the
+   Copy morph, the Back arrow's rotation) would otherwise paint above them. */
 .fragments-global-search {
   position: absolute;
+  z-index: 10;
   left: 50%;
   display: flex;
   align-items: center;
