@@ -139,4 +139,43 @@ describe("a kept draft", () => {
     expect(ui.banner()).toBeNull();
     await act(async () => ui.root.unmount());
   });
+  // Leaves Alpha with a draft that could not be saved, then deletes its file
+  // while Beta is open.
+  const deleteWhileAway = async () => {
+    const ui = await mount();
+    await ui.open("Alpha");
+    ui.failSaves();
+    await ui.type("Old body D1");
+    await ui.open("Beta");
+    await ui.remove();
+    return ui;
+  };
+
+  it("is offered in the recovery block when its file is deleted while another note is open", async () => {
+    const ui = await deleteWhileAway();
+    expect(ui.editor()?.value).toBe("Beta body\n");
+    expect(ui.recovery()).toBe("Old body D1");
+    await act(async () => ui.root.unmount());
+  });
+
+  it("returns as a conflict when the file is re-created before it is dismissed", async () => {
+    const ui = await deleteWhileAway();
+    await ui.recreate("Re-created body");
+    await ui.open("Alpha");
+    expect(ui.editor()?.value).toBe("Old body D1");
+    expect(ui.banner()).not.toBeNull();
+    expect(ui.recovery()).toBeUndefined();
+    await act(async () => ui.root.unmount());
+  });
+
+  it("stays gone once dismissed from the recovery block", async () => {
+    const ui = await deleteWhileAway();
+    await ui.click("Dismiss");
+    expect(ui.recovery()).toBeUndefined();
+    await ui.recreate("Re-created body");
+    await ui.open("Alpha");
+    expect(ui.editor()?.value).toBe("Re-created body\n");
+    expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
 });

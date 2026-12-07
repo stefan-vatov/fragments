@@ -69,8 +69,12 @@ overwriting the file. Leaving the note and returning keeps both the draft and
 the conflict; returning never adopts the file silently. A draft whose save
 failed or conflicted, and whose file was then deleted and re-created at the
 same path, returns as such a conflict: it is neither dropped silently nor
-written over the new file. A delete without re-creation while the note is
-open keeps the deleted fragment's draft in the recovery block. Copying the
+written over the new file. A delete without re-creation keeps the deleted
+fragment's draft in the recovery block, whether the note was open or another
+note was; kept drafts for several deleted notes are offered one after
+another. A draft offered this way is still kept for its note until dismissed,
+so an external re-creation before dismissal returns it as the conflict above
+and the recovery block stops offering it. Copying the
 draft out is offered beside an explicit "Load file version", which discards
 the draft and adopts the file as it is on disk once queued saves for that note
 have settled. Saves resume against the adopted file. Dismissing the recovery

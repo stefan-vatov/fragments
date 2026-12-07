@@ -504,7 +504,12 @@ function useWithdrawnOnConflict(conflicted: boolean): void {
 }
 
 // Drafts whose file is gone, offered one at a time in the recovery block.
-function useRecoveries(failedDrafts: RefObject<FailedDrafts>) {
+function useRecoveries(
+  library: FragmentLibrary,
+  owner: DraftOwner,
+  failedDrafts: RefObject<FailedDrafts>,
+  revision: number,
+) {
   const [recoveries, setRecoveries] = useState<Recovered[]>([]);
   const setRecovered = useCallback((item: Recovered): void => {
     setRecoveries((current) => [...current.filter((entry) => entry.path !== item.path), item]);
@@ -512,6 +517,19 @@ function useRecoveries(failedDrafts: RefObject<FailedDrafts>) {
   const dropRecovered = useCallback((path: string): void => {
     setRecoveries((current) => current.filter((entry) => entry.path !== path));
   }, []);
+  // A kept draft whose file is deleted while its note is not open would
+  // otherwise stay out of reach: offer it in the recovery block. The draft is
+  // still kept for the note, so an external re-creation returns it as a
+  // conflict, until the user dismisses it.
+  useEffect(() => {
+    for (const [path, failed] of failedDrafts.current)
+      if (path !== owner.path && library.fileStamp(path) === undefined)
+        setRecoveries((current) =>
+          current.some((entry) => entry.path === path)
+            ? current
+            : [...current, { path, text: failed.text }],
+        );
+  }, [library, owner, revision]);
   // Dismissing discards the draft for good: nothing kept for that note returns.
   const dismissRecovered = useCallback((): void => {
     setRecoveries(([first, ...rest]) => {
@@ -553,7 +571,12 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // A draft whose save failed must survive the owner change that follows a
   // switch; the path plus the file object identify the file it belongs to.
   const failedDrafts = useRef<FailedDrafts>(new Map());
-  const { recovered, setRecovered, dropRecovered, dismissRecovered } = useRecoveries(failedDrafts);
+  const { recovered, setRecovered, dropRecovered, dismissRecovered } = useRecoveries(
+    library,
+    owner,
+    failedDrafts,
+    revision,
+  );
   const ready = buffer?.owner === owner;
   const body = ready ? buffer.body : "";
   // Readable from the effect below without re-subscribing on every keystroke.
