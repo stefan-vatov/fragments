@@ -26,6 +26,8 @@
   --frag-code-property: var(--code-property);
   --frag-code-important: var(--code-important);
   --frag-code-tag: var(--code-tag);
+  --frag-code-operator: var(--code-operator);
+  --frag-code-punctuation: var(--code-punctuation);
   --frag-accent-text: color-mix(
     in oklab,
     var(--text-accent) var(--frag-accent-share),
@@ -80,6 +82,16 @@
   initial-value: transparent;
 }
 @property --frag-code-tag {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-operator {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --frag-code-punctuation {
   syntax: "<color>";
   inherits: true;
   initial-value: transparent;
@@ -166,6 +178,12 @@
   );
   --frag-code-tag: oklch(
     from var(--code-tag) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-operator: oklch(
+    from var(--code-operator) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
+  );
+  --frag-code-punctuation: oklch(
+    from var(--code-punctuation) clamp(var(--frag-code-min-l), l, var(--frag-code-max-l)) c h
   );
   /* Radii from Obsidian: controls, popovers, then dialogs. */
   --frag-radius: var(--radius-s);
@@ -1332,6 +1350,21 @@
   --link-unresolved-color: var(--frag-accent-text);
   --tag-color: var(--frag-accent-text);
   --tag-color-hover: var(--frag-accent-hover);
+}
+/* Fenced code inside a Markdown preview is highlighted by Obsidian's own
+   renderer from its code variables; point them at the clamped tokens so it
+   reads like the editor's highlighting. */
+.fragments-preview {
+  --code-comment: var(--frag-code-comment);
+  --code-keyword: var(--frag-code-keyword);
+  --code-string: var(--frag-code-string);
+  --code-value: var(--frag-code-value);
+  --code-function: var(--frag-code-function);
+  --code-property: var(--frag-code-property);
+  --code-important: var(--frag-code-important);
+  --code-tag: var(--frag-code-tag);
+  --code-operator: var(--frag-code-operator);
+  --code-punctuation: var(--frag-code-punctuation);
 }
 .fragments-preview :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, pre, code, td, th) {
   font-family: var(--frag-snippet-font, var(--font-monospace)) !important;
