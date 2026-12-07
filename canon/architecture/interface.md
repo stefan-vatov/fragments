@@ -4,6 +4,7 @@ scope: [interface, theme]
 validation:
   - tests/theme.test.ts
   - tests/settings-fonts.test.ts
+  - e2e/contrast.spec.mjs
 related:
   - ../standards.md
 ---
@@ -30,12 +31,26 @@ accent and its interface font.
 
 ## Accent
 
-- Accent colours derive from Obsidian's accent setting. Derived values may
-  adjust the accent, for example its lightness, but never replace it with a
-  fixed colour.
+- Accent colours derive from Obsidian's interactive accent
+  (`--interactive-accent`), which the accent setting drives and a theme may
+  set on its own; a theme that sets only that variable is followed. Derived
+  values may adjust the accent, for example its lightness or a mix toward the
+  theme's text colour, but never replace it with a fixed colour.
 - The accent marks fills, bars, rings, icons and link-like actions. Titles and
   labels keep the theme's text colour, including on the current scope and the
   selected snippet.
+
+## Contrast floors
+
+Whatever the theme, accent setting or page tint:
+
+- Text, including meta, counts, placeholders, accent-coloured text and syntax
+  colours, keeps at least 4.5:1 against the backdrop it is painted on.
+- Edges, bars, focus rings and accent icons keep at least 3:1 against what
+  they are drawn on. A popover, dialog or banner edge keeps 3:1 against both
+  its own fill and the page behind it.
+- Accent fills keep 3:1 against the pane, and their letters 4.5:1 against
+  the fill.
 
 ## Fonts
 
@@ -52,5 +67,10 @@ accent and its interface font.
 `tests/theme.test.ts` rejects colour literals (every CSS named colour
 included), system colours outside forced-colors mode and foreign font stacks
 in the stylesheet. `tests/settings-fonts.test.ts` covers the snippet font setting.
-Rendering under light and dark themes and custom accents is checked in an
-isolated Obsidian session.
+`e2e/contrast.spec.mjs` measures the contrast floors in an isolated Obsidian
+session on the main view, the header search results, the command palette, a
+dialog and the recovered-draft banner, under Obsidian's light and dark themes,
+extreme accent settings (yellow, navy, white), and simulated sepia,
+Nord-like, off-white and off-black themes and themes that set only
+`--interactive-accent`; it also checks that the accent's hue follows
+`--interactive-accent`.
