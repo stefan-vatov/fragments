@@ -513,14 +513,19 @@ function HighlightedEditor({
     if (painted.current !== identity) {
       painted.current = identity;
       highlightCode(element, source, language);
+      syncScroll();
       return undefined;
     }
     paintText(element, source);
+    syncScroll();
     // Re-tokenising a large body on every keystroke makes typing lag; recolour
     // shortly after the last change instead.
-    const timer = window.setTimeout(() => highlightCode(element, source, language), 100);
+    const timer = window.setTimeout(() => {
+      highlightCode(element, source, language);
+      syncScroll();
+    }, 100);
     return () => window.clearTimeout(timer);
-  }, [path, body, language, readOnly]);
+  }, [path, body, language, readOnly, syncScroll]);
   return (
     <div className="fragments-highlight-editor">
       <pre ref={pre} aria-hidden="true">
