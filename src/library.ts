@@ -558,7 +558,9 @@ export class FragmentLibrary {
     const unique = this.availableTitle(requested, "");
     const base = safeFileName(unique);
     let path = `${folder}/${base}.md`;
-    for (let counter = 1; this.app.vault.getAbstractFileByPath(path); counter++)
+    // The scratchpad's name is refused, not numbered like a taken one.
+    await toPromise(renameDestination(path, this.scratchpadPath()));
+    for (let counter = 1; this.occupant(path); counter++)
       path = `${folder}/${base} (${counter}).md`;
     await toPromise(renameDestination(path, this.scratchpadPath()));
     return { path, title: unique };
@@ -653,6 +655,8 @@ export class FragmentLibrary {
     const parent = file.parent?.path ?? this.folder();
     const unique = this.availableTitle(requested, path);
     const safe = safeFileName(unique);
+    // The scratchpad's name is refused, not numbered like a taken one.
+    await toPromise(renameDestination(`${parent}/${safe}.md`, this.scratchpadPath()));
     const next = this.availablePath(parent, safe, file);
     await toPromise(renameDestination(next, this.scratchpadPath()));
     if (next !== path) {
@@ -710,7 +714,7 @@ export class FragmentLibrary {
     const folder = collection ? `${this.folder()}/${collection}` : this.folder();
     await this.ensureFolder(folder);
     const requestedPath = `${folder}/${file.name}`;
-    const occupied = this.app.vault.getAbstractFileByPath(requestedPath);
+    const occupied = this.occupant(requestedPath);
     const current =
       title ?? this.entries().find((entry) => entry.path === path)?.title ?? file.basename;
     const unique = occupied && occupied !== file ? this.availableTitle(current, path) : current;
@@ -831,23 +835,37 @@ export class FragmentLibrary {
     this.fragments.set(file.path, this.fragmentFrom(file, parseMetadata(raw)));
   }
 
+  // Titles and paths compare without regard to case: macOS and Windows vaults
+  // treat "Taken.md" and "taken.md" as one file, and two notes titled "Taken"
+  // and "TAKEN" read as duplicates on every platform.
   private availableTitle(title: string, currentPath: string): string {
     const used = new Set(
-      this.entries()
-        .filter((entry) => entry.path !== currentPath)
-        .map((entry) => entry.title),
+      this.entries().flatMap((entry) =>
+        entry.path === currentPath ? [] : [entry.title.toLowerCase()],
+      ),
     );
     let result = title;
-    for (let counter = 1; used.has(result); counter++) result = `${title} (${counter})`;
+    for (let counter = 1; used.has(result.toLowerCase()); counter++)
+      result = `${title} (${counter})`;
     return result;
+  }
+
+  // The file at `path`, or one whose path differs from it only in case.
+  private occupant(path: string): TAbstractFile | null {
+    const exact = this.app.vault.getAbstractFileByPath(path);
+    if (exact) return exact;
+    const lower = path.toLowerCase();
+    return (
+      this.app.vault.getMarkdownFiles().find((file) => file.path.toLowerCase() === lower) ?? null
+    );
   }
 
   private availablePath(folder: string, base: string, current: TFile): string {
     let result = `${folder}/${base}.md`;
-    let occupied = this.app.vault.getAbstractFileByPath(result);
+    let occupied = this.occupant(result);
     for (let counter = 1; occupied && occupied !== current; counter++) {
       result = `${folder}/${base} (${counter}).md`;
-      occupied = this.app.vault.getAbstractFileByPath(result);
+      occupied = this.occupant(result);
     }
     return result;
   }

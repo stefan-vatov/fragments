@@ -7,6 +7,7 @@ validation:
   - tests/vault-frontmatter.test.ts
   - tests/collection-names.test.tsx
   - tests/rename-reject.test.tsx
+  - tests/title-case.test.ts
   - tests/tags.test.ts
   - tests/unreadable-tag-note.test.tsx
   - tests/stale-read.test.tsx
@@ -61,7 +62,9 @@ The README's Use section requires Fragments to read external
 file changes and avoid overwriting a note changed while a draft was open.
 Edits save after a short pause and through the save command. Renames and moves
 that would duplicate a fragment name choose an available suffix such as `(1)`
-or `(2)`; a rename or move that took a suffix names the title it chose.
+or `(2)`; names compare without regard to case, so `TAKEN` duplicates `Taken`
+on every platform. A rename or move that took a suffix names the title it
+chose.
 
 A fragment save whose note changed on disk after the draft's baseline was
 read is a conflict: the write is refused and the file keeps the external
