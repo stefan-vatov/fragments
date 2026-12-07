@@ -301,6 +301,13 @@ export class FragmentLibrary {
     const file = this.app.vault.getAbstractFileByPath(this.resolvePath(path));
     return file instanceof TFile ? file.stat.mtime : undefined;
   };
+  // The file object behind a path. Obsidian keeps it through edits and renames,
+  // so a different object means the path was deleted and re-created; the mtime
+  // cannot tell those apart, because any edit moves it.
+  fileAt = (path: string): TFile | undefined => {
+    const file = this.app.vault.getAbstractFileByPath(this.resolvePath(path));
+    return file instanceof TFile ? file : undefined;
+  };
   // An external rename moves the file; in-flight drafts and mutations addressed
   // to the old path must land on the file that now exists. Existing entries are
   // rewritten so a chain (A->B->C) never leaves A pointing at a missing path.

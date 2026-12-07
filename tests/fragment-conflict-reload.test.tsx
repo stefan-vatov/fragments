@@ -69,9 +69,12 @@ const mount = async () => {
   const disk = (): string | undefined => vault.files.get("Fragments/Note.md")?.text;
   const changeOnDisk = (body: string): void => {
     const entry = vault.files.get("Fragments/Note.md");
-    if (entry) entry.text = `${header}${body}`;
+    if (!entry) return;
+    entry.text = `${header}${body}`;
+    // An external editor's write moves the file's mtime; the file stays the same.
+    entry.file.stat = { ...entry.file.stat, mtime: entry.file.stat.mtime + 1_000 };
   };
-  return { root, editor, type, banner, button, row, footer, disk, changeOnDisk };
+  return { root, editor, type, banner, button, row, footer, disk, changeOnDisk, library, vault };
 };
 
 describe("an external-edit conflict on a fragment", () => {
@@ -140,6 +143,64 @@ describe("an external-edit conflict on a fragment", () => {
     await wait(20);
     expect(ui.editor()?.value).toBe("external body\n");
     expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
+
+  it("keeps the draft and the banner when the file changes again while the user is away", async () => {
+    const ui = await mount();
+    await ui.type("my draft");
+    ui.changeOnDisk("external A\n");
+    await wait(900);
+    expect(ui.banner()).not.toBeNull();
+    await ui.type("my draft more");
+
+    await act(async () => {
+      ui.row("Other")?.click();
+    });
+    await wait(40);
+    ui.changeOnDisk("external B while away\n");
+    const entry = ui.vault.files.get("Fragments/Note.md");
+    if (entry) await act(async () => ui.library.refresh(entry.file));
+    await wait(40);
+
+    await act(async () => {
+      ui.row("Note")?.click();
+    });
+    await wait(40);
+    expect(ui.editor()?.value).toBe("my draft more");
+    expect(ui.banner()).not.toBeNull();
+    await wait(1_000);
+    expect(ui.disk()).toBe(`${header}external B while away\n`);
+    await act(async () => ui.root.unmount());
+  });
+
+  it("keeps a failed draft when the file is edited while the user is away", async () => {
+    const ui = await mount();
+    const process = ui.vault.vault.process;
+    ui.vault.vault.process = async () => {
+      throw new Error("EACCES: permission denied");
+    };
+    await ui.type("unsaved draft");
+    await act(async () => {
+      ui.row("Other")?.click();
+    });
+    await wait(40);
+    ui.vault.vault.process = process;
+    ui.changeOnDisk("edited while away\n");
+    const entry = ui.vault.files.get("Fragments/Note.md");
+    if (entry) await act(async () => ui.library.refresh(entry.file));
+    await wait(40);
+
+    await act(async () => {
+      ui.row("Note")?.click();
+    });
+    await wait(40);
+    // The draft comes back; its next save finds the edited file and stops at
+    // the conflict instead of overwriting it or adopting it silently.
+    expect(ui.editor()?.value).toBe("unsaved draft");
+    await wait(1_000);
+    expect(ui.banner()).not.toBeNull();
+    expect(ui.disk()).toBe(`${header}edited while away\n`);
     await act(async () => ui.root.unmount());
   });
 });

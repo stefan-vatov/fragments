@@ -209,7 +209,7 @@ interface DraftBuffer {
 
 type FailedDrafts = Map<
   string,
-  { text: string; expected: string; stamp?: number; conflicted: boolean }
+  { text: string; expected: string; file?: TFile; conflicted: boolean }
 >;
 
 // Leaving a fragment (switch, close) writes its pending draft. A failed write
@@ -240,7 +240,7 @@ function useFlushOnLeave(
             failedDrafts.current.set(writing.path, {
               text: writing.text,
               expected: writing.expected,
-              stamp: library.fileStamp(writing.path),
+              file: library.fileAt(writing.path),
               conflicted: conflictedSave,
             });
             // A conflict is explained by the banner when the note is reopened.
@@ -273,7 +273,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // our last body save, so a later external edit would never reach the editor.
   const diskStamp = owner.path ? library.fileStamp(owner.path) : undefined;
   // A draft whose save failed must survive the owner change that follows a
-  // switch; the path plus the file stamp identify the file it belongs to.
+  // switch; the path plus the file object identify the file it belongs to.
   const failedDrafts = useRef<FailedDrafts>(new Map());
   const ready = buffer?.owner === owner;
   const body = ready ? buffer.body : "";
@@ -306,10 +306,12 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     // file, and let the autosave effect retry the write.
     const failed = failedDrafts.current.get(owner.path);
     if (failed) {
-      const stamp = library.fileStamp(owner.path);
-      if (failed.stamp !== undefined && stamp !== undefined && failed.stamp !== stamp) {
+      const file = library.fileAt(owner.path);
+      if (failed.file && file && failed.file !== file) {
         // The path now holds a different file (deleted and re-created): the old
-        // draft must not be offered as that fragment's content.
+        // draft must not be offered as that fragment's content. An edit while
+        // away keeps the file, so the draft returns and its next save meets the
+        // conflict instead of the file being adopted silently.
         failedDrafts.current.delete(owner.path);
       } else {
         owner.edits += 1;
