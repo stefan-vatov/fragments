@@ -108,7 +108,7 @@ describe("scratchpad save recovery", () => {
         );
         await tick(100);
       });
-      expect(status()).toBe("error");
+      expect(status()).toBe("conflict");
 
       expect(document.activeElement).toBe(pad());
       expect(vault.files.get(padPath)?.text).toBe("External text");
@@ -116,7 +116,7 @@ describe("scratchpad save recovery", () => {
         setter?.call(pad(), "Pad text, still editing");
         pad()?.dispatchEvent(new Event("input", { bubbles: true }));
       });
-      expect(status()).toBe("error");
+      expect(status()).toBe("conflict");
       expect(vault.files.get(padPath)?.text).toBe("External text");
 
       const gate = new Promise<void>((resolve) => (resume = resolve));
@@ -128,8 +128,8 @@ describe("scratchpad save recovery", () => {
 
       // A pointer press moves focus before its click. The textarea's blur must
       // not remove the Reload button between those two events.
-      const reload = viewEl.querySelector<HTMLButtonElement>(
-        'button[aria-label="Reload scratchpad"]',
+      const reload = [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent === "Reload from disk",
       );
       expect(reload).not.toBeNull();
       await act(async () => {

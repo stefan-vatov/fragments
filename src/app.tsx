@@ -1738,7 +1738,7 @@ function ScratchpadToggle({ open, toggle }: { open: boolean; toggle: () => void 
   );
 }
 
-type ScratchpadStatus = "loading" | "empty" | "dirty" | "saving" | "saved" | "error";
+type ScratchpadStatus = "loading" | "empty" | "dirty" | "saving" | "saved" | "conflict" | "error";
 
 interface ScratchpadSession {
   path: string;
@@ -1784,7 +1784,7 @@ function useScratchpad(library: FragmentLibrary, path: string) {
           const first = !current.conflicted;
           if (error instanceof ScratchpadConflictError) current.conflicted = true;
           if (session.current === current) {
-            setStatus("error");
+            setStatus(current.conflicted ? "conflict" : "error");
             if (first) errorNotice(error);
           }
         });
@@ -1839,7 +1839,7 @@ function useScratchpad(library: FragmentLibrary, path: string) {
     if (!current?.ready) return;
     current.text = value;
     setText(value);
-    setStatus(current.conflicted ? "error" : "dirty");
+    setStatus(current.conflicted ? "conflict" : "dirty");
     if (current.timer !== undefined) window.clearTimeout(current.timer);
     if (!current.conflicted) current.timer = window.setTimeout(() => flush(current), 500);
   };
@@ -1897,6 +1897,7 @@ const scratchpadStatusText: Record<ScratchpadStatus, string> = {
   dirty: "Unsaved changes",
   saving: "Saving…",
   saved: "Saved in vault",
+  conflict: "Changed on disk",
   error: "Could not save",
 };
 
@@ -1913,6 +1914,11 @@ function Scratchpad({
   onSave: () => void;
   onReload: () => void;
 }) {
+  const { view } = useAppContext();
+  const copyText = async (): Promise<void> => {
+    const result = await attempt(() => windowOf(view).navigator.clipboard.writeText(text));
+    if (Result.isFailure(result)) errorNotice(result.failure as Error);
+  };
   return (
     <section className="fragments-scratchpad" aria-label="Scratchpad">
       <header className="fragments-scratchpad-header">
@@ -1920,10 +1926,15 @@ function Scratchpad({
         <span aria-live="polite" data-status={status}>
           {scratchpadStatusText[status]}
         </span>
-        {status === "error" && (
-          <button type="button" aria-label="Reload scratchpad" onClick={onReload}>
-            Reload
-          </button>
+        {(status === "conflict" || status === "error") && (
+          <>
+            <button type="button" onClick={() => void copyText()}>
+              Copy text
+            </button>
+            <button type="button" onClick={onReload}>
+              Reload from disk
+            </button>
+          </>
         )}
       </header>
       <textarea

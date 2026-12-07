@@ -294,7 +294,7 @@ test("scratchpad persists across switches and reopening and stays out of the lis
       );
       window.__qaScratch.release();
     }, libraryRoot);
-    const reload = app.getByRole("button", { name: "Reload scratchpad", exact: true });
+    const reload = app.getByRole("button", { name: "Reload from disk", exact: true });
     await expect(reload).toBeVisible();
     await expect(pad).toBeFocused();
     await reload.click();

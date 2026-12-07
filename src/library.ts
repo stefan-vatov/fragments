@@ -42,7 +42,7 @@ export interface DraftIdentity {
 export class ScratchpadConflictError extends Error {
   constructor() {
     super(
-      "The scratchpad changed outside Fragments. Copy your text, then reopen Fragments before saving.",
+      "The scratchpad changed outside Fragments. Copy your text, then choose Reload from disk to load the file.",
     );
     this.name = "ScratchpadConflictError";
   }

@@ -537,6 +537,17 @@
   font-size: 11px;
   white-space: nowrap;
 }
+.fragments-scratchpad-header button {
+  height: 28px;
+  padding: 0 8px;
+  color: var(--frag-accent);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.fragments-scratchpad-header button:hover {
+  background: var(--frag-control-hover);
+}
+.fragments-scratchpad-header [data-status="conflict"],
 .fragments-scratchpad-header [data-status="error"] {
   color: #f08076;
 }

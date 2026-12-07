@@ -73,6 +73,26 @@ describe("scratchpad conflict", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     expect(files.get(scratchPath)?.text).toBe("keep this");
+    // The status names the conflict, and the text can be copied out before the
+    // reload replaces it.
+    const status = viewEl.querySelector(".fragments-scratchpad-header [data-status]");
+    expect(status?.getAttribute("data-status")).toBe("conflict");
+    expect(status?.textContent).toBe("Changed on disk");
+    const button = (label: string): HTMLButtonElement | undefined =>
+      [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-scratchpad-header button")].find(
+        (candidate) => candidate.textContent === label,
+      );
+    expect(button("Reload from disk")).not.toBeUndefined();
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+    await act(async () => {
+      button("Copy text")?.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(copied).toEqual(["mine2"]);
 
     // Typing again must not adopt the external text and write over it.
     await act(async () => {
