@@ -943,10 +943,14 @@ function VirtualList({
   useLayoutEffect(() => {
     const node = viewport.current;
     const previous = anchor.current;
-    anchor.current = { resetKey, path: selected, index: selectedIndex };
-    if (!node) return;
+    const current = { resetKey, path: selected, index: selectedIndex };
+    if (!node) {
+      anchor.current = current;
+      return;
+    }
     const viewHeight = node.clientHeight || height;
     if (previous?.resetKey !== resetKey) {
+      anchor.current = current;
       // A new scope, tag, query or sort is a new list. The open fragment stays
       // open across it, so centre its row; a list without it starts at the top.
       scrollTo(
@@ -955,11 +959,22 @@ function VirtualList({
       );
       return;
     }
-    // A save can move the open fragment (Recent order). When its row was in
-    // view, keep it at the same place in the viewport instead of letting the
-    // list slide past it.
-    if (previous.path !== selected || previous.index === selectedIndex) return;
-    if (previous.index < 0 || selectedIndex < 0) return;
+    // A rename passes through renders where the open row is missing from the
+    // list; its last place is kept until the row is back. No selection at all
+    // (a trash, before the next row is picked) ends the old row's story.
+    if (selectedIndex < 0) {
+      if (selected === null) anchor.current = current;
+      return;
+    }
+    anchor.current = current;
+    // A save or a rename can move the open fragment (Recent order). When its
+    // row was in view, keep it at the same place in the viewport instead of
+    // letting the list slide past it. A rename gives the row a new path; the
+    // old path is then gone from the list, unlike a new selection.
+    const moved =
+      previous.path === selected ||
+      (previous.path !== null && !items.some((item) => item.path === previous.path));
+    if (!moved || previous.index < 0 || previous.index === selectedIndex) return;
     const top = node.scrollTop;
     const wasVisible =
       (previous.index + 1) * rowHeight > top && previous.index * rowHeight < top + viewHeight;

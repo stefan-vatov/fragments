@@ -1,5 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { TFile } from "obsidian";
 import { describe, expect, it } from "vitest";
 import { AppShell } from "../src/app";
 import { FragmentLibrary } from "../src/library";
@@ -116,6 +117,36 @@ describe("the fragment list", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     expect(row("Note 10")?.getAttribute("aria-posinset")).toBe("1");
+    expect(inView(viewport, 0)).toBe(true);
+    await act(async () => root.unmount());
+  });
+
+  it("keeps the open row in view when a rename moves it to the top", async () => {
+    const { root, viewport, scroll, row, app } = await mount();
+    // Obsidian's frontmatter write updates the file's mtime, which moves the
+    // renamed note to the top of Recent order.
+    const fileManager = app.fileManager as unknown as {
+      processFrontMatter: (file: TFile, fn: (data: unknown) => void) => Promise<void>;
+    };
+    const write = fileManager.processFrontMatter;
+    fileManager.processFrontMatter = async (file, fn) => {
+      await write(file, fn);
+      file.stat.mtime = 9_000;
+    };
+    await scroll(1500);
+    await act(async () => row("Note 10")?.click());
+    expect(inView(viewport, 20)).toBe(true);
+    const title = document.querySelector<HTMLInputElement>(".fragments-title-input");
+    await act(async () => {
+      title?.focus();
+      type(title as HTMLInputElement, "Zz renamed");
+      title?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    const renamed = row("Zz renamed");
+    expect(renamed?.getAttribute("aria-posinset")).toBe("1");
     expect(inView(viewport, 0)).toBe(true);
     await act(async () => root.unmount());
   });
