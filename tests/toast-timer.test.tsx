@@ -54,7 +54,7 @@ const mountWithFailedCopy = async () => {
       vi.advanceTimersByTime(ms);
     });
   };
-  return { root, toast, advance };
+  return { root, toast, advance, viewEl };
 };
 
 afterEach(() => {
@@ -99,6 +99,21 @@ describe("the in-view toast", () => {
     await act(async () => dismiss?.blur());
     await ui.advance(10_100);
     expect(ui.toast()?.getAttribute("data-state")).toBe("closing");
+    await act(async () => ui.root.unmount());
+  });
+
+  it("hands focus back when dismissed from the keyboard", async () => {
+    const ui = await mountWithFailedCopy();
+    const text = ui.viewEl.querySelector<HTMLTextAreaElement>("textarea.fragments-editor");
+    const dismiss = ui.toast()?.querySelector("button");
+    // Focus arrives from the text, as it would with Tab.
+    await act(async () => text?.focus());
+    await act(async () => dismiss?.focus());
+    await act(async () => dismiss?.click());
+    expect(ui.toast()?.getAttribute("data-state")).toBe("closing");
+    expect(document.activeElement).toBe(text);
+    await ui.advance(200);
+    expect(document.activeElement).toBe(text);
     await act(async () => ui.root.unmount());
   });
 });

@@ -227,10 +227,26 @@ function useInViewMessages() {
 
 function InViewToast({ toast }: { toast: ReturnType<typeof useInViewMessages> }) {
   const { message, closing, dismiss, setHovered, setFocused } = toast;
+  const { view } = useAppContext();
+  const box = useRef<HTMLDivElement>(null);
+  // Where keyboard focus was before it entered the toast. A dismissed or
+  // withdrawn toast hands focus back there (or to the text), never to <body>.
+  const cameFrom = useRef<Element | null>(null);
+  useEffect(() => {
+    const node = box.current;
+    if (!closing || !node?.contains(node.ownerDocument.activeElement)) return;
+    focusFirst(
+      // It received focus, so it is focusable.
+      () => cameFrom.current as HTMLElement | null,
+      () => view.containerEl.querySelector<HTMLElement>("textarea.fragments-editor"),
+      () => view.containerEl.querySelector<HTMLElement>("input.fragments-search-input"),
+    );
+  }, [closing, view]);
   if (!message) return null;
   const error = message.tone === "error";
   return (
     <div
+      ref={box}
       className="fragments-toast"
       role={closing ? undefined : error ? "alert" : "status"}
       aria-hidden={closing || undefined}
@@ -238,7 +254,11 @@ function InViewToast({ toast }: { toast: ReturnType<typeof useInViewMessages> })
       data-state={closing ? "closing" : "open"}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
+      onFocus={(event) => {
+        const from = event.relatedTarget;
+        if (isElement(from) && !event.currentTarget.contains(from)) cameFrom.current = from;
+        setFocused(true);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
