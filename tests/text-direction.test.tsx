@@ -15,14 +15,14 @@ class ResizeObserverStub {
   disconnect(): void {}
 }
 
-const note = `---\ntitle: Note\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\nBody.\n`;
+const note = `---\ntitle: Note\ntags: [שלום, alpha]\nstarred: false\nlanguage: "plaintext"\n---\n\nBody.\n`;
 
 describe("user-content controls", () => {
   it("derive their direction from the content", async () => {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
     document.body.replaceChildren();
     const { app, addFile } = createTestVault();
-    addFile("Fragments/Note.md", note, 1_000);
+    addFile("Fragments/כלים/Note.md", note, 1_000);
     const library = new FragmentLibrary(app, { folder: "Fragments" });
     await library.load();
     const plugin = {
@@ -71,6 +71,42 @@ describe("user-content controls", () => {
     for (const selector of results) {
       expect(viewEl.querySelector(selector)?.getAttribute("dir"), selector).toBe("auto");
     }
+    await act(async () => root.unmount());
+  });
+
+  it("include collection names, tags and tag chips", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const { app, addFile } = createTestVault();
+    addFile("Fragments/כלים/Note.md", note, 1_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const direction = (selector: string, text: string): string | null | undefined =>
+      [...viewEl.querySelectorAll(selector)]
+        .find((element) => element.textContent === text)
+        ?.getAttribute("dir");
+    // Sidebar rows: the collection's own name and each tag.
+    expect(direction(".fragments-navigation [data-collection] span", "כלים")).toBe("auto");
+    expect(direction(".fragments-navigation button span", "#שלום")).toBe("auto");
+    // Chips: the list's tag filters, the row's tags and the editor's tags.
+    expect(direction(".fragments-filter-row button span", "#שלום")).toBe("auto");
+    expect(direction(".fragments-result-meta small", "#שלום")).toBe("auto");
+    expect(direction(".fragments-tags span", "#שלום")).toBe("auto");
     await act(async () => root.unmount());
   });
 });

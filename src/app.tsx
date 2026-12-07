@@ -1053,7 +1053,11 @@ function ResultRow({
           {/* Only the longest tag shrinks, so a short one is never cut to
               make room for it. */}
           {shownTags.map((tag) => (
-            <small key={tag} style={{ flexShrink: tag.length === longestTag ? 1 : 0 }}>
+            <small
+              key={tag}
+              dir="auto"
+              style={{ flexShrink: tag.length === longestTag ? 1 : 0 }}
+            >
               <Highlight text={`#${tag}`} query={query} />
             </small>
           ))}
@@ -2356,7 +2360,9 @@ function SidebarTags({
           onClick={() => selectScope({ kind: "tag", value: tag })}
         >
           <Tag size={14} />
-          <span onMouseEnter={titleIfTruncated}>#{tag}</span>
+          <span dir="auto" onMouseEnter={titleIfTruncated}>
+            #{tag}
+          </span>
           <small>{count.toLocaleString()}</small>
         </button>
       ))}
@@ -2500,7 +2506,7 @@ function SidebarPane() {
                   {collection}
                 </span>
               )}
-              <span>{collection.slice(collection.lastIndexOf("/") + 1)}</span>
+              <span dir="auto">{collection.slice(collection.lastIndexOf("/") + 1)}</span>
               <small id={`${rowIds}-count-${index}`}>
                 {entries
                   .filter(
@@ -2628,7 +2634,7 @@ function TagChips({
           tabIndex={tagFilter === tag ? 0 : -1}
           onClick={() => setTagFilter(tagFilter === tag ? "" : tag)}
         >
-          #{tag}
+          <span dir="auto">#{tag}</span>
           <small>{count.toLocaleString()}</small>
         </button>
       ))}
@@ -3723,7 +3729,7 @@ function EditorPane() {
                   />
                   <div className={`fragments-tags ${selectedItem.tags.length ? "has-tags" : ""}`}>
                     {selectedItem.tags.map((tag) => (
-                      <span key={tag} title={`#${tag}`}>
+                      <span key={tag} dir="auto" title={`#${tag}`}>
                         #{tag}
                       </span>
                     ))}
@@ -4117,7 +4123,7 @@ function Dialogs() {
 // The tag a palette row shows: the one that matched, if any.
 function PaletteTag({ tags, query }: { tags: readonly string[]; query: string }) {
   const tag = matchingTag(tags, query);
-  return <small>{tag ? <Highlight text={`#${tag}`} query={query} /> : ""}</small>;
+  return <small dir="auto">{tag ? <Highlight text={`#${tag}`} query={query} /> : ""}</small>;
 }
 
 function CollectionForm() {
