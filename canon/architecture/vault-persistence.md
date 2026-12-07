@@ -5,6 +5,7 @@ validation:
   - e2e/fragments.spec.mjs
   - tests/body-roundtrip.test.tsx
   - tests/vault-frontmatter.test.ts
+  - tests/collection-names.test.tsx
   - tests/stale-read.test.tsx
   - tests/external-rename-draft.test.tsx
   - tests/fragment-conflict-reload.test.tsx
@@ -24,6 +25,14 @@ an ordinary Markdown note under the selected vault folder. YAML frontmatter
 stores `tags`, `starred`, `language`, and an optional `title`; the Markdown body
 is the fragment. These files remain editable in Obsidian or another editor.
 Collections correspond to subfolders of the library folder.
+
+A new collection name is compared with the existing collections without
+regard to case: an existing collection is refused instead of duplicated as
+a case variant, and a nested name keeps an existing parent's spelling. A
+folder segment containing `\ : * ? " < > |`, or a Windows device name
+(`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, with or without an
+extension), is refused with an explanation; the name is never rewritten.
+`.` and `..` segments, empty names and segments over 200 bytes stay refused.
 
 The README's Use section requires Fragments to read external
 file changes and avoid overwriting a note changed while a draft was open.

@@ -109,17 +109,50 @@ const moveDestination = (path: string, scratchpad: string): Result.Result<string
     ? Result.fail(new Error("That filename is reserved for the scratchpad."))
     : Result.succeed(path);
 
-const collectionPath = (name: string): Result.Result<string, Error> => {
+// Characters Windows refuses in a folder name. They are reported, not replaced:
+// a silently renamed collection would not be the one the user asked for.
+const FOLDER_CHARACTERS = /[\\:*?"<>|]/;
+
+const checkSegment = (segment: string): Result.Result<string, Error> => {
+  if (FOLDER_CHARACTERS.test(segment))
+    return Result.fail(new Error('Collection names can’t contain \\ : * ? " < > |'));
+  // Windows reserves device names with or without an extension ("con.txt").
+  if (RESERVED_NAMES.has((segment.split(".")[0] ?? "").toLowerCase()))
+    return Result.fail(new Error(`“${segment}” is reserved on Windows.`));
+  if (utf8Length(segment) > 200)
+    return Result.fail(new Error("Collection names must be 200 characters or fewer per folder."));
+  return Result.succeed(segment);
+};
+
+/**
+ * The library-relative folder for a requested collection name. Names compare
+ * without case against `existing` collections (case-insensitive file systems
+ * and sync would merge "Shell" and "shell"): an existing parent keeps its
+ * spelling, and an existing collection is refused.
+ */
+export const collectionPath = (
+  name: string,
+  existing: readonly string[],
+): Result.Result<string, Error> => {
   const segments = name
     .split("/")
-    .map((segment) => segment.trim().replace(/[\\:*?"<>|]/g, "-"))
+    .map((segment) => segment.trim())
     .filter(Boolean);
   return Result.flatMap(validateSegments(segments), (parts) => {
-    const path = parts.join("/");
-    if (!path) return Result.fail(new Error("Enter a collection name."));
-    if (parts.some((part) => utf8Length(part) > 200))
-      return Result.fail(new Error("Collection names must be 200 characters or fewer per folder."));
-    return Result.succeed(path);
+    if (parts.length === 0) return Result.fail(new Error("Enter a collection name."));
+    const checked = Result.all(parts.map(checkSegment));
+    return Result.flatMap(checked, (valid) => {
+      const known = new Map(existing.map((collection) => [collection.toLowerCase(), collection]));
+      let path = "";
+      for (const part of valid) {
+        const requested = path ? `${path}/${part}` : part;
+        path = known.get(requested.toLowerCase()) ?? requested;
+      }
+      const taken = known.get(path.toLowerCase());
+      return taken === undefined
+        ? Result.succeed(path)
+        : Result.fail(new Error(`A collection named “${taken}” already exists.`));
+    });
   });
 };
 
@@ -650,8 +683,9 @@ export class FragmentLibrary {
     this.remove(path);
   }
 
-  async createCollection(name: string): Promise<void> {
-    const path = await toPromise(collectionPath(name));
+  /** Creates a collection and resolves with its library-relative name. */
+  async createCollection(name: string): Promise<string> {
+    const path = await toPromise(collectionPath(name, this.collections()));
     const target = `${this.folder()}/${path}`;
     const existing = this.app.vault.getAbstractFileByPath(target);
     const available =
@@ -661,6 +695,7 @@ export class FragmentLibrary {
     await toPromise(available);
     await this.ensureFolder(target);
     this.emit();
+    return path;
   }
 
   // Folder-only changes (an empty collection appearing or disappearing) touch no

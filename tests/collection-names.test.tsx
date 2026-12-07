@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FragmentLibrary } from "../src/library";
+import { Result } from "effect";
+import { collectionPath, FragmentLibrary } from "../src/library";
 import { createTestVault } from "./vault";
 
 const library = async () => {
@@ -36,5 +37,80 @@ describe("collection names", () => {
     const { fragmentLibrary } = await library();
 
     await expect(fragmentLibrary.createCollection("   ")).rejects.toThrow(/collection name/);
+  });
+
+  it("refuses a collection that exists with any capitalisation", async () => {
+    const { fragmentLibrary, vault } = await library();
+    await fragmentLibrary.createCollection("Shell");
+
+    await expect(fragmentLibrary.createCollection("shell")).rejects.toThrow(
+      "A collection named “Shell” already exists.",
+    );
+    await expect(fragmentLibrary.createCollection("Shell")).rejects.toThrow(/already exists/);
+    expect(vault.getAbstractFileByPath("Fragments/shell")).toBeNull();
+    expect(fragmentLibrary.collections()).toEqual(["Shell"]);
+  });
+
+  it("nests under an existing parent with the parent's spelling", async () => {
+    const { fragmentLibrary, vault } = await library();
+    await fragmentLibrary.createCollection("Shell");
+
+    await expect(fragmentLibrary.createCollection("shell/Docker")).resolves.toBe("Shell/Docker");
+    expect(vault.getAbstractFileByPath("Fragments/Shell/Docker")).not.toBeNull();
+    expect(fragmentLibrary.collections()).toEqual(["Shell", "Shell/Docker"]);
+  });
+
+  it("reports characters and device names Windows refuses instead of renaming them", async () => {
+    const { fragmentLibrary } = await library();
+
+    await expect(fragmentLibrary.createCollection("Notes: draft?")).rejects.toThrow(
+      'Collection names can’t contain \\ : * ? " < > |',
+    );
+    await expect(fragmentLibrary.createCollection("con")).rejects.toThrow(
+      "“con” is reserved on Windows.",
+    );
+    expect(fragmentLibrary.collections()).toEqual([]);
+  });
+});
+
+describe("collectionPath", () => {
+  const path = (name: string, existing: string[] = []) =>
+    Result.match(collectionPath(name, existing), {
+      onFailure: (error) => `error: ${error.message}`,
+      onSuccess: (value) => value,
+    });
+
+  it("trims segments and drops empty ones", () => {
+    expect(path(" /Docker/ Compose /")).toBe("Docker/Compose");
+    expect(path(" / ")).toBe("error: Enter a collection name.");
+  });
+
+  it("compares with existing collections without case", () => {
+    expect(path("shell", ["Shell"])).toBe("error: A collection named “Shell” already exists.");
+    expect(path("SHELL/git", ["Shell", "Shell/Git"])).toBe(
+      "error: A collection named “Shell/Git” already exists.",
+    );
+    expect(path("shell/docker", ["Shell", "Shell/Git"])).toBe("Shell/docker");
+    expect(path("shell/git/deep", ["Shell", "Shell/Git"])).toBe("Shell/Git/deep");
+    expect(path("Shellfish", ["Shell"])).toBe("Shellfish");
+  });
+
+  it("refuses each character Windows forbids", () => {
+    for (const character of ["\\", ":", "*", "?", '"', "<", ">", "|"])
+      expect(path(`a${character}b`)).toMatch(/^error: Collection names can’t contain/);
+  });
+
+  it("refuses reserved device names in any segment, with or without an extension", () => {
+    expect(path("con")).toBe("error: “con” is reserved on Windows.");
+    expect(path("Work/LPT1")).toBe("error: “LPT1” is reserved on Windows.");
+    expect(path("nul.txt")).toBe("error: “nul.txt” is reserved on Windows.");
+    expect(path("console")).toBe("console");
+    expect(path("com10")).toBe("com10");
+  });
+
+  it("keeps the traversal and length limits", () => {
+    expect(path("a/../b")).toMatch(/segments/);
+    expect(path("x".repeat(201))).toMatch(/200 characters/);
+    expect(path("x".repeat(200))).toBe("x".repeat(200));
   });
 });

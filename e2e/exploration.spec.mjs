@@ -215,8 +215,17 @@ test("collection names reject whitespace and duplicates without side effects", a
   await name().press("Enter");
   await expect(dialog()).toBeVisible();
   expect(await directories()).toEqual(before);
-  await name().fill("Examples");
+  // An existing collection, in any case, is refused in place.
+  await name().fill("examples");
   await name().press("Enter");
+  await expect(
+    dialog()
+      .getByRole("alert")
+      .filter({ hasText: "A collection named “Examples” already exists." }),
+  ).toBeVisible();
+  await expect(name()).toBeFocused();
+  expect(await directories()).toEqual(before);
+  await name().press("Escape");
   await expect(dialog()).toHaveCount(0);
   expect(await directories()).toEqual(before);
 });
