@@ -387,6 +387,8 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // The draft whose save found the file changed on disk. Saves stay fenced
   // until the user copies the draft out and loads the file version.
   const [conflict, setConflict] = useState<DraftOwner | null>(null);
+  // Counts explicit saves that landed; the footer confirms each one.
+  const [savedTick, setSavedTick] = useState(0);
   const pendingDraft = useRef<PendingDraft | null>(null);
   const revision = useSyncExternalStore(library.subscribe, library.snapshot);
   // The file's own stamp, not the row's "last edited" time: that time stays on
@@ -546,7 +548,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
           saved(writing);
           writing = pendingDraft.current;
         }
-        if (notify) new Notice("Fragment saved");
+        if (notify) setSavedTick((current) => current + 1);
       })();
       const result = await attempt(() => operation);
       if (Result.isFailure(result)) {
@@ -611,6 +613,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     readFailed,
     retryRead,
     save,
+    savedTick,
     edit,
     recovered,
     dismissRecovered,
@@ -814,7 +817,7 @@ function LanguageInput({
       const choice = findLanguage(value);
       if (!choice) {
         // A typo or an unsupported grammar must not look like the edit was ignored.
-        if (value.trim()) new Notice(`Unknown language: ${value.trim()}`);
+        if (value.trim()) inViewNotice({ text: `Unknown language: ${value.trim()}`, tone: "info" });
         setText(languageLabel(item.language));
         return;
       }
@@ -1788,6 +1791,7 @@ function useController({ plugin, view, handle }: Props) {
     readFailed: draftState.readFailed,
     retryRead: draftState.retryRead,
     conflicted: draftState.conflicted,
+    savedTick: draftState.savedTick,
     loadFileVersion: draftState.loadFileVersion,
     tags,
     scopeTags,
@@ -2995,8 +2999,24 @@ function countWords(text: string): number {
 // One status and at most one action: the status says where the fragment
 // stands, and Save appears only while there is something to save. The action
 // keeps a fixed slot so the status never moves as the state changes.
+// An explicit save confirms in the footer, not in a notice: the status
+// brightens for a moment and the live region says "Saved".
+function useSavedFlash(savedTick: number, announce: (message: string) => void): boolean {
+  const [flash, trigger] = useTransientFlag(600);
+  const seen = useRef(savedTick);
+  useEffect(() => {
+    if (savedTick === seen.current) return;
+    seen.current = savedTick;
+    trigger();
+    announce("Saved");
+  }, [savedTick, trigger, announce]);
+  return flash;
+}
+
 function FragmentFooter() {
   const { draft, dirty, conflicted, selectedItem, save, titleRejected, view } = useAppContext();
+  const { savedTick, announce } = useAppContext();
+  const flash = useSavedFlash(savedTick, announce);
   const counts = useMemo(() => ({ chars: draft.length, words: countWords(draft) }), [draft]);
   const offerSave = dirty && !conflicted;
   // Save leaves once the write lands; keep a keyboard user in the text.
@@ -3020,7 +3040,11 @@ function FragmentFooter() {
       <span>
         {counts.chars.toLocaleString()} chars · {counts.words} words
       </span>
-      <span className="fragments-save-status" data-state={state}>
+      <span
+        className="fragments-save-status"
+        data-state={state}
+        data-flash={flash ? "true" : undefined}
+      >
         {status}
       </span>
       <span className="fragments-save-action">

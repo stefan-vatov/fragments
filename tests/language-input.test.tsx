@@ -60,7 +60,13 @@ describe("language input", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    expect(notices.some((message) => message.toLowerCase().includes("pythn"))).toBe(true);
+    // The note shows in the view as a polite status, not as an Obsidian notice
+    // in whichever window last had focus.
+    const toast = viewEl.querySelector(".fragments-toast");
+    expect(toast?.getAttribute("role")).toBe("status");
+    expect(toast?.getAttribute("data-tone")).toBe("info");
+    expect(toast?.textContent?.toLowerCase()).toContain("pythn");
+    expect(notices).toEqual([]);
     expect(input?.value).toBe("Plain text");
     await act(async () => root.unmount());
   });
@@ -103,6 +109,7 @@ describe("language input", () => {
     });
     expect(files.get("Fragments/Note.md")?.text).toContain('language: "plaintext"');
     expect(notices).toEqual([]);
+    expect(viewEl.querySelector(".fragments-toast")).toBeNull();
     await act(async () => root.unmount());
   });
 });

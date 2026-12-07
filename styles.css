@@ -1630,6 +1630,13 @@
 .fragments-save-status {
   min-width: 0;
   margin-left: auto;
+  transition: color 400ms ease;
+}
+/* Ctrl/Cmd+S or Save confirms here: the status brightens quickly, holds, and
+   settles back. Colour only, so it stays under reduced motion. */
+.fragments-save-status[data-flash] {
+  color: var(--frag-text);
+  transition-duration: var(--frag-dur-fast);
 }
 .fragments-save-status[data-state="dirty"] {
   color: var(--frag-muted);
