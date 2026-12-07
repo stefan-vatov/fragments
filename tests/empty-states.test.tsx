@@ -101,7 +101,7 @@ describe("the empty list state", () => {
       button("Search all snippets")?.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(current()).toBe("All Snippets");
+    expect(current()).toBe("All snippets");
     expect(document.activeElement).toBe(search);
     expect((search as HTMLInputElement).value).toBe("note");
     expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);

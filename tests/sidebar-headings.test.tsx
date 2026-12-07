@@ -44,7 +44,7 @@ describe("sidebar section labels", () => {
     const headings = [...viewEl.querySelectorAll(".fragments-navigation h2")].map(
       (element) => element.textContent,
     );
-    expect(headings).toEqual(["Quick Access", "Collections", "Tags"]);
+    expect(headings).toEqual(["Quick access", "Collections", "Tags"]);
 
     // One tab stop: the current scope. Arrows, Home and End move inside.
     const buttons = (): HTMLButtonElement[] => [
@@ -54,7 +54,7 @@ describe("sidebar section labels", () => {
       buttons()
         .filter((button) => button.tabIndex === 0)
         .map((button) => button.textContent ?? "");
-    expect(stops()).toEqual(["All Snippets1"]);
+    expect(stops()).toEqual(["All snippets1"]);
     const press = async (key: string): Promise<void> => {
       await act(async () => {
         document.activeElement?.dispatchEvent(

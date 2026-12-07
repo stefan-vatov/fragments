@@ -43,9 +43,9 @@ describe("selection state for assistive technology", () => {
     const current = (selector: string): Element | null =>
       viewEl.querySelector(`${selector}[aria-current="page"]`);
 
-    // Quick Access "All" is the current page. Filter chips are toggles, and
+    // Quick access "All" is the current page. Filter chips are toggles, and
     // the selected row is an option: neither uses aria-current.
-    expect(current(".fragments-navigation button")?.textContent).toContain("All Snippets");
+    expect(current(".fragments-navigation button")?.textContent).toContain("All snippets");
     expect(viewEl.querySelector(".fragments-filter-row [aria-current]")).toBeNull();
     expect(
       viewEl.querySelector('.fragments-filter-row button[aria-pressed="true"]')?.textContent,

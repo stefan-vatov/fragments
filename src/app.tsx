@@ -95,7 +95,7 @@ const labelScope = (scope: SearchScope): string => {
   if (scope.kind === "recent") return "Recent";
   if (scope.kind === "collection") return scope.value ?? "Collection";
   if (scope.kind === "tag") return `#${scope.value}`;
-  return "All Snippets";
+  return "All snippets";
 };
 
 // A coarse clock for everything rendered from Date.now(): relative ages and the
@@ -2173,7 +2173,7 @@ function MobileBar() {
         >
           <Menu size={16} />
         </button>
-        <span>FRAGMENTS</span>
+        <span>Fragments</span>
         <div className="fragments-mobile-actions">
           {/* The sidebar's brand row, which holds the palette button in the
               wide layout, is hidden here; a touch user still needs a way in. */}
@@ -2209,7 +2209,7 @@ function MobileBar() {
   );
 }
 
-// The navigation is one tab stop: the current scope's row (or All Snippets when
+// The navigation is one tab stop: the current scope's row (or All snippets when
 // that row is not shown). Arrow keys, Home and End move between its controls.
 const moveInGroup = (event: React.KeyboardEvent<HTMLElement>): void => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -2316,7 +2316,7 @@ function SidebarPane() {
         <header className="fragments-brand">
           <div>
             <span className="fragments-brand-mark">F</span>
-            <strong>FRAGMENTS</strong>
+            <strong>Fragments</strong>
           </div>
           <button
             aria-label={`Command palette (${shortcut})`}
@@ -2332,14 +2332,14 @@ function SidebarPane() {
           aria-disabled={creating}
           onClick={() => void createFragment()}
         >
-          <Plus size={16} /> New Snippet
+          <Plus size={16} /> New snippet
         </button>
         <nav
           className="fragments-navigation"
           aria-labelledby={labelId("nav")}
           onKeyDown={moveInGroup}
         >
-          <h2 className="fragments-section-label">Quick Access</h2>
+          <h2 className="fragments-section-label">Quick access</h2>
           <button
             className={scope.kind === "all" ? "active" : ""}
             aria-current={scope.kind === "all" ? "page" : undefined}
@@ -2347,7 +2347,7 @@ function SidebarPane() {
             onClick={() => selectScope({ kind: "all" })}
           >
             <Blocks size={14} />
-            <span>All Snippets</span>
+            <span>All snippets</span>
             <small>{entries.length.toLocaleString()}</small>
           </button>
           <button
@@ -2618,7 +2618,9 @@ function ListPane() {
                   if (focusFirst(listRow)) event.preventDefault();
                 }
               }}
-              placeholder={`Search in ${labelScope(scope)}…`}
+              placeholder={
+                scope.kind === "all" ? "Search all snippets…" : `Search in ${labelScope(scope)}…`
+              }
             />
             {/* The slot stays reserved so the field does not narrow as you type. */}
             <button
@@ -3247,7 +3249,7 @@ function GlobalSearch() {
                   <Highlight text={fragment.title} query={query} />
                 </span>
                 <span className="fragments-global-result-detail" dir="auto">
-                  {fragment.collection || "All Snippets"}
+                  {fragment.collection || "All snippets"}
                   {fragment.tags.length > 0 && " · "}
                   {/* Tags are searched with titles, so a tag hit is marked too. */}
                   {fragment.tags.length > 0 && (
@@ -3389,7 +3391,7 @@ function EditorToolbar({
                 }
               }}
             />
-            <small title={selectedItem.path}>{selectedItem.collection || "All Snippets"}</small>
+            <small title={selectedItem.path}>{selectedItem.collection || "All snippets"}</small>
           </div>
           <button
             className={selectedItem.starred ? "fragments-star starred" : "fragments-star"}
@@ -3441,7 +3443,7 @@ function EditorToolbar({
         <>
           <div className="fragments-title-wrap">
             <strong>Fragments</strong>
-            <small>All Snippets</small>
+            <small>All snippets</small>
           </div>
         </>
       )}
@@ -3719,7 +3721,7 @@ function EditorPane() {
               <h2>Your fragment library</h2>
               <p>Choose a fragment or create one to begin.</p>
               <button className="fragments-primary" onClick={() => void createFragment()}>
-                New Snippet
+                New fragment
               </button>
             </div>
             {scratchOpen && (

@@ -35,7 +35,7 @@ async function choose(page, name) {
 test.beforeEach(async ({ app }) => {
   await app.keyboard.press("Escape");
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   await search(app).fill("");
 });
@@ -44,7 +44,7 @@ test("create, rename, edit, star and preview persist ordinary Markdown", async (
   app,
   session,
 }) => {
-  await app.getByRole("button", { name: "New Snippet", exact: true }).click();
+  await app.getByRole("button", { name: "New snippet", exact: true }).click();
   await expect(title(app)).toBeFocused();
   await title(app).fill("Playwright notebook");
   await title(app).press("Enter");
@@ -452,7 +452,7 @@ test("view replacement and plugin reload preserve the app window and the note", 
   });
   const reopened = await session.openFragments();
   await reopened.setViewportSize({ width: 1440, height: 1000 });
-  await expect(reopened.getByRole("button", { name: "New Snippet", exact: true })).toBeVisible();
+  await expect(reopened.getByRole("button", { name: "New snippet", exact: true })).toBeVisible();
   await expect
     .poll(() => readFile(disk(session, "Window note.md"), "utf8"))
     .toContain("Window identity body.");

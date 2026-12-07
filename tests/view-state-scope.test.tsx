@@ -52,7 +52,7 @@ describe("a tampered restored scope", () => {
     });
 
     const create = [...view.contentEl.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "New Snippet",
+      (button) => button.textContent === "New fragment",
     );
     expect(create).not.toBeNull();
     await act(async () => {

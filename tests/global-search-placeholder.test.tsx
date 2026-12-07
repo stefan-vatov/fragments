@@ -91,7 +91,7 @@ describe("the global search field", () => {
     const { viewEl, root, query } = await mount();
     await query("git");
     const detail = viewEl.querySelector(".fragments-global-result-detail");
-    expect(detail?.textContent).toBe("All Snippets · #git #shell");
+    expect(detail?.textContent).toBe("All snippets · #git #shell");
     expect(
       [...(detail?.querySelectorAll("mark.fragments-hit") ?? [])].map((m) => m.textContent),
     ).toEqual(["git"]);

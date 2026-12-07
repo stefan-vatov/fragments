@@ -34,7 +34,7 @@ async function choose(page, name) {
 test.beforeEach(async ({ app }) => {
   await app.keyboard.press("Escape");
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   await search(app).fill("");
 });
@@ -104,7 +104,7 @@ test("filters, sort and combined search stay consistent", async ({ app }) => {
     .click();
   await expect(row(app, "Playwright conflict")).toBeVisible();
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   await search(app).fill("saffron telescope");
   await expect(row(app, "Playwright desk")).toBeVisible();
@@ -119,7 +119,7 @@ test("filters, sort and combined search stay consistent", async ({ app }) => {
   await app.getByRole("button", { name: "All", exact: true }).click();
   await search(app).fill("");
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   const sort = app.getByRole("button", { name: /^Sort: / });
   if ((await sort.textContent()).includes("Recent")) await sort.click();
@@ -295,7 +295,7 @@ test("empty library creates a first fragment from the empty state", async ({ app
     app.getByText("Choose a fragment or create one to begin.", { exact: true }),
   ).toBeVisible();
   await expect(app.locator(".fragments-result")).toHaveCount(0);
-  await app.getByRole("main").getByRole("button", { name: "New Snippet", exact: true }).click();
+  await app.getByRole("main").getByRole("button", { name: "New fragment", exact: true }).click();
   await expect(title(app)).toHaveValue(/Untitled fragment/);
   await expect
     .poll(() =>
@@ -606,7 +606,7 @@ test("creating a snippet inside a selected collection lands in that collection",
     .click();
   await app
     .getByRole("complementary")
-    .getByRole("button", { name: "New Snippet", exact: true })
+    .getByRole("button", { name: "New snippet", exact: true })
     .click();
   await expect(title(app)).toBeFocused();
   await expect
@@ -1017,7 +1017,7 @@ test("editing a note moves it to the top of Recent", async ({ app }) => {
   await editor(app).fill("recent bump body");
   await expect(app.locator(".fragments-save-status")).toHaveText(/^Saved · /);
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   await expect(app.locator(".fragments-result").first()).toContainText("Playwright conflict");
 });
@@ -1075,7 +1075,7 @@ test("changing collection in preview keeps the preview", async ({ app, session }
 
 test("changing the sidebar filter resets the list scroll", async ({ app, session }) => {
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   await session.host.evaluate(async (root) => {
     for (let index = 0; index < 60; index++) {
@@ -1097,14 +1097,14 @@ test("changing the sidebar filter resets the list scroll", async ({ app, session
     .getByRole("button", { name: /^Starred/ })
     .click();
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0);
 });
 
 test("the list tag chip filters the fragment list", async ({ app }) => {
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   const chip = app
     .getByRole("region", { name: "Fragment list" })
@@ -1216,7 +1216,7 @@ test("renaming under an active filter updates the filtered list", async ({ app }
 
 test("the list search matches tag queries", async ({ app }) => {
   await navigation(app)
-    .getByRole("button", { name: /^All Snippets/ })
+    .getByRole("button", { name: /^All snippets/ })
     .click();
   await search(app).fill("#qa-desk");
   await expect(row(app, "Playwright desk")).toBeVisible();
@@ -1379,7 +1379,7 @@ test("save-conflict feedback is visible in the Fragments window", async ({ app, 
 });
 
 test("an over-long title reports failure and keeps the persisted title", async ({ app }) => {
-  await app.getByRole("button", { name: "New Snippet", exact: true }).click();
+  await app.getByRole("button", { name: "New snippet", exact: true }).click();
   await title(app).fill("L".repeat(300));
   await editor(app).click();
   await expect(app.getByRole("alert").or(app.locator(".notice")).first()).toBeVisible();

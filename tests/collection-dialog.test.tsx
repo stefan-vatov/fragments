@@ -80,7 +80,7 @@ describe("new collection dialog", () => {
     expect((document.activeElement as HTMLElement | null)?.dataset.collection).toBe("reading");
     expect(
       host.querySelector(".fragments-navigation [aria-current='page']")?.textContent,
-    ).toContain("All Snippets");
+    ).toContain("All snippets");
 
     // An existing name, in any case, is refused in place.
     await act(async () => open!.click());
