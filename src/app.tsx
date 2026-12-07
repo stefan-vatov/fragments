@@ -48,6 +48,7 @@ import { indexFragments, matchScore, searchFragments, type SearchScope } from ".
 import { paintText } from "./overlay";
 import { focusFirst, focusLost, useFocusAfterRender } from "./focus";
 import { isElement, isNode } from "./dom";
+import { listKeyTarget } from "./list-keys";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -716,6 +717,71 @@ function LanguageInput({
   );
 }
 
+function ResultRow({
+  item,
+  position,
+  rowHeight,
+  isSelected,
+  tabbable,
+  indexing,
+  open,
+  onKeyDown,
+}: {
+  item: Fragment;
+  position: number;
+  rowHeight: number;
+  isSelected: boolean;
+  tabbable: boolean;
+  indexing: (path: string) => boolean;
+  open: (path: string) => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, position: number) => void;
+}) {
+  return (
+    <button
+      data-path={item.path}
+      role="option"
+      aria-selected={isSelected}
+      className={`fragments-result ${isSelected ? "is-selected" : ""}`}
+      aria-current={isSelected ? "true" : undefined}
+      tabIndex={tabbable ? 0 : -1}
+      style={{ top: position * rowHeight }}
+      onClick={() => open(item.path)}
+      onKeyDown={(event) => onKeyDown(event, position)}
+    >
+      <span className="fragments-result-title">
+        <span className="fragments-result-name">{item.title}</span>
+        {item.starred && <Star size={12} fill="currentColor" />}
+      </span>
+      <span className="fragments-result-preview">
+        {item.preview || (indexing(item.path) ? "Indexing…" : "No content yet")}
+      </span>
+      <span className="fragments-result-meta">
+        <span>
+          {item.tags.slice(0, 2).map((tag) => (
+            <small key={tag}>#{tag}</small>
+          ))}
+        </span>
+        <time
+          dateTime={new Date(item.modified).toISOString()}
+          title={new Date(item.modified).toLocaleString()}
+        >
+          {age(item.modified)}
+        </time>
+      </span>
+    </button>
+  );
+}
+
+// Rows outside the viewport are not rendered, except the selected one: it keeps
+// the list's tab stop and keyboard focus while the list scrolls.
+const renderedRows = (start: number, end: number, selectedIndex: number): number[] => {
+  const rows: number[] = [];
+  if (selectedIndex >= 0 && selectedIndex < start) rows.push(selectedIndex);
+  for (let index = start; index < end; index++) rows.push(index);
+  if (selectedIndex >= end) rows.push(selectedIndex);
+  return rows;
+};
+
 function VirtualList({
   items,
   selected,
@@ -736,6 +802,9 @@ function VirtualList({
   const viewport = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(600);
+  // The row the last navigation key moved to. Focus follows a frame later, so a
+  // key repeated before then must continue from here, not from the old row.
+  const cursor = useRef<number | null>(null);
   const rowHeight = 88;
   useEffect(() => {
     const node = viewport.current;
@@ -765,84 +834,83 @@ function VirtualList({
   const offset = Math.min(scrollTop, Math.max(0, items.length * rowHeight - height));
   const start = Math.max(0, Math.floor(offset / rowHeight) - 4);
   const end = Math.min(items.length, Math.ceil((offset + height) / rowHeight) + 4);
+  const selectedIndex = selected ? items.findIndex((item) => item.path === selected) : -1;
+  // One row is always in the tab order: the selected one, else the first shown.
+  const tabStop = selectedIndex >= 0 ? selectedIndex : start;
+  const rowAt = (path: string): HTMLButtonElement | null | undefined =>
+    viewport.current?.querySelector<HTMLButtonElement>(`[data-path="${CSS.escape(path)}"]`);
+  const move = (event: React.KeyboardEvent<HTMLButtonElement>, position: number): void => {
+    const node = viewport.current;
+    const page = Math.floor((node?.clientHeight || height) / rowHeight);
+    const from = cursor.current ?? position;
+    Option.match(listKeyTarget(event.key, from, items.length, page), {
+      onNone: () => undefined,
+      onSome: (target) => {
+        const next = items[target];
+        if (!next) return;
+        event.preventDefault();
+        cursor.current = target;
+        // Keep the row inside the rendered window before focusing it.
+        const top = node?.scrollTop ?? scrollTop;
+        if (target * rowHeight < top || (target + 1) * rowHeight > top + height) {
+          const nextScroll = Math.max(
+            0,
+            Math.min(target * rowHeight, items.length * rowHeight - height),
+          );
+          setScrollTop(nextScroll);
+          if (node) node.scrollTop = nextScroll;
+        }
+        select(next.path);
+        window.requestAnimationFrame(() => {
+          if (cursor.current === target) cursor.current = null;
+          const row = rowAt(next.path);
+          row?.scrollIntoView({ block: "nearest" });
+          row?.focus();
+        });
+      },
+    });
+  };
   return (
     <div
       className="fragments-results"
       ref={viewport}
       role="listbox"
       aria-label="Fragments"
+      tabIndex={-1}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onFocus={(event) => {
+        // The scroller itself is not a stop: hand focus to a row the user can
+        // see, without scrolling the list under the pointer.
+        if (event.target !== event.currentTarget) return;
+        const node = event.currentTarget;
+        const visible = (row: HTMLElement): boolean =>
+          row.offsetTop + rowHeight > node.scrollTop &&
+          row.offsetTop < node.scrollTop + node.clientHeight;
+        const chosen = selected ? rowAt(selected) : null;
+        const firstVisible = [...node.querySelectorAll<HTMLElement>(".fragments-result")].find(
+          visible,
+        );
+        (chosen && visible(chosen) ? chosen : (firstVisible ?? chosen))?.focus({
+          preventScroll: true,
+        });
+      }}
     >
       <div style={{ height: items.length * rowHeight, position: "relative" }}>
-        {items.slice(start, end).map((item, index) => {
-          const position = start + index;
-          const move = (event: React.KeyboardEvent<HTMLButtonElement>): void => {
-            const target =
-              event.key === "ArrowDown"
-                ? position + 1
-                : event.key === "ArrowUp"
-                  ? position - 1
-                  : event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? items.length - 1
-                      : -1;
-            if (target < 0 || target >= items.length || target === position) return;
-            event.preventDefault();
-            const next = items[target];
-            if (!next) return;
-            // Keep the row inside the rendered window before focusing it.
-            if (target * rowHeight < scrollTop || (target + 1) * rowHeight > scrollTop + height) {
-              const nextScroll = Math.max(
-                0,
-                Math.min(target * rowHeight, items.length * rowHeight - height),
-              );
-              setScrollTop(nextScroll);
-              if (viewport.current) viewport.current.scrollTop = nextScroll;
-            }
-            select(next.path);
-            window.requestAnimationFrame(() => {
-              const node = viewport.current?.querySelector<HTMLButtonElement>(
-                `[data-path="${CSS.escape(next.path)}"]`,
-              );
-              node?.scrollIntoView({ block: "nearest" });
-              node?.focus();
-            });
-          };
+        {renderedRows(start, end, selectedIndex).map((position) => {
+          const item = items[position];
+          if (!item) return null;
           return (
-            <button
+            <ResultRow
               key={item.path}
-              data-path={item.path}
-              role="option"
-              aria-selected={selected === item.path}
-              className={`fragments-result ${selected === item.path ? "is-selected" : ""}`}
-              aria-current={selected === item.path ? "true" : undefined}
-              tabIndex={selected === item.path || (!selected && position === 0) ? 0 : -1}
-              style={{ top: position * rowHeight }}
-              onClick={() => open(item.path)}
+              item={item}
+              position={position}
+              rowHeight={rowHeight}
+              isSelected={position === selectedIndex}
+              tabbable={position === tabStop}
+              indexing={indexing}
+              open={open}
               onKeyDown={move}
-            >
-              <span className="fragments-result-title">
-                <span className="fragments-result-name">{item.title}</span>
-                {item.starred && <Star size={12} fill="currentColor" />}
-              </span>
-              <span className="fragments-result-preview">
-                {item.preview || (indexing(item.path) ? "Indexing…" : "No content yet")}
-              </span>
-              <span className="fragments-result-meta">
-                <span>
-                  {item.tags.slice(0, 2).map((tag) => (
-                    <small key={tag}>#{tag}</small>
-                  ))}
-                </span>
-                <time
-                  dateTime={new Date(item.modified).toISOString()}
-                  title={new Date(item.modified).toLocaleString()}
-                >
-                  {age(item.modified)}
-                </time>
-              </span>
-            </button>
+            />
           );
         })}
       </div>

@@ -353,6 +353,11 @@
   min-height: 0;
   overflow: auto;
 }
+/* Focus normally sits on a row; this only shows if the scroller keeps it. */
+.fragments-results:focus-visible {
+  outline: 2px solid var(--frag-accent);
+  outline-offset: -2px;
+}
 .fragments-app .fragments-result {
   position: absolute;
   left: 0;

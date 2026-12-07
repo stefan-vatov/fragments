@@ -79,3 +79,119 @@ describe("keyboard navigation in the list", () => {
     await act(async () => root.unmount());
   });
 });
+
+describe("the list's tab stop while it scrolls", () => {
+  const mountMany = async (count: number) => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    const { app, addFile } = createTestVault();
+    for (let index = 0; index < count; index++) {
+      const name = `Note ${String(index).padStart(2, "0")}`;
+      addFile(`Fragments/${name}.md`, note(name), 100_000 - index);
+    }
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await tick(20);
+    });
+    const list = viewEl.querySelector<HTMLElement>(".fragments-results") as HTMLElement;
+    const selectedRow = (): HTMLElement | null =>
+      viewEl.querySelector<HTMLElement>(".fragments-result.is-selected");
+    const press = async (key: string): Promise<void> => {
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+        );
+        await tick(40);
+      });
+    };
+    const scrollTo = async (top: number): Promise<void> => {
+      await act(async () => {
+        list.scrollTop = top;
+        list.dispatchEvent(new Event("scroll"));
+        await tick(10);
+      });
+    };
+    return { root, viewEl, list, selectedRow, press, scrollTo };
+  };
+
+  it("keeps the selected row rendered and focused when the list scrolls away", async () => {
+    const { root, viewEl, selectedRow, scrollTo } = await mountMany(40);
+    await act(async () => {
+      viewEl.querySelector<HTMLButtonElement>(".fragments-result")?.click();
+      viewEl.querySelector<HTMLButtonElement>(".fragments-result")?.focus();
+      await tick(10);
+    });
+    const focused = document.activeElement;
+    expect(focused?.textContent).toContain("Note 00");
+    await scrollTo(30 * 88);
+    // Scrolled far past it, the row stays mounted with focus and the tab stop.
+    expect(selectedRow()?.textContent).toContain("Note 00");
+    expect(document.activeElement).toBe(focused);
+    expect(selectedRow()?.tabIndex).toBe(0);
+    expect(viewEl.querySelectorAll('.fragments-result[tabindex="0"]').length).toBe(1);
+    await act(async () => root.unmount());
+  });
+
+  it("pages with page down and page up", async () => {
+    const { root, viewEl, selectedRow, press } = await mountMany(40);
+    await act(async () => {
+      viewEl.querySelector<HTMLButtonElement>(".fragments-result")?.click();
+      viewEl.querySelector<HTMLButtonElement>(".fragments-result")?.focus();
+      await tick(10);
+    });
+    // jsdom has no layout: the list assumes a 600 px viewport, six rows a page.
+    await press("PageDown");
+    expect(selectedRow()?.textContent).toContain("Note 06");
+    expect(document.activeElement).toBe(selectedRow());
+    await press("PageUp");
+    expect(selectedRow()?.textContent).toContain("Note 00");
+    expect(document.activeElement).toBe(selectedRow());
+    await act(async () => root.unmount());
+  });
+
+  it("continues from the latest row when keys repeat before focus moves", async () => {
+    const { root, viewEl, selectedRow } = await mountMany(20);
+    const first = viewEl.querySelector<HTMLButtonElement>(".fragments-result");
+    await act(async () => {
+      first?.click();
+      first?.focus();
+      await tick(10);
+    });
+    await act(async () => {
+      // Three repeats land on the same row before the next frame moves focus.
+      for (let index = 0; index < 3; index++)
+        first?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+        );
+      await tick(40);
+    });
+    expect(selectedRow()?.textContent).toContain("Note 03");
+    expect(document.activeElement).toBe(selectedRow());
+    await act(async () => root.unmount());
+  });
+
+  it("forwards focus from the scroller to a row", async () => {
+    const { root, viewEl, list } = await mountMany(10);
+    expect(list.tabIndex).toBe(-1);
+    await act(async () => {
+      list.focus();
+      await tick(10);
+    });
+    expect(document.activeElement?.classList.contains("fragments-result")).toBe(true);
+    expect(viewEl.contains(document.activeElement)).toBe(true);
+    await act(async () => root.unmount());
+  });
+});
