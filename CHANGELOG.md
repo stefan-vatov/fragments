@@ -1,3 +1,11 @@
+## [1.10.1](https://github.com/stefan-vatov/fragments/compare/1.10.0...1.10.1) (2026-12-07)
+
+### Bug Fixes
+
+- **editor:** stop the tag note at two lines and let clicks through to the text ([4df0687](https://github.com/stefan-vatov/fragments/commit/4df0687ad75fbd7cc860dc82c34bc5909d7e3ce2))
+- **styles:** end a cut-off list search placeholder with an ellipsis ([85ce2c8](https://github.com/stefan-vatov/fragments/commit/85ce2c8679ba5822661d6d7d691b814eab04119a))
+- **view:** keep focus when the open note is deleted or its draft dismissed ([66a96f5](https://github.com/stefan-vatov/fragments/commit/66a96f599c4df95e11cb6169750595fff6078455))
+
 # [1.10.0](https://github.com/stefan-vatov/fragments/compare/1.9.0...1.10.0) (2026-12-07)
 
 ### Bug Fixes
