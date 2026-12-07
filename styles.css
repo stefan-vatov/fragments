@@ -1865,6 +1865,16 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+.fragments-palette-empty {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 16px 18px 4px;
+  overflow: hidden;
+  color: var(--frag-muted);
+  font-size: var(--frag-fs-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .fragments-palette-results button {
   display: flex;
   align-items: center;

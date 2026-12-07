@@ -68,7 +68,7 @@ import { paintText } from "./overlay";
 import { focusFirst, focusLost, useFocusAfterRender, useFocusWhenRemoved } from "./focus";
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
-import { listEmptyState } from "./list-empty";
+import { listEmptyState, noSnippetsMatch } from "./list-empty";
 import { normaliseTags, tagHint } from "./tags";
 import { countCharacters, countWords, formatAge, plural } from "./format";
 
@@ -3941,6 +3941,13 @@ function Dialogs() {
                   placeholder="Type a command or search…"
                 />
               </div>
+              {/* A query that finds no snippet says so; the commands below
+                  stay available. */}
+              {paletteQuery.trim() && paletteItems.length === 0 && (
+                <p className="fragments-palette-empty" role="status" dir="auto">
+                  {noSnippetsMatch(paletteQuery)}
+                </p>
+              )}
               {/* Options are not tab stops: focus stays in the field, and the
                   arrows move the active option. */}
               <div
@@ -3951,8 +3958,9 @@ function Dialogs() {
               >
                 {paletteItems.length > 0 && (
                   <div role="group" aria-labelledby="fragments-palette-snippets">
+                    {/* With a query the rows are ranked by match, not recency. */}
                     <p id="fragments-palette-snippets" aria-hidden="true">
-                      Recent snippets
+                      {paletteQuery.trim() ? "Snippets" : "Recent snippets"}
                     </p>
                     {paletteItems.map((item, index) => (
                       <button

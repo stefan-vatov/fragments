@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listEmptyState } from "../src/list-empty";
+import { listEmptyState, noSnippetsMatch } from "../src/list-empty";
 
 describe("listEmptyState", () => {
   it("echoes the query and offers a wider search outside All", () => {
@@ -49,5 +49,12 @@ describe("listEmptyState", () => {
       kind: "empty-library",
       message: "No snippets yet.",
     });
+  });
+});
+
+describe("noSnippetsMatch", () => {
+  it("names the trimmed query and cuts a long one", () => {
+    expect(noSnippetsMatch("  docker ")).toBe("No snippets match “docker”");
+    expect(noSnippetsMatch("y".repeat(40))).toBe(`No snippets match “${"y".repeat(31)}…”`);
   });
 });

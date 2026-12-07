@@ -19,6 +19,10 @@ const shorten = (text: string): string => {
     : text;
 };
 
+/** The line shown when a search for `query` finds no snippets. */
+export const noSnippetsMatch = (query: string): string =>
+  `No snippets match “${shorten(query.trim())}”`;
+
 /**
  * Picks the empty list's copy by its cause: a query or tag that matched nothing,
  * a scope that holds nothing yet, or an empty library.
@@ -30,8 +34,7 @@ export function listEmptyState(
 ): ListEmptyState {
   const searchAll = scope.kind !== "all";
   const trimmed = query.trim();
-  if (trimmed)
-    return { kind: "no-match", message: `No snippets match “${shorten(trimmed)}”`, searchAll };
+  if (trimmed) return { kind: "no-match", message: noSnippetsMatch(trimmed), searchAll };
   if (tagFilter)
     return {
       kind: "no-match",

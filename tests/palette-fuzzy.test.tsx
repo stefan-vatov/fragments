@@ -62,6 +62,32 @@ describe("the palette filter", () => {
       (button) => button.textContent,
     );
     expect(options.some((text) => text?.includes("Alpha Beta"))).toBe(true);
+    // Matches are ranked, not recent, so the group is not called recent.
+    expect(viewEl.querySelector("#fragments-palette-snippets")?.textContent).toBe("Snippets");
+    expect(viewEl.querySelector(".fragments-palette-empty")).toBeNull();
+
+    // No match: one line names the query, and the commands stay.
+    await act(async () => {
+      type(input as HTMLInputElement, "zzqx");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const empty = viewEl.querySelector(".fragments-palette-empty");
+    expect(empty?.textContent).toBe("No snippets match “zzqx”");
+    expect(empty?.getAttribute("role")).toBe("status");
+    expect(viewEl.querySelector("#fragments-palette-snippets")).toBeNull();
+    expect(viewEl.querySelector(".fragments-palette-results")?.textContent).toContain(
+      "New snippet",
+    );
+
+    // Back to an empty query: recent snippets again.
+    await act(async () => {
+      type(input as HTMLInputElement, "");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(viewEl.querySelector("#fragments-palette-snippets")?.textContent).toBe(
+      "Recent snippets",
+    );
+    expect(viewEl.querySelector(".fragments-palette-empty")).toBeNull();
     await act(async () => root.unmount());
   });
 });
