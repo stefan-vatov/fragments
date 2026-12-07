@@ -5,6 +5,33 @@
   padding: 0;
   overflow: hidden;
 }
+/* Accent-coloured text keeps the theme accent's hue and chroma, with its
+   lightness clamped so it stays at 4.5:1 against the page whatever accent the
+   user picks, even one as light (or, in dark themes, as dark) as the page.
+   Light themes cap the lightness; dark themes raise it to a floor. The host
+   holds a colour-mix fallback for engines without relative colour syntax: the
+   registered property drops the vivid value on .fragments-app at computed-value
+   time and inherits this one. */
+.fragments-host {
+  --frag-accent-text-min-l: 0;
+  --frag-accent-text-max-l: 0.47;
+  --frag-accent-share: 35%;
+  --frag-accent-text: color-mix(
+    in oklab,
+    var(--text-accent) var(--frag-accent-share),
+    var(--text-normal)
+  );
+}
+.theme-dark .fragments-host {
+  --frag-accent-text-min-l: 0.75;
+  --frag-accent-text-max-l: 1;
+  --frag-accent-share: 25%;
+}
+@property --frag-accent-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
 .fragments-host,
 .fragments-host > div {
   width: 100%;
@@ -17,6 +44,7 @@
   --frag-panel: var(--background-primary-alt);
   --frag-editor: var(--background-primary);
   --frag-popover: var(--modal-background, var(--background-primary));
+  --frag-popover-line: var(--modal-border-color, var(--background-modifier-border-hover));
   --frag-code-block: var(--code-background);
   --frag-line: var(--background-modifier-border);
   --frag-line-soft: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
@@ -26,11 +54,20 @@
      legible (at least 4.5:1); Obsidian's faint text is for decoration only. */
   --frag-subtle: color-mix(in oklab, var(--text-muted) 85%, var(--text-faint));
   --frag-danger: color-mix(in oklab, var(--text-error) 85%, var(--text-normal));
-  --frag-accent: #f0a500;
-  --frag-accent-hover: #ffbd2b;
-  --frag-on-accent: #171717;
-  --frag-accent-tint: #3a301d;
-  --frag-accent-line: #936616;
+  /* The accent is used as a fill, bar, ring or icon, and for link-like
+     actions; titles and labels keep the text colour. */
+  --frag-accent-text: oklch(
+    from var(--text-accent) clamp(var(--frag-accent-text-min-l), l, var(--frag-accent-text-max-l)) c
+      h
+  );
+  --frag-accent: var(--frag-accent-text);
+  --frag-accent-hover: color-mix(in srgb, var(--frag-accent-text) 85%, var(--frag-text));
+  /* Accent fills are lettered in the page colour, which keeps 4.5:1 against
+     the clamped accent for any accent (white on Obsidian's raw accent can fall
+     to about 3.4:1). */
+  --frag-on-accent: var(--background-primary);
+  --frag-accent-tint: color-mix(in srgb, var(--frag-accent-text) 12%, transparent);
+  --frag-focus: var(--frag-accent-text);
   --frag-control: var(--background-modifier-form-field);
   --frag-control-hover: var(--background-modifier-hover);
   /* Field edges, nudged toward muted text so a field stays visible (at least
@@ -42,9 +79,11 @@
   );
   --frag-control-line-hover: var(--text-muted);
   --frag-hover: var(--background-modifier-hover);
-  --frag-selected: var(--background-modifier-active-hover);
+  --frag-selected: var(--frag-accent-tint);
   --frag-chip: var(--background-modifier-hover);
-  --frag-selection: var(--text-selection);
+  /* From the clamped accent, so a white or black accent still shows a
+     selection. */
+  --frag-selection: color-mix(in srgb, var(--frag-accent-text) 30%, transparent);
   --frag-overlay: var(--background-modifier-cover);
   --frag-shadow-popover: var(--shadow-s);
   --frag-shadow-modal: var(--shadow-l);
@@ -127,7 +166,7 @@
 .fragments-app input:focus-visible,
 .fragments-app textarea:focus-visible,
 .fragments-app select:focus-visible {
-  outline: 2px solid var(--frag-accent);
+  outline: 2px solid var(--frag-focus);
   outline-offset: -2px;
 }
 .fragments-app button:disabled {
@@ -152,7 +191,7 @@
 /* An accent ring on an accent fill is invisible: primary buttons get an outset
    ring, separated from the fill by a gap in the app background. */
 .fragments-app .fragments-primary:focus-visible {
-  outline: 2px solid var(--frag-accent);
+  outline: 2px solid var(--frag-focus);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--frag-bg);
 }
@@ -233,10 +272,10 @@
   width: 100%;
   height: 36px;
   padding: 0 10px;
+  position: relative;
   color: var(--frag-muted);
   text-align: left;
   font-size: 13px;
-  border-left: 2px solid transparent;
   border-radius: 4px;
 }
 .fragments-navigation > button:hover {
@@ -244,9 +283,26 @@
   color: var(--frag-text);
 }
 .fragments-navigation > button.active {
-  border-left-color: var(--frag-accent);
-  color: var(--frag-accent);
+  color: var(--frag-text);
   background: var(--frag-selected);
+  font-weight: 500;
+}
+/* The current scope is marked by a short accent pill inside the row. */
+.fragments-navigation > button.active::before,
+.fragments-app .fragments-result.is-selected::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 3px;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--frag-accent);
+  transform: translateY(-50%);
+}
+.fragments-navigation > button.active svg,
+.fragments-navigation > button.active small {
+  color: var(--frag-accent);
 }
 .fragments-navigation > button span {
   flex: 1;
@@ -392,9 +448,9 @@
   background: var(--frag-control-hover);
 }
 .fragments-filter-row button.active {
-  border-color: var(--frag-accent-line);
+  border-color: var(--frag-accent);
   background: var(--frag-accent-tint);
-  color: var(--frag-accent);
+  color: var(--frag-text);
 }
 .fragments-list-summary {
   display: flex;
@@ -427,7 +483,7 @@
 }
 /* Focus normally sits on a row; this only shows if the scroller keeps it. */
 .fragments-results:focus-visible {
-  outline: 2px solid var(--frag-accent);
+  outline: 2px solid var(--frag-focus);
   outline-offset: -2px;
 }
 .fragments-app .fragments-result {
@@ -449,9 +505,12 @@
   background: var(--frag-hover);
 }
 .fragments-app .fragments-result.is-selected {
-  padding-inline-start: 12px;
-  border-inline-start: 2px solid var(--frag-accent);
   background: var(--frag-selected);
+}
+.fragments-app .fragments-result.is-selected::before {
+  height: auto;
+  inset-block: 14px;
+  transform: none;
 }
 .fragments-result-title {
   display: flex;
@@ -476,7 +535,6 @@
 .fragments-result-title svg {
   flex: 0 0 auto;
 }
-.fragments-result.is-selected .fragments-result-title,
 .fragments-result-title svg {
   color: var(--frag-accent);
 }
@@ -518,6 +576,10 @@
   line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Meta text steps up to muted on the tinted selected row to keep 4.5:1. */
+.fragments-result.is-selected .fragments-result-meta {
+  color: var(--frag-muted);
 }
 .fragments-result-meta time {
   flex: 0 0 auto;
@@ -794,7 +856,7 @@
   width: min(560px, calc(100vw - 32px));
   max-height: min(620px, 75vh);
   overflow-y: auto;
-  border: 1px solid var(--frag-control-line);
+  border: 1px solid var(--frag-popover-line);
   border-radius: 8px;
   background: var(--frag-popover);
   box-shadow: var(--frag-shadow-popover);
@@ -947,7 +1009,7 @@
   color: var(--frag-subtle);
 }
 .fragments-tags button:hover {
-  border-color: var(--frag-accent-line);
+  border-color: var(--frag-accent);
   color: var(--frag-accent);
 }
 .fragments-properties .fragments-tag-input {
@@ -1192,7 +1254,7 @@
   width: min(600px, 100%);
   max-height: min(600px, 100%);
   overflow: hidden;
-  border: 1px solid var(--frag-accent-line);
+  border: 1px solid var(--frag-popover-line);
   background: var(--frag-popover);
   box-shadow: var(--frag-shadow-modal);
 }
@@ -1254,6 +1316,9 @@
 }
 .fragments-palette-results button.active {
   background: var(--frag-selected);
+  color: var(--frag-text);
+}
+.fragments-palette-results button.active svg {
   color: var(--frag-accent);
 }
 .fragments-palette-results button span {
@@ -1280,7 +1345,7 @@
   gap: 16px;
   width: min(400px, 100%);
   padding: 20px;
-  border: 1px solid var(--frag-control-line);
+  border: 1px solid var(--frag-popover-line);
   background: var(--frag-popover);
 }
 .fragments-small-dialog header {
@@ -1395,7 +1460,7 @@
     padding: 0 10px;
     border-bottom: 1px solid var(--frag-line);
     background: var(--frag-bg);
-    color: var(--frag-accent);
+    color: var(--frag-text);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.1em;
@@ -1479,7 +1544,7 @@
   padding: 0 10px;
   border-bottom: 1px solid var(--frag-line);
   background: var(--frag-bg);
-  color: var(--frag-accent);
+  color: var(--frag-text);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
