@@ -1364,16 +1364,18 @@
   white-space: nowrap;
   line-height: 24px;
 }
-/* A quiet note in the space left beside the chips: it never wraps onto a
-   line of its own, so it appears and leaves without moving the editor. */
-.fragments-tags .fragments-tag-note {
-  flex: 1 1 0;
+/* A quiet note on a line of its own under the chips, wrapping as needed, so
+   it is read in full and never squeezes or moves the fields or chips. An empty
+   note takes no space but stays mounted as a live region. */
+.fragments-properties .fragments-tag-note {
+  flex: 1 1 100%;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   color: var(--frag-subtle);
   font-size: var(--frag-fs-meta);
+}
+.fragments-properties .fragments-tag-note:empty {
+  position: absolute;
 }
 .fragments-tags button {
   border-style: dashed;

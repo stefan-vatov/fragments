@@ -3970,6 +3970,33 @@ function PropertyField({ icon, children }: { icon: React.ReactNode; children: Re
 
 // The inline tag editor's state. Its draft belongs to the fragment it was
 // opened for: a selection change commits it there, not to the replacement.
+const TAG_NOTE_MS = 4_000;
+
+// A commit that had to change the typed tags says so for four seconds. The
+// note stays while the pointer rests on the tags or the note, or while focus is
+// in the tags, and the four seconds start again once both have left.
+function useTagNote(path: string | undefined) {
+  const [tagNote, setTagNote] = useState<string | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!tagNote || hovered || focused) return undefined;
+    const timer = window.setTimeout(() => setTagNote(null), TAG_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [tagNote, hovered, focused]);
+  useEffect(() => setTagNote(null), [path]);
+  const holdNote = {
+    onPointerEnter: () => setHovered(true),
+    onPointerLeave: () => setHovered(false),
+    onFocus: () => setFocused(true),
+    onBlur: (event: React.FocusEvent<HTMLElement>) => {
+      const next = event.relatedTarget;
+      if (!(isNode(next) && event.currentTarget.contains(next))) setFocused(false);
+    },
+  };
+  return { tagNote, setTagNote, holdNote };
+}
+
 function useTagEditor(
   selectedItem: Fragment | undefined,
   updateTags: (value: string, path?: string) => Promise<void>,
@@ -3991,14 +4018,7 @@ function useTagEditor(
     cancelTags.current = false;
     setEditingTags(false);
   }, [selectedItem?.path]);
-  // A commit that had to change the typed tags says so for two seconds.
-  const [tagNote, setTagNote] = useState<string | null>(null);
-  useEffect(() => {
-    if (!tagNote) return undefined;
-    const timer = window.setTimeout(() => setTagNote(null), 2_000);
-    return () => window.clearTimeout(timer);
-  }, [tagNote]);
-  useEffect(() => setTagNote(null), [selectedItem?.path]);
+  const { tagNote, setTagNote, holdNote } = useTagNote(selectedItem?.path);
   const finishTags = (): void => {
     if (!cancelTags.current) {
       void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
@@ -4010,6 +4030,7 @@ function useTagEditor(
   };
   return {
     tagNote,
+    holdNote,
     editingTags,
     setEditingTags,
     tagDraft,
@@ -4118,7 +4139,10 @@ function EditorPane() {
                     library={library}
                     plugin={plugin}
                   />
-                  <div className={`fragments-tags ${selectedItem.tags.length ? "has-tags" : ""}`}>
+                  <div
+                    className={`fragments-tags ${selectedItem.tags.length ? "has-tags" : ""}`}
+                    {...tagEditor.holdNote}
+                  >
                     {selectedItem.tags.map((tag) => (
                       <span key={tag} dir="auto" title={`#${tag}`}>
                         #{tag}
@@ -4166,11 +4190,15 @@ function EditorPane() {
                         + tag
                       </button>
                     )}
-                    {/* The live region stays mounted so the note is announced. */}
-                    <output className="fragments-tag-note" title={tagEditor.tagNote ?? undefined}>
-                      {tagEditor.tagNote}
-                    </output>
                   </div>
+                  {/* The live region stays mounted so the note is announced. */}
+                  <output
+                    className="fragments-tag-note"
+                    onPointerEnter={tagEditor.holdNote.onPointerEnter}
+                    onPointerLeave={tagEditor.holdNote.onPointerLeave}
+                  >
+                    {tagEditor.tagNote}
+                  </output>
                 </div>
                 <EditorBanners />
                 {mode === "edit" ? (
