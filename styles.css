@@ -676,8 +676,35 @@
   border-color: var(--frag-accent);
   color: var(--frag-accent);
 }
+.fragments-search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
 /* A placeholder longer than a narrow list ("Search in <collection>…") ends in
-   an ellipsis instead of being cut mid-word. */
+   an ellipsis instead of being cut mid-word. Chromium clips the field's own
+   placeholder while it has focus, so a copy laid over the empty field is shown
+   in its place. */
+.fragments-search-field input::placeholder {
+  color: transparent;
+}
+.fragments-search-placeholder {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  display: none;
+  overflow: hidden;
+  color: var(--frag-subtle);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  translate: 0 -50%;
+}
+.fragments-search-field input:placeholder-shown + .fragments-search-placeholder {
+  display: block;
+}
 .fragments-search input {
   width: 100%;
   min-width: 0;
@@ -692,7 +719,6 @@
 .fragments-app .fragments-search input:focus-visible {
   outline: 0;
 }
-.fragments-search input::placeholder,
 .fragments-palette-search input::placeholder,
 .fragments-small-dialog input::placeholder,
 .fragments-editor::placeholder {

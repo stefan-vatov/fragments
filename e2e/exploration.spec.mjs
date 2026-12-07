@@ -1471,3 +1471,37 @@ test("the advertised Ctrl+K shortcut opens the command palette", async ({ app })
   await app.keyboard.press("Control+k");
   await expect(app.getByRole("dialog", { name: "Command palette", exact: true })).toBeVisible();
 });
+
+test("a cut-off list search placeholder ends in an ellipsis while the field has focus", async ({
+  app,
+  session,
+}) => {
+  const long = "A collection name long enough to overflow the list search";
+  await session.host.evaluate(async (path) => {
+    await app.vault.createFolder(path);
+  }, `${libraryRoot}/${long}`);
+  await navigation(app)
+    .getByRole("button", { name: new RegExp(`^${long}`) })
+    .click();
+  await search(app).click();
+  await expect(search(app)).toBeFocused();
+  await expect(search(app)).toHaveAttribute("placeholder", `Search in ${long}…`);
+  // Chromium clips a focused field's own placeholder; the copy shown in its
+  // place keeps the ellipsis.
+  const shown = app.locator(".fragments-search-placeholder");
+  await expect(shown).toBeVisible();
+  await expect(shown).toHaveText(`Search in ${long}…`);
+  await expect(shown).toHaveCSS("text-overflow", "ellipsis");
+  expect(await shown.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(
+    await search(app).evaluate((element) => getComputedStyle(element, "::placeholder").color),
+  ).toBe("rgba(0, 0, 0, 0)");
+  // Typed text replaces it and still scrolls to the caret.
+  await app.keyboard.type("a query longer than the field can show at once, ending here");
+  await expect(shown).toBeHidden();
+  expect(await search(app).evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await app.keyboard.press("Control+a");
+  await app.keyboard.press("Backspace");
+  await expect(shown).toBeVisible();
+  await expect(search(app)).toBeFocused();
+});

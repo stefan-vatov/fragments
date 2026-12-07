@@ -3117,6 +3117,8 @@ function ListPane() {
   if (tagFilter && !visibleTags.some(([tag]) => tag === tagFilter))
     visibleTags.push(scopeTags.find(([tag]) => tag === tagFilter) ?? [tagFilter, 0]);
   const listIdentity = JSON.stringify([scope, tagFilter, query, sort]);
+  const placeholder =
+    scope.kind === "all" ? "Search all snippets…" : `Search in ${labelScope(scope)}…`;
   const searching = Boolean(query.trim());
   return (
     <>
@@ -3128,30 +3130,36 @@ function ListPane() {
         <header className="fragments-list-header">
           <div className="fragments-search">
             <Search size={14} />
-            <input
-              dir="auto"
-              ref={searchInput}
-              className="fragments-search-input"
-              aria-labelledby={labelId("search")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  // Escape clears the query first, then moves on to the list.
-                  if (query) setQuery("");
-                  else focusFirst(listRow);
-                } else if (
-                  (event.key === "ArrowDown" || event.key === "Enter") &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  // Reach the results without opening one.
-                  if (focusFirst(listRow)) event.preventDefault();
-                }
-              }}
-              placeholder={
-                scope.kind === "all" ? "Search all snippets…" : `Search in ${labelScope(scope)}…`
-              }
-            />
+            <span className="fragments-search-field">
+              <input
+                dir="auto"
+                ref={searchInput}
+                className="fragments-search-input"
+                aria-labelledby={labelId("search")}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    // Escape clears the query first, then moves on to the list.
+                    if (query) setQuery("");
+                    else focusFirst(listRow);
+                  } else if (
+                    (event.key === "ArrowDown" || event.key === "Enter") &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    // Reach the results without opening one.
+                    if (focusFirst(listRow)) event.preventDefault();
+                  }
+                }}
+                placeholder={placeholder}
+              />
+              {/* Chromium clips a focused field's own placeholder mid-word; this
+                  copy, shown only while the field is empty, ends in an ellipsis
+                  whether or not the field has focus. */}
+              <span className="fragments-search-placeholder" aria-hidden="true" dir="auto">
+                {placeholder}
+              </span>
+            </span>
             {/* The slot stays reserved so the field does not narrow as you type. */}
             <button
               type="button"

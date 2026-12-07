@@ -94,7 +94,7 @@ export function measure(surface) {
     text("sidebar footer", ".fragments-sidebar-footer");
     fill("New snippet", ".fragments-new");
     text("list summary", ".fragments-list-summary");
-    text("list search placeholder", ".fragments-search input", "::placeholder");
+    text("list search placeholder", ".fragments-search-placeholder");
     fieldEdge("list search edge", ".fragments-search");
     text("row preview", ".fragments-result:not(.is-selected) .fragments-result-preview");
     text("row time", ".fragments-result:not(.is-selected) .fragments-result-meta time");
