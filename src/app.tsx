@@ -423,6 +423,8 @@ interface DraftBuffer {
   dirty: boolean;
 }
 
+type Recovered = { path: string; text: string };
+
 type FailedDrafts = Map<
   string,
   { text: string; expected: string; file?: TFile; conflicted: boolean }
@@ -436,7 +438,7 @@ function useFlushOnLeave(
   pendingDraft: RefObject<PendingDraft | null>,
   failedDrafts: RefObject<FailedDrafts>,
   saved: (writing: PendingDraft) => void,
-  setRecovered: (recovered: { path: string; text: string }) => void,
+  setRecovered: (recovered: Recovered) => void,
 ): void {
   useEffect(
     () => () => {
@@ -493,6 +495,39 @@ function useSavedWrite(
   );
 }
 
+// A conflict explains why the draft is not on disk; an older save failure's
+// alert no longer applies.
+function useWithdrawnOnConflict(conflicted: boolean): void {
+  useEffect(() => {
+    if (conflicted) withdrawSaveFailure();
+  }, [conflicted]);
+}
+
+// Drafts whose file is gone, offered one at a time in the recovery block.
+function useRecoveries(failedDrafts: RefObject<FailedDrafts>) {
+  const [recoveries, setRecoveries] = useState<Recovered[]>([]);
+  const setRecovered = useCallback((item: Recovered): void => {
+    setRecoveries((current) => [...current.filter((entry) => entry.path !== item.path), item]);
+  }, []);
+  const dropRecovered = useCallback((path: string): void => {
+    setRecoveries((current) => current.filter((entry) => entry.path !== path));
+  }, []);
+  // Dismissing discards the draft for good: nothing kept for that note returns.
+  const dismissRecovered = useCallback((): void => {
+    setRecoveries(([first, ...rest]) => {
+      if (first) failedDrafts.current.delete(first.path);
+      return rest;
+    });
+  }, []);
+
+  return {
+    recovered: recoveries[0] ?? null,
+    setRecovered,
+    dropRecovered,
+    dismissRecovered,
+  };
+}
+
 function useDraft(library: FragmentLibrary, selected: string | null, creationRevision: number) {
   // Returning to a path, or reusing an untitled filename, starts a new buffer.
   const owner = useMemo<DraftOwner>(
@@ -505,7 +540,6 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   const [failures, setFailures] = useState<{ owner: DraftOwner; count: number } | null>(null);
   const [readFailed, setReadFailed] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
-  const [recovered, setRecovered] = useState<{ path: string; text: string } | null>(null);
   // The draft whose save found the file changed on disk. Saves stay fenced
   // until the user copies the draft out and loads the file version.
   const [conflict, setConflict] = useState<DraftOwner | null>(null);
@@ -519,6 +553,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // A draft whose save failed must survive the owner change that follows a
   // switch; the path plus the file object identify the file it belongs to.
   const failedDrafts = useRef<FailedDrafts>(new Map());
+  const { recovered, setRecovered, dropRecovered, dismissRecovered } = useRecoveries(failedDrafts);
   const ready = buffer?.owner === owner;
   const body = ready ? buffer.body : "";
   // Readable from the effect below without re-subscribing on every keystroke.
@@ -528,9 +563,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   const dirty = ready && buffer.dirty;
   const conflicted = conflict !== null && conflict === owner;
   const saveAttempt = failures?.owner === owner ? failures.count : 0;
-  useEffect(() => {
-    if (conflicted) withdrawSaveFailure();
-  }, [conflicted]);
+  useWithdrawnOnConflict(conflicted);
 
   const saved = useSavedWrite(failedDrafts, pendingDraft, setBuffer);
 
@@ -551,6 +584,11 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
       // save meets the conflict instead of the file being adopted silently.
       const file = library.fileAt(owner.path);
       const replaced = failed.file !== undefined && file !== undefined && failed.file !== file;
+      // The editor holds the draft now: a later failed save stores it again,
+      // and the recovery block no longer offers it.
+      const path = owner.path;
+      failedDrafts.current.delete(path);
+      dropRecovered(path);
       owner.edits += 1;
       pendingDraft.current = {
         owner,
@@ -590,7 +628,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     return () => {
       active = false;
     };
-  }, [owner, diskStamp, library, readAttempt]);
+  }, [owner, diskStamp, library, readAttempt, dropRecovered]);
 
   // An external delete (including a trash in another window) removes the file
   // without a save attempt here; keep the pending text reachable instead of
@@ -699,6 +737,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     const edits = owner.edits;
     if (pendingDraft.current?.owner === owner) pendingDraft.current = null;
     failedDrafts.current.delete(path);
+    dropRecovered(path);
     setFailures(null);
     void library
       .read(path)
@@ -712,7 +751,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
         if (owner.edits !== edits) return;
         errorNotice(error);
       });
-  }, [owner, library]);
+  }, [owner, library, dropRecovered]);
 
   const edit = (path: string, text: string): void => {
     if (!ready || path !== owner.path) return;
@@ -720,8 +759,6 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     pendingDraft.current = { owner, path, text, expected: body };
     setBuffer({ owner, body, draft: text, dirty: true });
   };
-
-  const dismissRecovered = useCallback((): void => setRecovered(null), []);
 
   return {
     body,

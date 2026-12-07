@@ -1,0 +1,142 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { beforeEach, describe, expect, it } from "vitest";
+import { AppShell } from "../src/app";
+import { FragmentLibrary } from "../src/library";
+import type FragmentsPlugin from "../src/main";
+import type { FragmentsView } from "../src/view";
+import { createTestVault } from "./vault";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+class ResizeObserverStub {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+const note = (title: string, body: string) =>
+  `---\ntitle: ${title}\ntags: []\nstarred: false\nlanguage: "plaintext"\n---\n\n${body}\n`;
+const tick = (ms = 30): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A note whose draft could not be saved ("disk full") when the editor left it,
+// so the draft is kept for the note while another one is open.
+const mount = async (path = "Fragments/A.md", title = "Alpha") => {
+  const vault = createTestVault();
+  vault.addFile(path, note(title, "Old body"), 1_000);
+  vault.addFile("Fragments/B.md", note("Beta", "Beta body"), 2_000);
+  const library = new FragmentLibrary(vault.app, { folder: "Fragments" });
+  await library.load();
+  const plugin = {
+    app: vault.app,
+    library,
+    settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+    subscribeSettings: () => () => undefined,
+    settingsSnapshot: () => 0,
+  } as unknown as FragmentsPlugin;
+  const viewEl = document.createElement("div");
+  document.body.append(viewEl);
+  const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+  const root = createRoot(viewEl);
+  await act(async () => {
+    root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+    await tick();
+  });
+  const row = (name: string): HTMLButtonElement | undefined =>
+    [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-result")].find((button) =>
+      button.textContent?.includes(name),
+    );
+  const editor = (): HTMLTextAreaElement | null =>
+    viewEl.querySelector<HTMLTextAreaElement>(".fragments-editor");
+  const button = (label: string): HTMLButtonElement | undefined =>
+    [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find(
+      (candidate) => candidate.textContent === label,
+    );
+  const open = async (name: string): Promise<void> => {
+    await act(async () => {
+      row(name)?.click();
+      await tick(50);
+    });
+  };
+  const type = async (text: string): Promise<void> => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(editor(), text);
+      editor()?.dispatchEvent(new Event("input", { bubbles: true }));
+      await tick();
+    });
+  };
+  const click = async (label: string): Promise<void> => {
+    await act(async () => {
+      button(label)?.click();
+      await tick(50);
+    });
+  };
+  const remove = async (): Promise<void> => {
+    await act(async () => {
+      vault.files.delete(path);
+      library.remove(path);
+      await tick();
+    });
+  };
+  const recreate = async (body: string): Promise<void> => {
+    await act(async () => {
+      const file = vault.addFile(path, note(title, body), Date.now());
+      await library.refresh(file);
+      await tick();
+    });
+  };
+  const failSaves = (): void => {
+    (vault.vault as unknown as Record<string, unknown>).process = async () => {
+      throw new Error("disk full");
+    };
+  };
+  const recovery = (): string | null | undefined =>
+    viewEl.querySelector<HTMLTextAreaElement>(".fragments-recovered-text")?.value;
+  const banner = (): Element | null => viewEl.querySelector(".fragments-conflict");
+  return {
+    root,
+    viewEl,
+    vault,
+    open,
+    type,
+    click,
+    remove,
+    recreate,
+    failSaves,
+    editor,
+    recovery,
+    banner,
+  };
+};
+
+describe("a kept draft", () => {
+  beforeEach(() => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+  });
+
+  it("does not return once a newer draft for the note was dismissed", async () => {
+    const ui = await mount();
+    await ui.open("Alpha");
+    await ui.type("Old body D1");
+    ui.failSaves();
+    await ui.open("Beta");
+    await ui.open("Alpha");
+    expect(ui.editor()?.value).toBe("Old body D1");
+
+    await ui.type("Old body D1 D2");
+    await ui.remove();
+    expect(ui.recovery()).toBe("Old body D1 D2");
+    await ui.click("Dismiss");
+    expect(ui.recovery()).toBeUndefined();
+
+    await ui.recreate("Re-created body");
+    await ui.open("Beta");
+    await ui.open("Alpha");
+    // The dismissed draft is gone, and so is the older one it replaced.
+    expect(ui.editor()?.value).toBe("Re-created body\n");
+    expect(ui.banner()).toBeNull();
+    await act(async () => ui.root.unmount());
+  });
+});

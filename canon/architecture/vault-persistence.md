@@ -13,6 +13,7 @@ validation:
   - tests/fragment-conflict-reload.test.tsx
   - tests/failed-draft-replacement.test.tsx
   - tests/deleted-draft-recovery.test.tsx
+  - tests/kept-draft-lifecycle.test.tsx
   - tests/scratchpad-conflict.test.tsx
   - tests/scratchpad-external.test.tsx
   - tests/scratchpad-reload.test.tsx
@@ -72,7 +73,9 @@ written over the new file. A delete without re-creation while the note is
 open keeps the deleted fragment's draft in the recovery block. Copying the
 draft out is offered beside an explicit "Load file version", which discards
 the draft and adopts the file as it is on disk once queued saves for that note
-have settled. Saves resume against the adopted file.
+have settled. Saves resume against the adopted file. Dismissing the recovery
+block or choosing "Load file version" discards every kept draft for that
+note, older ones included; a discarded draft never returns.
 
 A local rename retains the selected file and typed title while metadata writes
 settle. External renames within the configured library retain the open editor
