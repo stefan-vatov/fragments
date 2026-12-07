@@ -66,14 +66,20 @@ import {
   type SearchScope,
 } from "./search";
 import { paintText } from "./overlay";
-import { focusFirst, focusLost, useFocusAfterRender, useFocusWhenRemoved } from "./focus";
+import {
+  type FocusTarget,
+  focusFirst,
+  focusLost,
+  useFocusAfterRender,
+  useFocusWhenRemoved,
+} from "./focus";
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState, noSnippetsMatch, noTitlesOrTagsMatch } from "./list-empty";
 import { normaliseTags, tagCommitNote, tagDraftFor } from "./tags";
 import { countCharacters, countWords, formatAge, plural, renameNote } from "./format";
 import { errorText, plainError } from "./errors";
-import { viewShortcut } from "./shortcuts";
+import { nextPane, viewShortcut } from "./shortcuts";
 
 const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
@@ -318,6 +324,7 @@ const keyForView = (view: FragmentsView, target: EventTarget | null): boolean =>
 // the key.
 interface ViewKeys {
   toggleMode: () => boolean;
+  cyclePane: (backwards: boolean) => boolean;
 }
 
 function useKeyboard(
@@ -345,6 +352,11 @@ function useKeyboard(
               // Obsidian's keymap already ran its own Mod+E at window capture
               // (toggling a Markdown note's mode needs a Markdown view, so it
               // did nothing here); keep the key from reaching anything else.
+              event.preventDefault();
+              event.stopPropagation();
+            }),
+            Match.whenOr("next-pane", "previous-pane", (direction) => {
+              if (!keys.current.cyclePane(direction === "previous-pane")) return;
               event.preventDefault();
               event.stopPropagation();
             }),
@@ -1756,6 +1768,77 @@ function useListData(
   return { tags, scopeTags, searchIndex, filtered };
 }
 
+type Pane = "nav" | "list" | "editor" | "scratchpad";
+
+// The pane that holds focus. In the single-pane layout, focus outside every
+// pane (the top bar, the body) counts as the pane on screen.
+const paneOf = (active: Element | null, fallback: Option.Option<Pane>): Option.Option<Pane> => {
+  if (active?.closest(".fragments-scratchpad")) return Option.some("scratchpad");
+  if (active?.closest(".fragments-sidebar")) return Option.some("nav");
+  if (active?.closest(".fragments-list-pane")) return Option.some("list");
+  if (active?.closest(".fragments-editor-pane")) return Option.some("editor");
+  return fallback;
+};
+
+// Each pane's natural target: the navigation's tab stop, the list's open row
+// (or its search), the fragment text (or the title in Preview, or the welcome
+// button), and the scratchpad's text.
+const paneTargets = (container: HTMLElement, pane: Pane): FocusTarget[] => {
+  const find =
+    (selector: string): FocusTarget =>
+    () =>
+      container.querySelector<HTMLElement>(selector);
+  return Match.value(pane).pipe(
+    Match.when("nav", () => [find('.fragments-navigation button[tabindex="0"]')]),
+    Match.when("list", () => [
+      find('.fragments-result[tabindex="0"]'),
+      find("input.fragments-search-input"),
+    ]),
+    Match.when("editor", () => [
+      find("textarea.fragments-editor"),
+      find("input.fragments-title-input"),
+      find(".fragments-welcome button"),
+      find("input.fragments-global-search-input"),
+    ]),
+    Match.when("scratchpad", () => [find("textarea.fragments-scratchpad-editor")]),
+    Match.exhaustive,
+  );
+};
+
+// F6 and Shift+F6 move focus to the next or previous pane: navigation, list,
+// editor, and the scratchpad while it is open. The single-pane layout shows the
+// pane it moves to. A pane whose target cannot take focus is skipped.
+function usePaneCycle(
+  view: FragmentsView,
+  state: {
+    narrow: boolean;
+    mobilePane: MobilePane;
+    setMobilePane: (pane: MobilePane) => void;
+    open: boolean;
+  },
+): (backwards: boolean) => boolean {
+  return (backwards: boolean): boolean => {
+    if (state.open) return false;
+    const container = view.containerEl;
+    const panes: Pane[] = ["nav", "list", "editor"];
+    if (container.querySelector(".fragments-scratchpad")) panes.push("scratchpad");
+    let current = paneOf(
+      container.ownerDocument.activeElement,
+      state.narrow ? Option.some(state.mobilePane) : Option.none(),
+    );
+    for (let tries = 0; tries < panes.length; tries++) {
+      const target = nextPane(panes, current, backwards);
+      if (Option.isNone(target)) return false;
+      const pane = target.value;
+      if (state.narrow)
+        flushSync(() => state.setMobilePane(pane === "scratchpad" ? "editor" : pane));
+      if (focusFirst(...paneTargets(container, pane))) return true;
+      current = target;
+    }
+    return true;
+  };
+}
+
 // Ctrl/Cmd+E acts on the fragment on screen. A key that unmounts the focused
 // control (the text, when Preview replaces it) hands focus to the new mode's
 // own target: the text in Edit, the pressed Preview button.
@@ -1787,6 +1870,56 @@ function useModeToggle(
       );
     return true;
   };
+}
+
+// The open fragment follows the list: a new filter, or the fragment vanishing,
+// moves the selection to the first fragment shown.
+function useAutoSelect({
+  library,
+  entries,
+  filtered,
+  filterKey,
+  selected,
+  setSelected,
+  creating,
+  transitioning,
+}: {
+  library: FragmentLibrary;
+  entries: Fragment[];
+  filtered: Fragment[];
+  filterKey: string;
+  selected: string | null;
+  setSelected: (path: string | null) => void;
+  creating: boolean;
+  transitioning: RefObject<FragmentTransitions>;
+}): void {
+  const previousFilter = useRef(filterKey);
+  useEffect(() => {
+    if (creating) return;
+    const filterChanged = previousFilter.current !== filterKey;
+    previousFilter.current = filterKey;
+    if (selected && filtered.some((item) => item.path === selected)) return;
+    // A local rename owns the selection until its title write settles. The
+    // vault's rename event can publish the new path with the old title first;
+    // following it now would remount the title field and erase the pending edit.
+    if (!filterChanged && selected && transitioning.current.has(selected)) return;
+    // An external rename moves the file; keep the editor on it.
+    const moved = selected ? library.relocation(selected) : undefined;
+    const relocationCandidates = filterChanged ? filtered : entries;
+    if (moved && relocationCandidates.some((item) => item.path === moved)) {
+      setSelected(moved);
+      return;
+    }
+    // The rename event evicts the old row before its draft flush and refresh
+    // publish the new one. Keep its place through that indexing gap.
+    if (!filterChanged && moved && library.contains(moved)) return;
+    // Entries also change when the user acts on the open fragment (star, tag,
+    // body edit). Keep the editor on a fragment that still exists instead of
+    // diverting the next keystrokes into a different note; only a filter change
+    // or a vanished fragment may move the selection.
+    if (!filterChanged && selected && entries.some((item) => item.path === selected)) return;
+    setSelected(filtered[0]?.path ?? null);
+  }, [selected, entries, filtered, filterKey, creating, library, setSelected, transitioning]);
 }
 
 function useController({ plugin, view, handle }: Props) {
@@ -1834,34 +1967,16 @@ function useController({ plugin, view, handle }: Props) {
     now,
   });
 
-  const filterKey = JSON.stringify([scope, tagFilter, query, sort]);
-  const previousFilter = useRef(filterKey);
-  useEffect(() => {
-    if (creating) return;
-    const filterChanged = previousFilter.current !== filterKey;
-    previousFilter.current = filterKey;
-    if (selected && filtered.some((item) => item.path === selected)) return;
-    // A local rename owns the selection until its title write settles. The
-    // vault's rename event can publish the new path with the old title first;
-    // following it now would remount the title field and erase the pending edit.
-    if (!filterChanged && selected && transitioning.current.has(selected)) return;
-    // An external rename moves the file; keep the editor on it.
-    const moved = selected ? library.relocation(selected) : undefined;
-    const relocationCandidates = filterChanged ? filtered : entries;
-    if (moved && relocationCandidates.some((item) => item.path === moved)) {
-      setSelected(moved);
-      return;
-    }
-    // The rename event evicts the old row before its draft flush and refresh
-    // publish the new one. Keep its place through that indexing gap.
-    if (!filterChanged && moved && library.contains(moved)) return;
-    // Entries also change when the user acts on the open fragment (star, tag,
-    // body edit). Keep the editor on a fragment that still exists instead of
-    // diverting the next keystrokes into a different note; only a filter change
-    // or a vanished fragment may move the selection.
-    if (!filterChanged && selected && entries.some((item) => item.path === selected)) return;
-    setSelected(filtered[0]?.path ?? null);
-  }, [selected, entries, filtered, filterKey, creating, library]);
+  useAutoSelect({
+    library,
+    entries,
+    filtered,
+    filterKey: JSON.stringify([scope, tagFilter, query, sort]),
+    selected,
+    setSelected,
+    creating,
+    transitioning,
+  });
 
   const createFragment = useCallback(async () => {
     if (creationPending.current) return;
@@ -1900,7 +2015,13 @@ function useController({ plugin, view, handle }: Props) {
     open: Boolean(dialog),
     editorShown: Boolean(selectedItem) && !showCreating && (!narrow || mobilePane === "editor"),
   });
-  useKeyboard(view, save, setDialog, { toggleMode });
+  const cyclePane = usePaneCycle(view, {
+    narrow,
+    mobilePane,
+    setMobilePane,
+    open: Boolean(dialog),
+  });
+  useKeyboard(view, save, setDialog, { toggleMode, cyclePane });
 
   // Keep the query and tag, drop the scope: "search all snippets".
   const searchAllScopes = (): void => setScope({ kind: "all" });
