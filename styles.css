@@ -1966,12 +1966,14 @@
     padding: 22px 20px;
   }
 }
+/* Reduced motion removes movement, not colour: the fades that show a state
+   change stay, while presses and anything that scales or moves do not. */
 @media (prefers-reduced-motion: reduce) {
   .fragments-app button {
-    transition: none !important;
+    transition-property: color, background-color, border-color !important;
   }
-  .fragments-primary:active {
-    transform: none;
+  .fragments-app :is(:active, :active svg) {
+    scale: none !important;
   }
 }
 
