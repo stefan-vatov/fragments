@@ -52,6 +52,25 @@ describe("user-content controls", () => {
     for (const selector of selectors) {
       expect(viewEl.querySelector(selector)?.getAttribute("dir"), selector).toBe("auto");
     }
+
+    // Titles and previews shown in result lists follow their own text too.
+    const search = viewEl.querySelector<HTMLInputElement>("input.fragments-global-search-input");
+    await act(async () => {
+      search?.focus();
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(search, "note");
+      search?.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const results = [
+      ".fragments-result-name",
+      ".fragments-result-preview",
+      ".fragments-global-result-title",
+      ".fragments-global-result-detail",
+    ];
+    for (const selector of results) {
+      expect(viewEl.querySelector(selector)?.getAttribute("dir"), selector).toBe("auto");
+    }
     await act(async () => root.unmount());
   });
 });

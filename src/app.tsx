@@ -817,12 +817,12 @@ function ResultRow({
       onKeyDown={(event) => onKeyDown(event, position)}
     >
       <span className="fragments-result-title">
-        <span className="fragments-result-name" id={`${id}-title`}>
+        <span className="fragments-result-name" id={`${id}-title`} dir="auto">
           {item.title}
         </span>
         {item.starred && <Star size={12} fill="currentColor" />}
       </span>
-      <span className="fragments-result-preview">
+      <span className="fragments-result-preview" dir="auto">
         {item.preview || (indexing(item.path) ? "Indexing…" : "No content yet")}
       </span>
       <span className="fragments-result-meta" id={`${id}-meta`}>
@@ -2666,8 +2666,10 @@ function GlobalSearch() {
                 onMouseEnter={() => setActive(resultIndex)}
                 onClick={() => select(fragment.path)}
               >
-                <span className="fragments-global-result-title">{fragment.title}</span>
-                <span className="fragments-global-result-detail">
+                <span className="fragments-global-result-title" dir="auto">
+                  {fragment.title}
+                </span>
+                <span className="fragments-global-result-detail" dir="auto">
                   {fragment.collection || "All Snippets"}
                   {fragment.tags.length > 0 &&
                     ` · ${fragment.tags.map((tag) => `#${tag}`).join(" ")}`}
