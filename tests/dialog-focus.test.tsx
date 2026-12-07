@@ -113,6 +113,48 @@ describe("dialog focus", () => {
     await act(async () => root.unmount());
   });
 
+  it("still returns focus to the trigger on the next open after a refused name", async () => {
+    const { root, viewEl } = await mount();
+    let trigger = await openCollectionDialog(viewEl);
+    const input = document.activeElement as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "a:b");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await tick();
+    });
+    await act(async () => {
+      key(input, "Enter");
+      await tick();
+    });
+    expect(viewEl.querySelector("#fragments-collection-error")).not.toBeNull();
+    await act(async () => {
+      key(document.activeElement, "Escape");
+      await tick();
+    });
+    expect(document.activeElement).toBe(trigger);
+    // The refusal belongs to the closed session: the next form opens clean and
+    // still knows its opener.
+    // A stale error at mount pulls focus into the field before the dialog
+    // records its opener (Chromium lays the closed form out), so the form must
+    // already be clean when the dialog opens.
+    const showModal = HTMLDialogElement.prototype.showModal;
+    let staleAtOpen: boolean | null = null;
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
+      staleAtOpen = this.querySelector("#fragments-collection-error") !== null;
+      showModal.call(this);
+    };
+    trigger = await openCollectionDialog(viewEl);
+    HTMLDialogElement.prototype.showModal = showModal;
+    expect(staleAtOpen).toBe(false);
+    expect(viewEl.querySelector("#fragments-collection-error")).toBeNull();
+    await act(async () => {
+      key(document.activeElement, "Escape");
+      await tick();
+    });
+    expect(document.activeElement).toBe(trigger);
+    await act(async () => root.unmount());
+  });
+
   it("returns focus to the editor when the palette is dismissed from it", async () => {
     const { root, viewEl } = await mount();
     const editor = viewEl.querySelector<HTMLTextAreaElement>(".fragments-editor");

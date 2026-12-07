@@ -1758,7 +1758,10 @@ function useDialogStateReset(
       setPaletteQuery("");
       setPaletteIndex(0);
     }
-    if (dialog === "collection") {
+    // The collection form is cleared as it closes: a refusal left over from
+    // the last session would pull focus into the reopened field before the
+    // dialog records its opener.
+    if (dialog !== "collection") {
       setNewCollection("");
       resetCollectionError();
     }
