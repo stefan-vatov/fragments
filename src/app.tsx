@@ -627,6 +627,8 @@ function LanguageInput({
   const ref = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(languageLabel(item.language));
   const selected = useRef<string | null>(null);
+  // Escape abandoned the typed text; the blur that follows must not commit it.
+  const cancelled = useRef(false);
   const commit = useCallback(
     (value: string) => {
       const choice = findLanguage(value);
@@ -651,6 +653,22 @@ function LanguageInput({
     setText(languageLabel(item.language));
   }, [item.language]);
   useEffect(() => {
+    const input = ref.current;
+    const target = input?.ownerDocument.defaultView;
+    if (!input || !target) return undefined;
+    // Escape cancels the edit in place and shows the committed language again.
+    // Obsidian's suggester claims Escape at window capture to close its list,
+    // so the field itself never sees the key; listen at the same phase.
+    const cancel = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.target !== input) return;
+      cancelled.current = true;
+      selected.current = null;
+      setText(languageLabel(item.language));
+    };
+    target.addEventListener("keydown", cancel, true);
+    return () => target.removeEventListener("keydown", cancel, true);
+  }, [item.language]);
+  useEffect(() => {
     if (!ref.current) return undefined;
     const suggest = new LanguageSuggest(plugin.app, ref.current, (choice) => {
       selected.current = choice.id;
@@ -669,9 +687,14 @@ function LanguageInput({
       autoComplete="off"
       onChange={(event) => {
         selected.current = null;
+        cancelled.current = false;
         setText(event.target.value);
       }}
       onBlur={() => {
+        if (cancelled.current) {
+          cancelled.current = false;
+          return;
+        }
         if (selected.current) {
           selected.current = null;
           return;

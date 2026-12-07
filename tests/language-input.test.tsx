@@ -64,4 +64,45 @@ describe("language input", () => {
     expect(input?.value).toBe("Plain text");
     await act(async () => root.unmount());
   });
+
+  it("cancels a typed language on Escape and keeps focus", async () => {
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    document.body.replaceChildren();
+    notices.length = 0;
+    const { app, addFile, files } = createTestVault();
+    addFile("Fragments/Note.md", note, 1_000);
+    const library = new FragmentLibrary(app, { folder: "Fragments" });
+    await library.load();
+    const plugin = {
+      app,
+      library,
+      settings: { folder: "Fragments", snippetFont: "monospace", customSnippetFont: "" },
+      subscribeSettings: () => () => undefined,
+      settingsSnapshot: () => 0,
+    } as unknown as FragmentsPlugin;
+    const viewEl = document.createElement("div");
+    document.body.append(viewEl);
+    const view = { containerEl: viewEl, contentEl: viewEl } as unknown as FragmentsView;
+    const root = createRoot(viewEl);
+    await act(async () => {
+      root.render(<AppShell plugin={plugin} view={view} handle={() => undefined} />);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const input = viewEl.querySelector<HTMLInputElement>('input[aria-label="Language"]');
+    await act(async () => {
+      input?.focus();
+      type(input as HTMLInputElement, "py");
+      input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(input?.value).toBe("Plain text");
+    expect(document.activeElement).toBe(input);
+    await act(async () => {
+      input?.blur();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    expect(files.get("Fragments/Note.md")?.text).toContain('language: "plaintext"');
+    expect(notices).toEqual([]);
+    await act(async () => root.unmount());
+  });
 });
