@@ -1548,8 +1548,10 @@
   border-bottom: 1px solid var(--frag-line);
   color: var(--frag-accent);
 }
+/* A 2 px accent underline: the 1 px border plus an inset line above it. */
 .fragments-palette-search:focus-within {
   border-bottom-color: var(--frag-accent);
+  box-shadow: inset 0 -1px 0 var(--frag-accent);
 }
 /* The search bar's underline is the focus cue; no inner frame on the input. */
 .fragments-app .fragments-palette-search input:focus-visible {
