@@ -40,3 +40,27 @@ export function useFocusAfterRender(): (...targets: FocusTarget[]) => void {
     setRequest((current) => current + 1);
   }, []);
 }
+
+/**
+ * Controls that remove themselves when used (a conflict's "Load file version",
+ * the scratchpad's "Reload from disk") take keyboard focus with them. When
+ * `shown` turns false and focus fell to <body>, focus the targets once `ready`
+ * holds (a field may stay disabled while the reload finishes).
+ */
+export function useFocusWhenRemoved(
+  doc: () => Document | undefined,
+  shown: boolean,
+  ready: boolean,
+  ...targets: FocusTarget[]
+): void {
+  const wasShown = useRef(shown);
+  const owed = useRef(false);
+  useEffect(() => {
+    const current = doc();
+    if (wasShown.current && !shown && current && focusLost(current)) owed.current = true;
+    wasShown.current = shown;
+    if (!owed.current || !ready) return;
+    owed.current = false;
+    if (current && focusLost(current)) focusFirst(...targets);
+  });
+}

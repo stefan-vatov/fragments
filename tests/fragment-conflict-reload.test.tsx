@@ -114,12 +114,15 @@ describe("an external-edit conflict on a fragment", () => {
     expect(ui.banner()).not.toBeNull();
 
     await act(async () => {
+      ui.button("Load file version")?.focus();
       ui.button("Load file version")?.click();
     });
     await wait(20);
     expect(ui.editor()?.value).toBe("external body\n");
     expect(ui.banner()).toBeNull();
     expect(ui.footer()).not.toContain("Changed on disk");
+    // The button left with the banner; the fragment's text holds focus.
+    expect(document.activeElement).toBe(ui.editor());
 
     // Saving works again against the adopted file.
     await ui.type("external body\nand more\n");

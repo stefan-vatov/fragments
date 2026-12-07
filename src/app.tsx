@@ -57,7 +57,7 @@ import {
   type SearchScope,
 } from "./search";
 import { paintText } from "./overlay";
-import { focusFirst, focusLost, useFocusAfterRender } from "./focus";
+import { focusFirst, focusLost, useFocusAfterRender, useFocusWhenRemoved } from "./focus";
 import { isElement, isNode } from "./dom";
 import { listKeyTarget } from "./list-keys";
 import { listEmptyState } from "./list-empty";
@@ -2665,6 +2665,14 @@ function Scratchpad({
 }) {
   const labelId = useLabelId();
   const { view } = useAppContext();
+  const editor = useRef<HTMLTextAreaElement>(null);
+  // Reload removes its own button; the reloaded text takes focus instead.
+  useFocusWhenRemoved(
+    () => editor.current?.ownerDocument,
+    status === "conflict" || status === "error",
+    status !== "loading",
+    () => editor.current,
+  );
   const copyText = async (): Promise<void> => {
     const result = await attempt(() => windowOf(view).navigator.clipboard.writeText(text));
     if (Result.isFailure(result)) errorNotice(result.failure as Error);
@@ -2688,6 +2696,7 @@ function Scratchpad({
         )}
       </header>
       <textarea
+        ref={editor}
         dir="auto"
         className="fragments-scratchpad-editor"
         aria-labelledby={labelId("scratchpadText")}
@@ -3380,7 +3389,17 @@ function EditorPane() {
 // Inline banners above the editor: a failed read, or an external edit that
 // fenced the draft's saves until the user chooses a version.
 function EditorBanners() {
-  const { conflicted, copy, loadFileVersion, readFailed, retryRead } = useAppContext();
+  const { conflicted, copy, loadFileVersion, readFailed, retryRead, view } = useAppContext();
+  // "Load file version" and "Retry" leave with their banner; focus moves to the
+  // fragment's text (or its title in Preview) instead of falling to <body>.
+  const container = view.containerEl;
+  const editorTargets = [
+    () => container.querySelector<HTMLElement>("textarea.fragments-editor"),
+    () => container.querySelector<HTMLElement>("input.fragments-title-input"),
+  ];
+  const doc = (): Document => container.ownerDocument;
+  useFocusWhenRemoved(doc, conflicted, true, ...editorTargets);
+  useFocusWhenRemoved(doc, readFailed, true, ...editorTargets);
   return (
     <>
       {conflicted && (

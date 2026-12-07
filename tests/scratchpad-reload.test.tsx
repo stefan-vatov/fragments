@@ -150,6 +150,8 @@ describe("scratchpad save recovery", () => {
       expect(status()).toBe("saved");
       // The reload resolved the conflict, so its alert goes with it.
       expect(notice()).toBeUndefined();
+      // The button left with the conflict; the reloaded text holds focus.
+      expect(document.activeElement).toBe(pad());
 
       await act(async () => {
         pad()?.focus();
