@@ -1831,7 +1831,7 @@ function SidebarPane() {
           <h2 className="fragments-section-label">Quick Access</h2>
           <button
             className={scope.kind === "all" ? "active" : ""}
-            aria-current={scope.kind === "all" ? "true" : undefined}
+            aria-current={scope.kind === "all" ? "page" : undefined}
             tabIndex={stop(scope.kind === "all", true)}
             onClick={() => selectScope({ kind: "all" })}
           >
@@ -1841,6 +1841,7 @@ function SidebarPane() {
           </button>
           <button
             className={scope.kind === "starred" ? "active" : ""}
+            aria-current={scope.kind === "starred" ? "page" : undefined}
             tabIndex={stop(scope.kind === "starred")}
             onClick={() => selectScope({ kind: "starred" })}
           >
@@ -1850,6 +1851,7 @@ function SidebarPane() {
           </button>
           <button
             className={scope.kind === "recent" ? "active" : ""}
+            aria-current={scope.kind === "recent" ? "page" : undefined}
             tabIndex={stop(scope.kind === "recent")}
             onClick={() => selectScope({ kind: "recent" })}
           >
@@ -1875,7 +1877,7 @@ function SidebarPane() {
               key={collection}
               className={scope.kind === "collection" && scope.value === collection ? "active" : ""}
               aria-current={
-                scope.kind === "collection" && scope.value === collection ? "true" : undefined
+                scope.kind === "collection" && scope.value === collection ? "page" : undefined
               }
               tabIndex={stop(scope.kind === "collection" && scope.value === collection)}
               onClick={() => selectScope({ kind: "collection", value: collection })}
@@ -1900,7 +1902,7 @@ function SidebarPane() {
             <button
               key={tag}
               className={scope.kind === "tag" && scope.value === tag ? "active" : ""}
-              aria-current={scope.kind === "tag" && scope.value === tag ? "true" : undefined}
+              aria-current={scope.kind === "tag" && scope.value === tag ? "page" : undefined}
               tabIndex={stop(scope.kind === "tag" && scope.value === tag)}
               onClick={() => selectScope({ kind: "tag", value: tag })}
             >
@@ -2019,10 +2021,18 @@ function ListPane() {
               <X size={13} />
             </button>
           </div>
-          <div className="fragments-filter-row">
+          {/* Toggle chips in one toolbar: a single tab stop on the pressed chip,
+              arrows between chips; pressing the active tag again clears it. */}
+          <div
+            className="fragments-filter-row"
+            role="toolbar"
+            aria-label="Filter by tag"
+            onKeyDown={moveInGroup}
+          >
             <button
               className={!tagFilter ? "active" : ""}
-              aria-current={!tagFilter ? "true" : undefined}
+              aria-pressed={!tagFilter}
+              tabIndex={!tagFilter ? 0 : -1}
               onClick={() => setTagFilter("")}
             >
               All
@@ -2031,8 +2041,9 @@ function ListPane() {
               <button
                 key={tag}
                 className={tagFilter === tag ? "active" : ""}
-                aria-current={tagFilter === tag ? "true" : undefined}
-                onClick={() => setTagFilter(tag)}
+                aria-pressed={tagFilter === tag}
+                tabIndex={tagFilter === tag ? 0 : -1}
+                onClick={() => setTagFilter(tagFilter === tag ? "" : tag)}
               >
                 #{tag}
                 <small>{count}</small>

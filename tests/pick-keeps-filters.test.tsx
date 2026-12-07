@@ -50,8 +50,8 @@ describe("picking a global result", () => {
     });
 
     const chip = (): HTMLButtonElement | undefined =>
-      [...viewEl.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
-        button.textContent?.startsWith("#work"),
+      [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-filter-row button")].find(
+        (button) => button.textContent?.startsWith("#work"),
       );
     await act(async () => {
       chip()?.click();
@@ -77,7 +77,7 @@ describe("picking a global result", () => {
     expect(
       viewEl.querySelector<HTMLInputElement>('input[aria-label="Fragment title"]')?.value,
     ).toBe("Other note");
-    expect(chip()?.getAttribute("aria-current")).toBe("true");
+    expect(chip()?.getAttribute("aria-pressed")).toBe("true");
     expect(viewEl.querySelectorAll(".fragments-result").length).toBe(1);
     await act(async () => root.unmount());
   });

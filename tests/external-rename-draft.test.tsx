@@ -119,7 +119,7 @@ describe("vault rename events in the open fragment", () => {
       expect(
         view.contentEl.querySelector<HTMLTextAreaElement>('[aria-label="Fragment text"]')?.value,
       ).toBe("Still editing the out-of-scope file.");
-      expect(collection.getAttribute("aria-current")).toBe("true");
+      expect(collection.getAttribute("aria-current")).toBe("page");
       expect(view.contentEl.querySelector(".fragments-result.is-selected")).toBeNull();
     } finally {
       await act(async () => view.onClose());

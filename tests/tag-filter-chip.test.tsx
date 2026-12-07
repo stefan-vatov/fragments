@@ -68,6 +68,31 @@ describe("tag filter chips", () => {
 
     // The filter is still applied, so its chip must remain reachable.
     expect(chip("#alpha")?.className).toBe("active");
+
+    // Chips are toggles in one toolbar: the pressed chip is its tab stop, the
+    // arrows move between chips, and pressing the active chip clears it.
+    const toolbar = viewEl.querySelector(".fragments-filter-row");
+    expect(toolbar?.getAttribute("role")).toBe("toolbar");
+    expect(toolbar?.getAttribute("aria-label")).toBe("Filter by tag");
+    expect(chip("#alpha")?.getAttribute("aria-pressed")).toBe("true");
+    expect(chip("All")?.getAttribute("aria-pressed")).toBe("false");
+    const stops = [...viewEl.querySelectorAll<HTMLButtonElement>(".fragments-filter-row button")]
+      .filter((button) => button.tabIndex === 0)
+      .map((button) => button.textContent);
+    expect(stops).toEqual([chip("#alpha")?.textContent]);
+    await act(async () => {
+      chip("All")?.focus();
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.activeElement?.textContent).toMatch(/^#b/);
+    await act(async () => {
+      chip("#alpha")?.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(chip("All")?.getAttribute("aria-pressed")).toBe("true");
+    expect(chip("All")?.className).toBe("active");
     await act(async () => root.unmount());
   });
 });

@@ -41,13 +41,16 @@ describe("selection state for assistive technology", () => {
     });
 
     const current = (selector: string): Element | null =>
-      viewEl.querySelector(`${selector}[aria-current="true"]`);
+      viewEl.querySelector(`${selector}[aria-current="page"]`);
 
-    // Quick Access "All" and the "All" filter chip. The selected row is an
-    // option: aria-selected carries its state, not aria-current.
-    expect(current(".fragments-navigation button")).not.toBeNull();
-    expect(current(".fragments-filter-row button")).not.toBeNull();
-    expect(current(".fragments-result")).toBeNull();
+    // Quick Access "All" is the current page. Filter chips are toggles, and
+    // the selected row is an option: neither uses aria-current.
+    expect(current(".fragments-navigation button")?.textContent).toContain("All Snippets");
+    expect(viewEl.querySelector(".fragments-filter-row [aria-current]")).toBeNull();
+    expect(
+      viewEl.querySelector('.fragments-filter-row button[aria-pressed="true"]')?.textContent,
+    ).toBe("All");
+    expect(viewEl.querySelector(".fragments-result[aria-current]")).toBeNull();
     expect(viewEl.querySelector('.fragments-result[aria-selected="true"]')).not.toBeNull();
     // The star exposes its state instead of relying on the label alone.
     const star = viewEl.querySelector('button[aria-label="Star fragment"]');

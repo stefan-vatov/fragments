@@ -170,7 +170,7 @@ test("body search stays scoped and global title or tag search crosses collection
   await expect(editor(app)).toHaveValue("A note in the other collection.\n");
   await expect(navigation(app).getByRole("button", { name: /^Examples/ })).toHaveAttribute(
     "aria-current",
-    "true",
+    "page",
   );
   await expect(search(app)).toHaveValue("saffron telescope");
   await editor(app).fill("Draft follows the out-of-filter file.");
