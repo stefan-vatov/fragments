@@ -605,7 +605,10 @@ function useTypeAhead(
 ) {
   const pending = useRef("");
   const caret = useRef<number | null>(null);
-  useEffect(() => {
+  // Flush in the commit that makes the field editable, before the browser can
+  // insert another key natively, and from the field's own text: a key typed
+  // after the commit must not be overwritten by text from the render.
+  useLayoutEffect(() => {
     const element = textarea.current;
     if (readOnly || !pending.current || !element) return;
     if (element.ownerDocument.activeElement !== element) {
@@ -614,10 +617,11 @@ function useTypeAhead(
     }
     const typed = pending.current;
     pending.current = "";
-    const start = Math.min(element.selectionStart, body.length);
-    const end = Math.min(element.selectionEnd, body.length);
+    const text = element.value;
+    const start = Math.min(element.selectionStart, text.length);
+    const end = Math.min(element.selectionEnd, text.length);
     caret.current = start + typed.length;
-    onChange(body.slice(0, start) + typed + body.slice(end));
+    onChange(text.slice(0, start) + typed + text.slice(end));
   }, [readOnly, body, onChange, textarea]);
   useLayoutEffect(() => {
     const element = textarea.current;
