@@ -24,6 +24,9 @@ accent and its interface font.
   number counts as a literal.
 - The single exception is a mask image, which uses colour only as alpha and
   may use `black` and `transparent` alone.
+- CSS system colours (such as `Canvas` and `CanvasText`) are not theme
+  colours either: they appear only inside `@media (forced-colors: active)`,
+  where the system supplies the palette.
 
 ## Accent
 
@@ -46,7 +49,8 @@ accent and its interface font.
 
 ## Validation
 
-`tests/theme.test.ts` rejects colour literals and foreign font stacks in the
-stylesheet. `tests/settings-fonts.test.ts` covers the snippet font setting.
+`tests/theme.test.ts` rejects colour literals (every CSS named colour
+included), system colours outside forced-colors mode and foreign font stacks
+in the stylesheet. `tests/settings-fonts.test.ts` covers the snippet font setting.
 Rendering under light and dark themes and custom accents is checked in an
 isolated Obsidian session.
