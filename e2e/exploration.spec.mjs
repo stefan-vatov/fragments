@@ -1612,6 +1612,75 @@ test("renaming the open note or a folder above it keeps the note open and focus 
   await expect(app.getByRole("button", { name: "Load file version", exact: true })).toHaveCount(0);
 });
 
+test("renaming the open note or a folder above it keeps focus on its row or in its tag field", async ({
+  app,
+  session,
+}) => {
+  await session.host.evaluate(async (root) => {
+    await app.vault.createFolder(`${root}/Shelf/Box`);
+    await app.vault.create(
+      `${root}/Shelf/Box/Kept.md`,
+      '---\ntitle: "Playwright kept row"\ntags: [alpha]\n---\n\nbody',
+    );
+    await app.vault.create(
+      `${root}/Shelf/Box/Beside.md`,
+      '---\ntitle: "Playwright beside row"\n---\n\nbeside',
+    );
+  }, libraryRoot);
+  const rename = (from, to) =>
+    session.host.evaluate(
+      async ([from, to]) => {
+        await app.fileManager.renameFile(app.vault.getAbstractFileByPath(from), to);
+      },
+      [`${libraryRoot}/${from}`, `${libraryRoot}/${to}`],
+    );
+  // The scope follows the moved folder, so the list empties on the way.
+  await navigation(app).locator('button[data-collection="Shelf/Box"]').click();
+  const kept = row(app, "Playwright kept row");
+  await kept.click();
+  await expect(kept).toHaveAttribute("aria-selected", "true");
+  await expect(kept).toBeFocused();
+  const rowSteps = [
+    ["Shelf/Box/Kept.md", "Shelf/Box/Kept 2.md"],
+    ["Shelf/Box", "Shelf/Box 2"],
+    ["Shelf", "Shelf 2"],
+  ];
+  for (const [from, to] of rowSteps) {
+    await rename(from, to);
+    await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute(
+      "title",
+      new RegExp(`/${to.split("/").at(-1)}(/|$)`),
+    );
+    await expect(kept).toBeFocused();
+  }
+  // An open tag field keeps its unsaved text and focus; nothing is committed
+  // until Enter, which writes to the note's new path.
+  await app.locator(".fragments-tags").getByRole("button", { name: "+ tag" }).click();
+  const field = app.locator("input.fragments-tag-input");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("alpha, ");
+  await app.keyboard.type("zz");
+  const note = "Shelf 2/Box 2/Kept 2.md";
+  for (const [from, to, path] of [
+    [note, "Shelf 2/Box 2/Kept 3.md", "Shelf 2/Box 2/Kept 3.md"],
+    ["Shelf 2/Box 2", "Shelf 2/Box 3", "Shelf 2/Box 3/Kept 3.md"],
+  ]) {
+    await rename(from, to);
+    await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute(
+      "title",
+      `${libraryRoot}/${path}`,
+    );
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("alpha, zz");
+    await expect.poll(() => readNote(disk(session, path))).toContain("body");
+    expect(await readNote(disk(session, path))).not.toContain("zz");
+  }
+  await app.keyboard.press("Enter");
+  await expect
+    .poll(() => readNote(disk(session, "Shelf 2/Box 3/Kept 3.md")))
+    .toMatch(/tags:\n {2}- alpha\n {2}- zz/);
+});
+
 test("a note at a renamed note's old path shows and saves its own content", async ({
   app,
   session,

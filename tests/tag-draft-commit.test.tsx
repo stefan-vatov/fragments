@@ -20,7 +20,7 @@ const note = (title: string) =>
 const tick = (ms = 30): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("tag edits across a selection change", () => {
-  it("commits the typed tags to the fragment they were typed for", async () => {
+  it("keeps typed tags open through an external rename and commits them to the renamed fragment", async () => {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
     document.body.replaceChildren();
     const vault = createTestVault();
@@ -82,8 +82,18 @@ describe("tag edits across a selection change", () => {
       await tick(120);
     });
 
-    const written = vault.files.get("Fragments/Renamed.md")?.text ?? "";
-    expect(written).toContain("studio");
+    // The same note moved: the field, its text and focus stay, and nothing is
+    // committed until the user does.
+    const kept = viewEl.querySelector<HTMLInputElement>("input.fragments-tag-input");
+    expect(kept?.value).toBe("studio");
+    expect(document.activeElement).toBe(kept);
+    expect(vault.files.get("Fragments/Renamed.md")?.text ?? "").not.toContain("studio");
+    await act(async () => {
+      kept?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await tick(60);
+    });
+    expect(vault.files.get("Fragments/Renamed.md")?.text ?? "").toContain("studio");
+    expect(vault.files.has("Fragments/Alpha.md")).toBe(false);
     expect(viewEl.querySelector("input.fragments-tag-input")).toBeNull();
     await act(async () => root.unmount());
   });

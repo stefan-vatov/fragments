@@ -1369,6 +1369,37 @@ const renderedRows = (start: number, end: number, selectedIndex: number): number
   return rows;
 };
 
+const openRow = '.fragments-result[aria-selected="true"]';
+
+// The open note's row leaves the list while a rename or move re-indexes it,
+// taking focus with it; a moved folder can empty the list on the way. Once its
+// row is back (under the new path, or in the scope that followed it), focus
+// returns to it, unless focus has gone elsewhere meanwhile.
+function useOpenRowFocusKept(pane: RefObject<HTMLElement | null>, rowBack: boolean) {
+  const held = useRef<Element | null>(null);
+  useEffect(() => {
+    const node = pane.current;
+    if (!node) return;
+    const doc = node.ownerDocument;
+    const row = held.current;
+    if (row && !row.isConnected) {
+      if (!focusLost(doc)) held.current = null;
+      else if (rowBack) {
+        held.current = null;
+        focusFirst(() => node.querySelector<HTMLElement>(openRow));
+      }
+      return;
+    }
+    // A click focuses a row before it is selected: look again once the
+    // selection has rendered.
+    const active = doc.activeElement;
+    held.current = active && node.contains(active) && active.matches(openRow) ? active : null;
+  });
+  return (event: React.FocusEvent<HTMLElement>): void => {
+    held.current = event.target.matches(openRow) ? event.target : null;
+  };
+}
+
 function VirtualList({
   items,
   query,
@@ -3295,6 +3326,10 @@ function ListPane() {
   const searchInput = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLElement>(null);
   const focusAfterRender = useFocusAfterRender();
+  const keepRowFocus = useOpenRowFocusKept(
+    results,
+    filtered.some((item) => item.path === selected),
+  );
   // The list's tab stop: the selected row, else the first one shown.
   const listRow = (): HTMLElement | null | undefined =>
     results.current?.querySelector<HTMLElement>('.fragments-result[tabindex="0"]');
@@ -3322,6 +3357,7 @@ function ListPane() {
         ref={results}
         className={`fragments-list-pane ${mobilePane === "list" ? "mobile-active" : ""}`}
         aria-labelledby={labelId("list")}
+        onFocus={keepRowFocus}
       >
         <header className="fragments-list-header">
           <div className="fragments-search">
@@ -4355,6 +4391,7 @@ function useTagNote(path: string | undefined) {
 
 function useTagEditor(
   selectedItem: Fragment | undefined,
+  noteKey: string | null,
   updateTags: (value: string, path?: string) => Promise<void>,
 ) {
   const [editingTags, setEditingTags] = useState(false);
@@ -4363,18 +4400,25 @@ function useTagEditor(
   const tagButton = useRef<HTMLButtonElement>(null);
   const focusAfterRender = useFocusAfterRender();
   const tagTarget = useRef<string | null>(null);
-  const previousPath = useRef<string | null>(selectedItem?.path ?? null);
+  const previous = useRef({ path: selectedItem?.path ?? null, noteKey });
   useEffect(() => {
     const path = selectedItem?.path ?? null;
-    if (previousPath.current === path) return;
-    previousPath.current = path;
+    if (previous.current.path === path) return;
+    // The same note renamed or moved outside Fragments: the open field and its
+    // text stay, and a later commit writes to the note's new path.
+    const moved = path !== null && noteKey !== null && previous.current.noteKey === noteKey;
+    previous.current = { path, noteKey };
+    if (moved) {
+      if (tagTarget.current !== null) tagTarget.current = path;
+      return;
+    }
     if (tagTarget.current !== null && !cancelTags.current)
       void updateTags(tagDraft, tagTarget.current);
     tagTarget.current = null;
     cancelTags.current = false;
     setEditingTags(false);
-  }, [selectedItem?.path]);
-  const { tagNote, setTagNote, holdNote } = useTagNote(selectedItem?.path);
+  }, [selectedItem?.path, noteKey]);
+  const { tagNote, setTagNote, holdNote } = useTagNote(noteKey ?? undefined);
   const finishTags = (): void => {
     if (!cancelTags.current) {
       void updateTags(tagDraft, tagTarget.current ?? selectedItem?.path);
@@ -4501,7 +4545,7 @@ function EditorPane() {
     creating,
     listEmpty: !filtered.length,
   });
-  const tagEditor = useTagEditor(selectedItem, updateTags);
+  const tagEditor = useTagEditor(selectedItem, noteKey, updateTags);
   const { editingTags, setEditingTags, tagDraft, setTagDraft, cancelTags, tagTarget } = tagEditor;
   const { finishTags, tagButton, focusAfterRender } = tagEditor;
   const [scratchOpen, toggleScratchpad] = useScratchpadOpen(view);
