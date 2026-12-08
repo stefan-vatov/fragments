@@ -103,8 +103,13 @@ export class FragmentsView extends ItemView {
 
   /** This view's drafts and open note; it outlives every React mount of the view. */
   get ledger(): LedgerStore {
-    this.store ??= new LedgerStore(this.plugin.library);
-    return this.store;
+    if (this.store) return this.store;
+    const store = new LedgerStore(this.plugin.library);
+    this.store = store;
+    // A bare plugin object (tests) keeps no drafts across sessions.
+    const host = this.plugin as Partial<Pick<FragmentsPlugin, "adoptLedger">>;
+    host.adoptLedger?.call(this.plugin, store);
+    return store;
   }
   getViewType(): string {
     return FRAGMENTS_VIEW;
@@ -203,6 +208,13 @@ export class FragmentsView extends ItemView {
     this.root?.unmount();
     this.root = undefined;
     this.install(null);
+    // The drafts outlive the view: the next view offers them.
+    if (this.store) {
+      const host = this.plugin as Partial<Pick<FragmentsPlugin, "retireLedger">>;
+      host.retireLedger?.call(this.plugin, this.store);
+      this.store.dispose();
+      this.store = undefined;
+    }
     // A command aimed at a closed view resolves without acting.
     this.abortPending();
   }

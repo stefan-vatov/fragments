@@ -11,6 +11,7 @@ import { Effect, Result, Option, Schema } from "effect";
 import { errorText } from "./errors";
 import { FolderSuggest } from "./folder-suggest";
 import type { LibrarySettings } from "./library";
+import type { PersistedDraft } from "./draft-ledger";
 import type FragmentsPlugin from "./main";
 
 const attempt = <A>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
@@ -52,6 +53,26 @@ export function parseStoredSettings(
   const customSnippetFont = Option.getOrUndefined(decodeStoredString(stored.customSnippetFont));
   if (customSnippetFont !== undefined) result.customSnippetFont = customSnippetFont;
   return result;
+}
+
+const decodeStoredDrafts = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown));
+const decodeStoredDraft = Schema.decodeUnknownOption(
+  Schema.Struct({ path: Schema.String, title: Schema.String, text: Schema.String }),
+);
+
+/**
+ * The drafts a previous session kept in `data.json`. The file is
+ * user-editable: an entry that is not a draft is skipped, and the others are
+ * kept.
+ */
+export function parseStoredDrafts(
+  stored: { drafts?: readonly PersistedDraft[] } | null | undefined,
+): PersistedDraft[] {
+  const entries = Option.getOrElse(
+    decodeStoredDrafts(stored?.drafts),
+    () => [] as readonly unknown[],
+  );
+  return entries.flatMap((entry) => Option.toArray(decodeStoredDraft(entry)));
 }
 
 interface FontChoice {

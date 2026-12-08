@@ -2,9 +2,12 @@ import { Effect, Result } from "effect";
 import { Notice, Platform, Plugin, type WorkspaceLeaf, TFile, TFolder } from "obsidian";
 import { errorText } from "./errors";
 import { FragmentLibrary } from "./library";
+import { snapshot, type PersistedDraft } from "./draft-ledger";
+import type { LedgerStore } from "./ledger-store";
 import {
   DEFAULT_SETTINGS,
   FragmentsSettingTab,
+  parseStoredDrafts,
   parseStoredSettings,
   type FragmentsSettings,
 } from "./settings";
@@ -23,6 +26,12 @@ export default class FragmentsPlugin extends Plugin {
   private readonly settingsListeners = new Set<() => void>();
   // Folder renames waiting for Obsidian to re-key their descendants.
   private folderMoves: { moved: Moves; apply: () => void }[] = [];
+  // Drafts kept across a reload or a closed view, until a view takes them.
+  private draftPool: PersistedDraft[] = [];
+  private readonly ledgers = new Set<LedgerStore>();
+  private keptWritten = "[]";
+  private keptTimer: number | undefined;
+  private keptFrozen = false;
 
   subscribeSettings = (listener: () => void): (() => void) => {
     this.settingsListeners.add(listener);
@@ -33,8 +42,12 @@ export default class FragmentsPlugin extends Plugin {
 
   async onload(): Promise<void> {
     // `loadData()` is `any`; parseStoredSettings decodes every field it trusts.
-    const stored = (await this.loadData()) as Partial<FragmentsSettings> | null;
+    const stored = (await this.loadData()) as
+      | (Partial<FragmentsSettings> & { drafts?: readonly PersistedDraft[] })
+      | null;
     this.settings = { ...this.settings, ...parseStoredSettings(stored) };
+    this.draftPool = parseStoredDrafts(stored);
+    this.keptWritten = JSON.stringify(this.draftPool);
     this.library = new FragmentLibrary(this.app, this.settings);
     this.registerView(FRAGMENTS_VIEW, (leaf) => new FragmentsView(leaf, this));
     this.addSettingTab(new FragmentsSettingTab(this.app, this));
@@ -135,6 +148,10 @@ export default class FragmentsPlugin extends Plugin {
   onunload(): void {
     this.unloaded = true;
     this.library.cancel();
+    // Every unsaved draft is written to plugin data before the views go: one
+    // the closing flush saves is dropped once its file holds that text.
+    this.writeKept(true);
+    this.keptFrozen = true;
     // Queued commands cannot run once the plugin unloads: settle them so the
     // draft flush below cannot wait forever and the leaves detach promptly.
     for (const leaf of this.app.workspace.getLeavesOfType(FRAGMENTS_VIEW)) {
@@ -149,8 +166,54 @@ export default class FragmentsPlugin extends Plugin {
       });
   }
 
+  /** A view's draft ledger: it takes the drafts a previous session kept. */
+  adoptLedger(store: LedgerStore): void {
+    this.ledgers.add(store);
+    store.subscribe(() => this.scheduleKept());
+    const restored = this.draftPool;
+    this.draftPool = [];
+    if (restored.length) store.dispatch({ _tag: "Restored", drafts: restored });
+  }
+
+  /** A closed view's drafts wait in plugin data for the next view. */
+  retireLedger(store: LedgerStore): void {
+    if (!this.ledgers.delete(store)) return;
+    this.draftPool.push(...snapshot(store.get(), true));
+    this.scheduleKept();
+  }
+
+  private keptDrafts(all: boolean): PersistedDraft[] {
+    return [...this.draftPool, ...[...this.ledgers].flatMap((store) => snapshot(store.get(), all))];
+  }
+
+  private dataWith(drafts: PersistedDraft[]): FragmentsSettings & { drafts: PersistedDraft[] } {
+    return { ...this.settings, drafts };
+  }
+
+  // Kept drafts change rarely (a failed save, a conflict, a removal); write
+  // them shortly after, and only when they changed.
+  private scheduleKept(): void {
+    if (this.keptFrozen) return;
+    window.clearTimeout(this.keptTimer);
+    this.keptTimer = window.setTimeout(() => this.writeKept(false), 300);
+  }
+
+  private writeKept(all: boolean): void {
+    if (this.keptFrozen) return;
+    window.clearTimeout(this.keptTimer);
+    const drafts = this.keptDrafts(all);
+    const text = JSON.stringify(drafts);
+    if (text === this.keptWritten) return;
+    this.keptWritten = text;
+    void this.saveData(this.dataWith(drafts)).catch((error: Error) => {
+      new Notice(`Fragments could not keep its unsaved drafts: ${errorText(error)}`);
+    });
+  }
+
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    const drafts = this.keptDrafts(false);
+    this.keptWritten = JSON.stringify(drafts);
+    await this.saveData(this.dataWith(drafts));
     this.settingsRevision += 1;
     for (const listener of this.settingsListeners) listener();
   }

@@ -4595,7 +4595,7 @@ const recoveredFrom = (reason: KeptReason, title: React.ReactNode): React.ReactN
       <>The unsaved draft of {title}, which moved out of the library, was kept.</>
     )),
     Match.when("reloaded", () => (
-      <>The unsaved draft of {title} was kept from before Fragments reloaded.</>
+      <>The unsaved draft of {title} was kept from an earlier session.</>
     )),
     Match.exhaustive,
   );
