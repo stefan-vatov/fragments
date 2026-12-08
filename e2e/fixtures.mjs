@@ -122,6 +122,10 @@ export const test = base.extend({
       page = await session.openFragments();
       await page.setViewportSize({ width: 1440, height: 1000 });
       await expect(page.getByRole("navigation", { name: "Fragments navigation" })).toBeVisible();
+      // Drafts an earlier scenario left unsaved survive the reload above and
+      // return in the recovery block; each scenario starts without them.
+      const dismiss = page.locator(".fragments-recovered-dismiss");
+      while ((await dismiss.count()) > 0) await dismiss.first().click();
       await use(page);
       expect(errors, "Unhandled renderer errors").toEqual([]);
     } finally {
