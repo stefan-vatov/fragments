@@ -1,3 +1,12 @@
+## [1.10.6](https://github.com/stefan-vatov/fragments/compare/1.10.5...1.10.6) (2026-12-08)
+
+### Bug Fixes
+
+- **drafts:** keep failed, conflicted and removed drafts across a reload ([8a043f6](https://github.com/stefan-vatov/fragments/commit/8a043f69156af3804292d6e7a2feedafe1009f18))
+- **library:** release notes outside the folder whenever the library reloads ([cc8f9fa](https://github.com/stefan-vatov/fragments/commit/cc8f9fa723ecaa096c8a447010ed66d2a8f871c6))
+- **view:** keep drafts and the open note with their own file ([f5045cd](https://github.com/stefan-vatov/fragments/commit/f5045cda233ed8e4d30f3b376fce98d6a25dc88e))
+- **view:** keep the open row through a file rename ([8ca35de](https://github.com/stefan-vatov/fragments/commit/8ca35de0bbdb2655ef478f25b4939ecb19c5241e))
+
 ## [1.10.5](https://github.com/stefan-vatov/fragments/compare/1.10.4...1.10.5) (2026-12-08)
 
 ### Bug Fixes
