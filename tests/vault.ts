@@ -7,6 +7,8 @@ export interface TestVault {
   files: Map<string, { file: TFile; text: string }>;
   trashed: Map<string, { file: TFile; text: string }>;
   addFile: (path: string, text: string, mtime?: number) => TFile;
+  /** Moves a file the way Obsidian does: the same file object, at a new path. */
+  moveFile: (from: string, to: string) => TFile;
 }
 
 export interface TestVaultApi {
@@ -154,6 +156,23 @@ export function createTestVault(): TestVault {
     return file;
   };
 
+  const moveFile = (from: string, to: string): TFile => {
+    const entry = files.get(from);
+    if (!entry) throw new Error(`missing ${from}`);
+    const { file } = entry;
+    files.delete(from);
+    const previous = file.parent;
+    if (previous) previous.children = previous.children.filter((child) => child !== file);
+    const parent = folder(folderOf(to));
+    file.path = to;
+    file.name = to.split("/").pop() ?? to;
+    file.basename = file.name.replace(/\.md$/, "");
+    file.parent = parent;
+    parent.children.push(file);
+    files.set(to, entry);
+    return file;
+  };
+
   const vault: TestVaultApi = {
     getName: () => "Test vault",
     getMarkdownFiles: () => [...files.values()].map((entry) => entry.file),
@@ -218,5 +237,5 @@ export function createTestVault(): TestVault {
     },
   } as unknown as App;
 
-  return { app, vault, files, trashed, addFile };
+  return { app, vault, files, trashed, addFile, moveFile };
 }

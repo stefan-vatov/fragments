@@ -161,12 +161,12 @@ describe("renaming a reused untitled filename", () => {
 
   it("renames the new fragment while its body is still loading without saving the previous draft into it", async () => {
     const { library, files, host, root } = await mount("First note");
-    const originalRead = library.read.bind(library);
+    const originalRead = library.readNote.bind(library);
     let resume!: () => void;
     const gate = new Promise<void>((resolve) => (resume = resolve));
-    library.read = async (path) => {
-      if (path.endsWith("/Untitled snippet.md")) await gate;
-      return originalRead(path);
+    library.readNote = async (file) => {
+      if (file.path.endsWith("/Untitled snippet.md")) await gate;
+      return originalRead(file);
     };
     try {
       await act(async () => {

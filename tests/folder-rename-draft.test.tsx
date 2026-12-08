@@ -19,7 +19,7 @@ describe("renaming a collection folder outside Fragments", () => {
   it("keeps the unsaved draft by following the moved file", async () => {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
     document.body.replaceChildren();
-    const { app, files, addFile } = createTestVault();
+    const { app, files, addFile, moveFile } = createTestVault();
     addFile("Fragments/Studio/Alpha.md", note, 1_000);
 
     const handlers: Record<string, (file: unknown, oldPath?: string) => void> = {};
@@ -69,10 +69,7 @@ describe("renaming a collection folder outside Fragments", () => {
     });
 
     // The folder is renamed before the 700 ms autosave fires.
-    const entry = files.get("Fragments/Studio/Alpha.md");
-    if (!entry) throw new Error("missing file");
-    files.delete("Fragments/Studio/Alpha.md");
-    addFile("Fragments/Archive/Alpha.md", entry.text, entry.file.stat.mtime);
+    moveFile("Fragments/Studio/Alpha.md", "Fragments/Archive/Alpha.md");
     const folder = app.vault.getAbstractFileByPath("Fragments/Archive");
     expect(folder).not.toBeNull();
     await act(async () => {

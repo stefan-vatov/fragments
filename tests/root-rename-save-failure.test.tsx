@@ -11,7 +11,7 @@ describe("renaming the library root when saving settings fails", () => {
   it("reloads the library, surfaces the failure and retries the write", async () => {
     document.body.replaceChildren();
     notices.length = 0;
-    const { app, files, addFile } = createTestVault();
+    const { app, files, addFile, moveFile } = createTestVault();
     addFile("Fragments/Note.md", note, 1_000);
 
     const handlers: Record<string, (file: unknown, oldPath?: string) => void> = {};
@@ -43,8 +43,7 @@ describe("renaming the library root when saving settings fails", () => {
     const saveData = vi.spyOn(plugin, "saveData").mockRejectedValue(new Error("disk full"));
     await plugin.onload();
 
-    files.delete("Fragments/Note.md");
-    addFile("Snippets/Note.md", note, 2_000);
+    moveFile("Fragments/Note.md", "Snippets/Note.md");
     const folder = app.vault.getAbstractFileByPath("Snippets");
     expect(folder).not.toBeNull();
     await act(async () => {

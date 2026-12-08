@@ -453,6 +453,11 @@ export class FragmentLibrary {
     const file = this.app.vault.getAbstractFileByPath(this.resolvePath(path));
     return file instanceof TFile ? file.stat.mtime : undefined;
   };
+  /** The note file at `path`, if one exists there now. */
+  noteFile = (path: string): Option.Option<TFile> => {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    return file instanceof TFile ? Option.some(file) : Option.none();
+  };
   // The file object behind a path. Obsidian keeps it through edits and renames,
   // so a different object means the path was deleted and re-created; the mtime
   // cannot tell those apart, because any edit moves it.
@@ -666,6 +671,14 @@ export class FragmentLibrary {
     return changed;
   }
 
+  /** Reads a note's body from its file, after the writes queued for it. */
+  async readNote(file: TFile): Promise<string> {
+    await this.pending.get(file.path)?.catch(() => undefined);
+    const live = this.liveFile(file);
+    if (Result.isFailure(live)) return Promise.reject(live.failure);
+    return bodyOf(await run(() => this.app.vault.cachedRead(live.success)));
+  }
+
   async read(path: string): Promise<string> {
     // Switching back to a note must read after its queued draft saves finish.
     await this.pending.get(this.resolvePath(path))?.catch(() => undefined);
@@ -756,18 +769,42 @@ export class FragmentLibrary {
     return { path, title: unique };
   }
 
-  async saveBody(
+  /** Writes the body of the fragment at `path`. */
+  saveBody(
     path: string,
     body: string,
     expectedBody?: string,
     owner?: DraftIdentity,
   ): Promise<void> {
-    await this.queue(path, async () => {
-      const fileResult = this.file(path);
+    return this.writeBody(path, () => this.file(path), body, expectedBody, owner);
+  }
+
+  /**
+   * Writes a note's body to that note's file, wherever it now is. The write is
+   * refused once that file is no longer the one at its path (deleted, or moved
+   * out of the library): it never lands in a different file at the note's old
+   * path.
+   */
+  saveNote(file: TFile, body: string, expectedBody: string, owner: DraftIdentity): Promise<void> {
+    return this.writeBody(file.path, () => this.liveFile(file), body, expectedBody, owner);
+  }
+
+  private async writeBody(
+    key: string,
+    target: () => Result.Result<TFile, Error>,
+    body: string,
+    expectedBody?: string,
+    owner?: DraftIdentity,
+  ): Promise<void> {
+    await this.queue(key, async () => {
+      const fileResult = target();
       if (Result.isFailure(fileResult)) return Promise.reject(fileResult.failure);
       const file = fileResult.success;
       await run(() =>
         this.app.vault.process(file, (source) => {
+          // The file can be deleted and its path re-created while the write
+          // waits for the disk; the newcomer is not this note.
+          const live = Result.isSuccess(this.liveFile(file));
           // The caller's snapshot may predate a write this library already
           // queued for the same path. Treat the body we last persisted
           // ourselves as current, so our own write is not reported as an
@@ -796,9 +833,11 @@ export class FragmentLibrary {
               : info.exists && after.length === 0
                 ? "\n"
                 : "";
-          const result = conflict
-            ? Result.fail(new FragmentConflictError())
-            : Result.succeed(`${header}${separator}${body}`);
+          const result = !live
+            ? Result.fail(new Error("Snippet is no longer available."))
+            : conflict
+              ? Result.fail(new FragmentConflictError())
+              : Result.succeed(`${header}${separator}${body}`);
           return Result.getOrThrowWith(result, (error) => error);
         }),
       );
@@ -1161,6 +1200,12 @@ export class FragmentLibrary {
       current = next;
     }
     return current;
+  }
+
+  private liveFile(file: TFile): Result.Result<TFile, Error> {
+    return this.app.vault.getAbstractFileByPath(file.path) === file && this.contains(file.path)
+      ? Result.succeed(file)
+      : Result.fail(new Error("Snippet is no longer available."));
   }
 
   private file(path: string): Result.Result<TFile, Error> {

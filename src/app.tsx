@@ -51,6 +51,8 @@ import type { FragmentsView, FragmentsViewState } from "./view";
 import { FragmentConflictError, ScratchpadConflictError, TitleWriteError } from "./library";
 import type { Fragment, FragmentLibrary } from "./library";
 import { reorderOffsets, translateYOf } from "./reorder";
+import { noteOf, openNote, saveTarget, type KeptReason, type Ledger } from "./draft-ledger";
+import { LedgerStore } from "./ledger-store";
 import { snippetFontFamily } from "./settings";
 import { findLanguage, highlightCode, languageLabel, LanguageSuggest } from "./languages";
 import {
@@ -418,97 +420,6 @@ function useKeyboard(
   }, [save, setDialog, view, keys]);
 }
 
-interface DraftOwner {
-  path: string | null;
-  edits: number;
-}
-
-interface PendingDraft {
-  owner: DraftOwner;
-  path: string;
-  text: string;
-  expected: string;
-}
-
-interface DraftBuffer {
-  owner: DraftOwner;
-  body: string;
-  draft: string;
-  dirty: boolean;
-}
-
-type Recovered = { path: string; text: string };
-
-type FailedDrafts = Map<
-  string,
-  { text: string; expected: string; file?: TFile; conflicted: boolean }
->;
-
-// Leaving a fragment (switch, close) writes its pending draft. A failed write
-// keeps the text for the next visit; a deleted file surfaces it for recovery.
-function useFlushOnLeave(
-  library: FragmentLibrary,
-  owner: DraftOwner,
-  pendingDraft: RefObject<PendingDraft | null>,
-  failedDrafts: RefObject<FailedDrafts>,
-  saved: (writing: PendingDraft) => void,
-  keepDeleted: (writing: PendingDraft) => void,
-): void {
-  useEffect(
-    () => () => {
-      const writing = pendingDraft.current;
-      if (writing?.owner === owner)
-        void library
-          .saveBody(writing.path, writing.text, writing.expected, writing.owner)
-          .then(() => saved(writing))
-          .catch((error: Error) => {
-            // The text moves to the recovery block or the failed-draft store
-            // below; the pending slot no longer holds anything this editor
-            // can write, so it must not keep blocking the next note's saves.
-            if (pendingDraft.current === writing) pendingDraft.current = null;
-            if (library.fileStamp(writing.path) === undefined) {
-              // The file was deleted while the editor was open: surface the text
-              // for recovery instead of stranding it under a dead path.
-              keepDeleted(writing);
-              return;
-            }
-            const conflictedSave = error instanceof FragmentConflictError;
-            failedDrafts.current.set(writing.path, {
-              text: writing.text,
-              expected: writing.expected,
-              file: library.fileAt(writing.path),
-              conflicted: conflictedSave,
-            });
-            // A conflict is explained by the banner when the note is reopened.
-            if (!conflictedSave) saveFailureNotice(error);
-          });
-    },
-    [owner, library, saved, pendingDraft, failedDrafts, keepDeleted],
-  );
-}
-
-// A write landed: the buffer's baseline becomes the written text, and it stays
-// dirty only if newer edits are already queued behind it.
-function useSavedWrite(
-  failedDrafts: RefObject<FailedDrafts>,
-  pendingDraft: RefObject<PendingDraft | null>,
-  setBuffer: Dispatch<SetStateAction<DraftBuffer | null>>,
-) {
-  return useCallback(
-    (writing: PendingDraft): void => {
-      failedDrafts.current.delete(writing.path);
-      const latest = pendingDraft.current;
-      if (latest === writing) pendingDraft.current = null;
-      setBuffer((current) =>
-        current?.owner === writing.owner
-          ? { ...current, body: writing.text, dirty: latest !== writing && current.dirty }
-          : current,
-      );
-    },
-    [failedDrafts, pendingDraft, setBuffer],
-  );
-}
-
 // A conflict explains why the draft is not on disk; an older save failure's
 // alert no longer applies.
 function useWithdrawnOnConflict(conflicted: boolean): void {
@@ -517,251 +428,144 @@ function useWithdrawnOnConflict(conflicted: boolean): void {
   }, [conflicted]);
 }
 
-// Drafts whose file is gone, offered one at a time in the recovery block.
-function useRecoveries(
-  library: FragmentLibrary,
-  owner: DraftOwner,
-  failedDrafts: RefObject<FailedDrafts>,
-  revision: number,
-) {
-  const [recoveries, setRecoveries] = useState<Recovered[]>([]);
-  const setRecovered = useCallback((item: Recovered): void => {
-    setRecoveries((current) => [...current.filter((entry) => entry.path !== item.path), item]);
-  }, []);
-  const dropRecovered = useCallback((path: string): void => {
-    setRecoveries((current) => current.filter((entry) => entry.path !== path));
-  }, []);
-  // A kept draft whose file is deleted while its note is not open would
-  // otherwise stay out of reach: offer it in the recovery block. The draft is
-  // still kept for the note, so an external re-creation returns it as a
-  // conflict, until the user dismisses it.
-  // The titles of notes that may leave a draft behind, read while their files
-  // exist, so the block can name a draft's note after the file is gone.
-  const titles = useRef(new Map<string, string>());
-  useEffect(() => {
-    for (const entry of library.entries())
-      if (entry.path === owner.path || failedDrafts.current.has(entry.path))
-        titles.current.set(entry.path, entry.title);
-    for (const [path, failed] of failedDrafts.current)
-      if (path !== owner.path && library.fileStamp(path) === undefined)
-        setRecoveries((current) =>
-          current.some((entry) => entry.path === path)
-            ? current
-            : [...current, { path, text: failed.text }],
-        );
-  }, [library, owner, revision]);
+/** A draft in the recovery block, as the block shows it. */
+export interface Recovered {
+  id: number;
+  path: string;
+  text: string;
+  title: string;
+  reason: KeptReason;
+  queued: number;
+}
 
-  // A note renamed or moved through Obsidian keeps its failed or conflicted
-  // draft: returning to it under the new path shows the draft and its state.
-  // A path that already holds a kept draft keeps that one.
-  useEffect(
-    () =>
-      library.onNoteRenamed((from, to) => {
-        const failed = failedDrafts.current.get(from);
-        const title = titles.current.get(from);
-        if (title !== undefined) titles.current.set(to, title);
-        if (!failed || failedDrafts.current.has(to)) return;
-        failedDrafts.current.delete(from);
-        failedDrafts.current.set(to, failed);
-      }),
-    [library, failedDrafts],
-  );
+const openFileOf = (ledger: Ledger<TFile>): TFile | undefined =>
+  Option.getOrUndefined(Option.flatMap(ledger.open, (open) => open.file));
 
-  // Dismissing discards the draft for good: nothing kept for that note returns.
-  const dismissRecovered = useCallback((): void => {
-    setRecoveries(([first, ...rest]) => {
-      if (first) failedDrafts.current.delete(first.path);
-      return rest;
-    });
-  }, []);
-
-  // A note Fragments itself creates at, renames to, or moves to the path of a
-  // deleted one is not that note re-created: it opens as it is, and a kept
-  // draft stays in the recovery block.
-  const forgetArrived = useCallback(
-    (path: string): void => {
-      const failed = failedDrafts.current.get(path);
-      if (!failed) return;
-      failedDrafts.current.delete(path);
-      setRecovered({ path, text: failed.text });
-    },
-    [setRecovered],
-  );
-
-  // A draft whose file is deleted while its note is open is offered in the
-  // recovery block and stays kept for the note, so an external re-creation
-  // returns it as a conflict until it is dismissed (as for a draft deleted
-  // while another note is open).
-  const keepDeleted = useCallback(
-    (writing: PendingDraft): void => {
-      failedDrafts.current.set(writing.path, {
-        text: writing.text,
-        expected: writing.expected,
-        conflicted: true,
-      });
-      setRecovered({ path: writing.path, text: writing.text });
-    },
-    [setRecovered],
-  );
-
-  // The block shows the oldest draft and how many are queued behind it.
-  const recovered = useMemo(() => {
-    const first = recoveries[0];
+// The drafts whose notes were removed, oldest first: the block shows the first
+// and how many are queued behind it.
+function useRecovered(ledger: Ledger<TFile>): Recovered | null {
+  return useMemo(() => {
+    const [first] = ledger.recovery;
     if (!first) return null;
-    const fileName = (first.path.split("/").pop() ?? first.path).replace(/\.md$/i, "");
     return {
-      ...first,
-      title: titles.current.get(first.path) ?? fileName,
-      queued: recoveries.length,
+      id: first.id,
+      path: first.path,
+      text: first.text,
+      title: first.title,
+      reason: first.reason,
+      queued: ledger.recovery.length,
     };
-  }, [recoveries]);
-
-  return {
-    recovered,
-    keepDeleted,
-    dropRecovered,
-    dismissRecovered,
-    forgetArrived,
-  };
+  }, [ledger.recovery]);
 }
 
-// Returning to a path, or reusing an untitled filename, starts a new buffer.
-// An external rename or move of the open note is the same draft under a new
-// path: its owner follows the note, so the buffer, its pending save and the
-// keystrokes typed meanwhile are kept instead of re-read from the file. A move
-// onto the path of a kept draft is that note re-created: a new owner returns
-// the kept draft as a conflict (the moved note's own draft is flushed on leave).
-function useDraftOwner(
+// The ledger names a recovered draft's note by its last title, and drops a
+// draft kept over a reload once its file holds exactly that text.
+function useLedgerFollowsIndex(
   library: FragmentLibrary,
-  selected: string | null,
-  creationRevision: number,
-  failedDrafts: RefObject<FailedDrafts>,
-): DraftOwner {
-  const current = useRef<{ owner: DraftOwner; revision: number } | null>(null);
-  const previous = current.current;
-  if (previous && previous.revision === creationRevision) {
-    const { owner } = previous;
-    if (owner.path === selected) return owner;
-    if (
-      owner.path !== null &&
-      selected !== null &&
-      library.relocation(owner.path) === selected &&
-      !failedDrafts.current.has(selected)
-    ) {
-      owner.path = selected;
-      return owner;
-    }
-  }
-  const owner: DraftOwner = { path: selected, edits: 0 };
-  current.current = { owner, revision: creationRevision };
-  return owner;
-}
-
-// A draft queued before its note moved is written to the new path: the old
-// one may hold a different note by the time the write runs.
-function useQueuedDraftFollows(pendingDraft: RefObject<PendingDraft | null>, owner: DraftOwner) {
+  store: LedgerStore,
+  ledger: Ledger<TFile>,
+  revision: number,
+): void {
   useEffect(() => {
-    const queued = pendingDraft.current;
-    if (queued?.owner === owner && owner.path !== null && queued.path !== owner.path)
-      queued.path = owner.path;
-  });
+    const entries = new Map(library.entries().map((entry) => [entry.path, entry.title]));
+    for (const note of ledger.notes) {
+      const title = entries.get(note.path);
+      if (title !== undefined && title !== note.title)
+        store.dispatch({ _tag: "Retitled", file: note.file, title });
+    }
+    for (const kept of ledger.recovery) {
+      if (kept.reason !== "reloaded") continue;
+      const body = library.indexedBody(kept.path);
+      if (body === kept.text) store.dispatch({ _tag: "Settled", path: kept.path, body });
+    }
+  }, [library, store, ledger, revision]);
 }
 
-function useDraft(library: FragmentLibrary, selected: string | null, creationRevision: number) {
-  // A draft whose save failed must survive the owner change that follows a
-  // switch; the path plus the file object identify the file it belongs to.
-  const failedDrafts = useRef<FailedDrafts>(new Map());
-  const owner = useDraftOwner(library, selected, creationRevision, failedDrafts);
-  const [buffer, setBuffer] = useState<DraftBuffer | null>(null);
-  // Failed autosaves belong to the draft that failed: another fragment's
-  // first save must not inherit its backoff.
-  const [failures, setFailures] = useState<{ owner: DraftOwner; count: number } | null>(null);
+// A save failure the user should hear about: not a conflict (the banner says
+// it), and not a note that left the library (the recovery block says it).
+const reportSaveFailure = (store: LedgerStore, file: TFile, error: Error): void => {
+  if (error instanceof FragmentConflictError || !store.tracks(file)) return;
+  saveFailureNotice(error);
+};
+
+// Writes the open note's draft until nothing newer is left, reading the ledger
+// at call time: a rename can land between a render and the call. A conflicted
+// draft is not written (the banner offers the way out).
+const persistOpen = async (
+  store: LedgerStore,
+): Promise<{ file: TFile | undefined; result: Result.Result<"saved" | "clean", Error> }> => {
+  const file = openFileOf(store.get());
+  const pending = file
+    ? Option.getOrUndefined(Option.flatMap(noteOf(store.get(), file), (entry) => entry.draft))
+    : undefined;
+  if (!file || !pending) return { file, result: Result.succeed("clean") };
+  if (pending.status === "conflicted")
+    return { file, result: Result.fail(new FragmentConflictError()) };
+  let result = await store.persist(file);
+  while (Result.isSuccess(result) && Option.isSome(saveTarget(store.get(), file)))
+    result = await store.persist(file);
+  return { file, result: Result.map(result, () => "saved" as const) };
+};
+
+// The open note's text, baseline and save state, all read from the draft
+// ledger: the ledger alone decides which note a draft belongs to.
+function useDraft(library: FragmentLibrary, store: LedgerStore) {
+  const ledger = useSyncExternalStore(store.subscribe, store.get);
+  const revision = useSyncExternalStore(library.subscribe, library.snapshot);
+  const opened = Option.getOrUndefined(ledger.open);
+  const note = Option.getOrUndefined(openNote(ledger));
+  const file = note?.file;
+  const session = opened?.session ?? 0;
+  const draftValue = note ? Option.getOrUndefined(note.draft) : undefined;
+  const baseline = draftValue
+    ? draftValue.base
+    : Option.getOrUndefined(note?.base ?? Option.none());
+  const ready = note !== undefined && baseline !== undefined;
+  const body = baseline ?? "";
+  const draft = draftValue?.text ?? body;
+  const dirty = draftValue !== undefined;
+  const conflicted = draftValue?.status === "conflicted";
+  const hasDraft = dirty;
+  // Failed autosaves belong to the session that failed: another note's first
+  // save must not inherit its backoff.
+  const [failures, setFailures] = useState<{ session: number; count: number } | null>(null);
+  const saveAttempt = failures?.session === session ? failures.count : 0;
   const [readFailed, setReadFailed] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
-  // The draft whose save found the file changed on disk. Saves stay fenced
-  // until the user copies the draft out and loads the file version.
-  const [conflict, setConflict] = useState<DraftOwner | null>(null);
   // Counts explicit saves that landed; the footer confirms each one.
   const [savedTick, setSavedTick] = useState(0);
-  const pendingDraft = useRef<PendingDraft | null>(null);
-  useQueuedDraftFollows(pendingDraft, owner);
-  const revision = useSyncExternalStore(library.subscribe, library.snapshot);
   // The file's own stamp, not the row's "last edited" time: that time stays on
   // our last body save, so a later external edit would never reach the editor.
-  const diskStamp = owner.path ? library.fileStamp(owner.path) : undefined;
-  const { recovered, keepDeleted, dropRecovered, dismissRecovered, forgetArrived } = useRecoveries(
-    library,
-    owner,
-    failedDrafts,
-    revision,
-  );
-  const ready = buffer?.owner === owner;
-  const body = ready ? buffer.body : "";
-  // Readable from the effect below without re-subscribing on every keystroke.
-  const bodyRef = useRef(body);
-  bodyRef.current = body;
-  const draft = ready ? buffer.draft : "";
-  const dirty = ready && buffer.dirty;
-  const conflicted = conflict !== null && conflict === owner;
-  const saveAttempt = failures?.owner === owner ? failures.count : 0;
+  const diskStamp = note ? library.fileStamp(note.path) : undefined;
+  const recovered = useRecovered(ledger);
+  useLedgerFollowsIndex(library, store, ledger, revision);
   useWithdrawnOnConflict(conflicted);
 
-  const saved = useSavedWrite(failedDrafts, pendingDraft, setBuffer);
-
+  // A note without a draft shows its file: read it when the note opens, when
+  // its file changes on disk, and after "Load file version". A draft is shown
+  // as it is; returning to a note never adopts its file silently.
   useEffect(() => {
-    if (!owner.path) {
-      setBuffer(null);
-      return undefined;
-    }
-    if (pendingDraft.current?.owner === owner) return undefined;
-    // A failed save kept this path's text; restore it instead of re-reading the
-    // file, and let the autosave effect retry the write.
-    const failed = failedDrafts.current.get(owner.path);
-    if (failed) {
-      // The path may now hold a different file (deleted and re-created). The
-      // draft is neither dropped silently nor written over the new file: it
-      // returns as a conflict, so the user copies it out or loads the file.
-      // An edit while away keeps the file, so the draft returns and its next
-      // save meets the conflict instead of the file being adopted silently.
-      const file = library.fileAt(owner.path);
-      const replaced = failed.file !== undefined && file !== undefined && failed.file !== file;
-      // The editor holds the draft now: a later failed save stores it again,
-      // and the recovery block no longer offers it.
-      const path = owner.path;
-      failedDrafts.current.delete(path);
-      dropRecovered(path);
-      owner.edits += 1;
-      pendingDraft.current = {
-        owner,
-        path: owner.path,
-        text: failed.text,
-        expected: failed.expected,
-      };
-      setBuffer({ owner, body: failed.expected, draft: failed.text, dirty: true });
-      // Returning to a conflicted note keeps its draft and its way out.
-      if (failed.conflicted || replaced) setConflict(owner);
+    if (!file || hasDraft) {
       setReadFailed(false);
       return undefined;
     }
-    // The index pass already read the body we just wrote (or a star/tag edit
-    // left it untouched); reading it back would only churn the buffer and
-    // re-render the preview for no visible change.
-    if (bodyRef.current && library.indexedBody(owner.path) === bodyRef.current) return undefined;
+    const current = noteOf(store.get(), file);
+    const known = Option.getOrUndefined(Option.flatMap(current, (entry) => entry.base));
+    // The index pass already read the body we hold (our own write landed);
+    // reading it back would only churn the editor.
+    if (known !== undefined && library.indexedBody(file.path) === known) return undefined;
     let active = true;
-    const edits = owner.edits;
     setReadFailed(false);
     void library
-      .read(owner.path)
+      .readNote(file)
       .then((text) => {
-        if (!active || owner.edits !== edits || pendingDraft.current?.owner === owner) return;
-        setBuffer({ owner, body: text, draft: text, dirty: false });
+        if (!active) return;
+        store.dispatch({ _tag: "Loaded", session, body: text });
         setReadFailed(false);
       })
       .catch((error: Error) => {
-        if (!active) return;
-        // A delete or external folder rename is already explained by the
-        // recovery banner; a "no longer available" toast would contradict it.
-        if (!owner.path || library.fileStamp(owner.path) === undefined) return;
+        // A removal is explained by the recovery block or the next note.
+        if (!active || !store.tracks(file)) return;
         // The editor must not keep pretending to load: offer a retry instead.
         setReadFailed(true);
         errorNotice(error);
@@ -769,139 +573,101 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     return () => {
       active = false;
     };
-  }, [owner, diskStamp, library, readAttempt, dropRecovered]);
-
-  // An external delete (including a trash in another window) removes the file
-  // without a save attempt here; keep the pending text reachable instead of
-  // letting the row's disappearance take the draft with it.
-  useEffect(() => {
-    if (!dirty || !owner.path || library.fileStamp(owner.path) !== undefined) return;
-    const writing = pendingDraft.current;
-    if (writing?.owner === owner) keepDeleted(writing);
-  }, [dirty, library, owner, revision, keepDeleted]);
+  }, [file, session, hasDraft, diskStamp, readAttempt, library, store]);
 
   const retryRead = useCallback((): void => {
     setReadFailed(false);
     setReadAttempt((current) => current + 1);
   }, []);
 
+  // First save after a pause; after a failure, retry with backoff so a
+  // transient error (sync lock, slow disk) does not strand the draft until the
+  // next keystroke. A conflict waits for the user.
   useEffect(() => {
-    if (!dirty || conflicted) return undefined;
-    // First save after a pause; after a failure, retry with backoff so a transient
-    // error (sync lock, slow disk) does not strand the draft until the next keystroke.
+    if (!file || !dirty || conflicted) return undefined;
     const delay = saveAttempt === 0 ? 700 : Math.min(8_000, 500 * 2 ** (saveAttempt - 1));
     const timer = window.setTimeout(() => {
-      const writing = pendingDraft.current;
-      if (!writing || writing.owner !== owner || writing.text !== draft) return;
-      void library
-        .saveBody(writing.path, writing.text, writing.expected, writing.owner)
-        .then(() => {
+      void store.persist(file).then((result) => {
+        if (Result.isSuccess(result)) {
           setFailures(null);
-          saved(writing);
-        })
-        .catch((error: Error) => {
-          // The file behind the draft is gone: keep the text reachable, and let
-          // the recovery banner explain it instead of a "no longer available" toast.
-          if (library.fileStamp(writing.path) === undefined) {
-            keepDeleted(writing);
-            return;
-          }
-          // Retrying cannot resolve an external edit: show the conflict banner
-          // and stop until the user chooses.
-          if (error instanceof FragmentConflictError) {
-            if (pendingDraft.current === writing) setConflict(owner);
-            return;
-          }
-          saveFailureNotice(error);
-          // Capped so a persistent failure does not loop forever.
-          setFailures((current) => {
-            const count = current?.owner === owner ? current.count : 0;
-            return { owner, count: count < 5 ? count + 1 : count };
-          });
+          return;
+        }
+        if (result.failure instanceof FragmentConflictError || !store.tracks(file)) return;
+        reportSaveFailure(store, file, result.failure);
+        // Capped so a persistent failure does not loop forever.
+        setFailures((current) => {
+          const count = current?.session === session ? current.count : 0;
+          return { session, count: count < 5 ? count + 1 : count };
         });
+      });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [owner, draft, dirty, conflicted, library, saved, saveAttempt, keepDeleted]);
+  }, [file, session, draft, dirty, conflicted, saveAttempt, store]);
 
-  useFlushOnLeave(library, owner, pendingDraft, failedDrafts, saved, keepDeleted);
+  // Leaving a note (another note, or the view closing) writes its draft. A
+  // failed write keeps the draft with its note for the next visit.
+  useEffect(
+    () => () => {
+      if (!file) return;
+      void store.persist(file).then((result) => {
+        if (Result.isFailure(result)) reportSaveFailure(store, file, result.failure);
+      });
+    },
+    [file, session, store],
+  );
 
   const save = useCallback(
-    async (notify = true) => {
-      let writing = pendingDraft.current;
-      // Nothing to write: an explicit save of a clean, loaded fragment still
-      // confirms, so a habitual Ctrl+S after autosave is not met with silence.
-      // A draft left by another fragment (still flushing as the editor left
-      // it) is not this fragment's to write.
-      if (writing?.owner !== owner) {
-        if (notify && owner.path && ready && !dirty && !conflicted && !readFailed) {
-          setSavedTick((current) => current + 1);
+    (notify = true): Promise<void> =>
+      persistOpen(store).then(({ file: target, result }): Promise<void> => {
+        if (Result.isSuccess(result)) {
+          // An explicit save of a clean, loaded note still confirms, so a
+          // habitual Ctrl+S after autosave is not met with silence.
+          const confirmed = result.success === "saved" || (ready && !readFailed);
+          if (notify && confirmed) setSavedTick((current) => current + 1);
+          return Promise.resolve();
         }
-        return;
-      }
-      // The banner already offers the way out; a user save cannot succeed
-      // against the changed file. Internal callers still see the rejection.
-      if (conflicted && notify) return;
-      const operation = (async () => {
-        while (writing?.owner === owner) {
-          await library.saveBody(writing.path, writing.text, writing.expected, writing.owner);
-          saved(writing);
-          writing = pendingDraft.current;
-        }
-        if (notify) setSavedTick((current) => current + 1);
-      })();
-      const result = await attempt(() => operation);
-      if (Result.isFailure(result)) {
-        const error = result.failure;
-        const conflictedSave = error instanceof FragmentConflictError;
-        if (conflictedSave && pendingDraft.current?.owner === owner) setConflict(owner);
-        if (!notify) {
-          await operation;
-          return;
-        }
-        const failed = pendingDraft.current;
-        if (failed && library.fileStamp(failed.path) === undefined) {
-          keepDeleted(failed);
-          return;
-        }
-        if (!conflictedSave) saveFailureNotice(error as Error);
-      }
-    },
-    [owner, ready, dirty, conflicted, readFailed, library, saved, keepDeleted],
+        // Internal callers (rename, move, trash) are refused; the user is told.
+        if (!notify) return Promise.reject(result.failure);
+        if (target) reportSaveFailure(store, target, result.failure);
+        return Promise.resolve();
+      }),
+    [store, ready, readFailed],
   );
 
   // The explicit exit from a conflict: drop the draft and adopt the file as it
-  // is on disk now, the same way the scratchpad's Reload does.
+  // is on disk now, once queued saves for that note have settled.
   const loadFileVersion = useCallback((): void => {
-    const path = owner.path;
-    if (!path) return;
-    owner.edits += 1;
-    const edits = owner.edits;
-    if (pendingDraft.current?.owner === owner) pendingDraft.current = null;
-    failedDrafts.current.delete(path);
-    dropRecovered(path);
+    if (!file) return;
     setFailures(null);
     void library
-      .read(path)
+      .readNote(file)
       .then((text) => {
-        if (owner.edits !== edits) return;
-        setBuffer({ owner, body: text, draft: text, dirty: false });
-        setConflict((current) => (current === owner ? null : current));
+        store.dispatch({ _tag: "Discarded", file });
+        store.dispatch({ _tag: "Loaded", session, body: text });
         setReadFailed(false);
       })
       .catch((error: Error) => {
-        if (owner.edits !== edits) return;
         errorNotice(error);
       });
-  }, [owner, library, dropRecovered]);
+  }, [file, session, library, store]);
 
-  const edit = (path: string, text: string): void => {
-    if (!ready || path !== owner.path) return;
-    owner.edits++;
-    pendingDraft.current = { owner, path, text, expected: body };
-    setBuffer({ owner, body, draft: text, dirty: true });
-  };
+  // Keys typed into an editor belong to the session that rendered it: once
+  // another note is open they cannot land in it, and a rename keeps them.
+  const edit = useCallback(
+    (key: number, text: string): void => {
+      store.dispatch({ _tag: "Edited", session: key, text });
+    },
+    [store],
+  );
+
+  const dismissRecovered = useCallback((): void => {
+    const [first] = store.get().recovery;
+    if (first) store.dispatch({ _tag: "Dismissed", id: first.id });
+  }, [store]);
 
   return {
+    ledger,
+    session,
     body,
     draft,
     dirty,
@@ -915,7 +681,6 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
     edit,
     recovered,
     dismissRecovered,
-    forgetArrived,
   };
 }
 
@@ -1642,11 +1407,10 @@ interface FragmentMutations {
   library: FragmentLibrary;
   selectedItem: Fragment | undefined;
   save: (notify?: boolean) => Promise<void>;
-  setSelected: Dispatch<SetStateAction<string | null>>;
+  updateSelected: (update: (current: string | null) => string | null) => void;
   transitioning: FragmentTransitions;
   view: FragmentsView;
   setTitleSaving: (saving: boolean) => void;
-  forgetArrived: (path: string) => void;
 }
 
 // A title rename is in flight: the fragment's text waits (keys typed into it
@@ -1666,17 +1430,14 @@ function useFragmentMutations({
   library,
   selectedItem,
   save,
-  setSelected,
+  updateSelected,
   transitioning,
   view,
   setTitleSaving,
-  forgetArrived,
 }: FragmentMutations) {
   const mutations = useRef<Promise<void>>(Promise.resolve());
   const captureFile = (path: string): Result.Result<TFile, Error> => {
-    // An external rename moves the file; the mutation addressed to the old path
-    // must land on the file that exists now.
-    const current = app.vault.getAbstractFileByPath(library.relocation(path) ?? path);
+    const current = app.vault.getAbstractFileByPath(path);
     if (current instanceof TFile) return Result.succeed(current);
     const pending = [...(transitioning.get(path)?.keys() ?? [])].at(-1);
     return pending
@@ -1713,8 +1474,7 @@ function useFragmentMutations({
     file: TFile,
     next: string | null,
   ): void => {
-    if (next !== null && next !== previous) forgetArrived(next);
-    setSelected((current) => {
+    updateSelected((current) => {
       if (current !== source && current !== previous) return current;
       const occupant = app.vault.getAbstractFileByPath(current);
       return occupant && occupant !== file ? current : next;
@@ -1799,10 +1559,10 @@ function useFragmentMutations({
       // editor on it instead of clearing the selection and jumping elsewhere.
       if (error instanceof TitleWriteError) {
         const nextPath = error.nextPath;
-        setSelected((current) => (current === source ? nextPath : current));
+        updateSelected((current) => (current === source ? nextPath : current));
         return false;
       }
-      setSelected((current) =>
+      updateSelected((current) =>
         current === source && !library.entries().some((item) => item.path === source)
           ? null
           : current,
@@ -1846,10 +1606,10 @@ function useFragmentMutations({
       refusalNotice(error as Error);
       if (error instanceof TitleWriteError) {
         const nextPath = error.nextPath;
-        setSelected((current) => (current === source ? nextPath : current));
+        updateSelected((current) => (current === source ? nextPath : current));
         return;
       }
-      setSelected((current) =>
+      updateSelected((current) =>
         current === source && !library.entries().some((item) => item.path === source)
           ? null
           : current,
@@ -2113,20 +1873,20 @@ function useModeToggle(
 // The open fragment follows the list: a new filter, or the fragment vanishing,
 // moves the selection to the first fragment shown.
 function useAutoSelect({
-  library,
   entries,
   filtered,
   filterKey,
   selected,
+  openBound,
   setSelected,
   creating,
   transitioning,
 }: {
-  library: FragmentLibrary;
   entries: Fragment[];
   filtered: Fragment[];
   filterKey: string;
   selected: string | null;
+  openBound: boolean;
   setSelected: (path: string | null) => void;
   creating: boolean;
   transitioning: RefObject<FragmentTransitions>;
@@ -2137,27 +1897,21 @@ function useAutoSelect({
     const filterChanged = previousFilter.current !== filterKey;
     previousFilter.current = filterKey;
     if (selected && filtered.some((item) => item.path === selected)) return;
-    // A local rename owns the selection until its title write settles. The
-    // vault's rename event can publish the new path with the old title first;
-    // following it now would remount the title field and erase the pending edit.
-    if (!filterChanged && selected && transitioning.current.has(selected)) return;
-    // An external rename moves the file; keep the editor on it.
-    const moved = selected ? library.relocation(selected) : undefined;
-    const relocationCandidates = filterChanged ? filtered : entries;
-    if (moved && relocationCandidates.some((item) => item.path === moved)) {
-      setSelected(moved);
-      return;
-    }
-    // The rename event evicts the old row before its draft flush and refresh
-    // publish the new one. Keep its place through that indexing gap.
-    if (!filterChanged && moved && library.contains(moved)) return;
     // Entries also change when the user acts on the open fragment (star, tag,
-    // body edit). Keep the editor on a fragment that still exists instead of
-    // diverting the next keystrokes into a different note; only a filter change
-    // or a vanished fragment may move the selection.
-    if (!filterChanged && selected && entries.some((item) => item.path === selected)) return;
+    // body edit), and a rename or move of it re-indexes its row. Keep the
+    // editor on a note the ledger still holds open instead of diverting the
+    // next keystrokes into a different note; only a filter change or a removal
+    // of the open note may move the selection.
+    if (
+      !filterChanged &&
+      selected &&
+      (openBound ||
+        transitioning.current.has(selected) ||
+        entries.some((item) => item.path === selected))
+    )
+      return;
     setSelected(filtered[0]?.path ?? null);
-  }, [selected, entries, filtered, filterKey, creating, library, setSelected, transitioning]);
+  }, [selected, openBound, entries, filtered, filterKey, creating, setSelected, transitioning]);
 }
 
 // Creating a snippet opens it in Edit, in the current collection, with the
@@ -2176,7 +1930,6 @@ function useCreateFragment({
   setMode,
   setMobilePane,
   setDialog,
-  forgetArrived,
 }: {
   library: FragmentLibrary;
   scope: SearchScope;
@@ -2191,7 +1944,6 @@ function useCreateFragment({
   setMode: (mode: "edit" | "preview") => void;
   setMobilePane: (pane: MobilePane) => void;
   setDialog: (dialog: Dialog) => void;
-  forgetArrived: (path: string) => void;
 }) {
   // A snippet created with a title opens on its text; an untitled one on its
   // title, ready to name.
@@ -2206,7 +1958,6 @@ function useCreateFragment({
           await waitForMutations();
           const collection = scope.kind === "collection" ? scope.value : "";
           const path = await library.create(collection, title);
-          forgetArrived(path);
           creationFocus.current = title === undefined ? "title" : "text";
           setCreationRevision((current) => current + 1);
           setScope(scope.kind === "collection" ? scope : { kind: "all" });
@@ -2237,7 +1988,6 @@ function useCreateFragment({
       setMode,
       setMobilePane,
       setDialog,
-      forgetArrived,
     ],
   );
   return { createFragment, creationFocus };
@@ -2297,17 +2047,43 @@ function useCollectionScopeKept(
   }, [view, scope]);
 }
 
+// The open note and its draft, as the view's draft ledger holds them.
+function useOpenDraft(
+  plugin: FragmentsPlugin,
+  view: FragmentsView,
+  restored: string | null,
+  entries: Fragment[],
+  transitioning: RefObject<FragmentTransitions>,
+) {
+  const store = useLedgerStore(view, plugin.library, restored);
+  const { selected, setSelected, updateSelected } = useSelection(store, plugin.app);
+  const draftState = useDraft(plugin.library, store);
+  const { selectedItem, noteKey } = useOpenNote(
+    draftState.ledger,
+    entries,
+    selected,
+    transitioning,
+  );
+  return { selected, setSelected, updateSelected, draftState, selectedItem, noteKey };
+}
+
 function useController({ plugin, view, handle }: Props) {
   const library = plugin.library;
   const { entries, now } = useEntries(library);
   const restored = useRestoredState(view);
   const [scope, setScope] = useState<SearchScope>(restored?.scope ?? { kind: "all" });
-  const [selected, setSelected] = useState<string | null>(restored?.selected ?? null);
+  const transitioning = useRef<FragmentTransitions>(new Map());
+  const { selected, setSelected, updateSelected, draftState, selectedItem, noteKey } = useOpenDraft(
+    plugin,
+    view,
+    restored?.selected ?? null,
+    entries,
+    transitioning,
+  );
   const [creationRevision, setCreationRevision] = useState(0);
   const [creating, setCreating] = useState(false);
   const showCreating = useDelayedFlag(creating, 300);
   const creationPending = useRef(false);
-  const transitioning = useRef<FragmentTransitions>(new Map());
   const [query, setQuery] = useState(restored?.query ?? "");
   const [tagFilter, setTagFilter] = useState(restored?.tagFilter ?? "");
   const [sort, setSort] = useState<"recent" | "name">(restored?.sort ?? "recent");
@@ -2318,8 +2094,6 @@ function useController({ plugin, view, handle }: Props) {
   const narrow = useNarrowLayout(view);
   // Keep the serialised state current so a workspace restore sees the last view.
   usePersistedState(view, { selected, scope, query, tagFilter, sort, mode, mobilePane });
-  const { selectedItem, noteKey } = useOpenNote(library, entries, selected, transitioning);
-  const draftState = useDraft(library, selectedItem?.path ?? null, creationRevision);
   const { announcement, announce } = useAnnouncer();
   const { body, draft, dirty, ready: draftReady, save, edit } = draftState;
   const { recovered, dismissRecovered } = draftState;
@@ -2329,11 +2103,10 @@ function useController({ plugin, view, handle }: Props) {
     library,
     selectedItem,
     save,
-    setSelected,
+    updateSelected,
     transitioning: transitioning.current,
     view,
     setTitleSaving: titleState.setTitleSaving,
-    forgetArrived: draftState.forgetArrived,
   });
   useCollectionScopeKept(view, library, scope, setScope);
   const { tags, scopeTags, searchIndex, filtered } = useListData(entries, {
@@ -2345,11 +2118,11 @@ function useController({ plugin, view, handle }: Props) {
   });
 
   useAutoSelect({
-    library,
     entries,
     filtered,
     filterKey: JSON.stringify([scope, tagFilter, query, sort]),
     selected,
+    openBound: Option.exists(draftState.ledger.open, (open) => Option.isSome(open.file)),
     setSelected,
     creating,
     transitioning,
@@ -2369,7 +2142,6 @@ function useController({ plugin, view, handle }: Props) {
     setMode,
     setMobilePane,
     setDialog,
-    forgetArrived: draftState.forgetArrived,
   });
 
   useEffect(() => {
@@ -2459,6 +2231,7 @@ function useController({ plugin, view, handle }: Props) {
     showCreating,
     selectedItem: showCreating ? undefined : selectedItem,
     noteKey,
+    session: draftState.session,
     body,
     draft,
     dirty,
@@ -2639,42 +2412,87 @@ function pickSelected(
   );
 }
 
-// An external rename or move of the open note, or of a folder above it, evicts
-// its row before the note is indexed under the new path. The note has not
-// gone: the last item shown stays on screen through that gap, so the editor,
-// its draft and focus stay put instead of reacting to a removal. A move out of
-// the library, or a note whose file is gone, is a removal. `noteKey` names the
-// note across such moves, so fields keyed by it are not remounted (and do not
-// lose focus) when only its path changed.
-function useOpenNote(
+// The view's draft ledger. A real view owns one for its whole life, so a
+// remount keeps every draft; a bare view object gets one per mount.
+function useLedgerStore(
+  view: FragmentsView,
   library: FragmentLibrary,
+  restored: string | null,
+): LedgerStore {
+  const [store] = useState(() => {
+    const host = view as Partial<Pick<FragmentsView, "ledger">>;
+    const owned = host.ledger ?? new LedgerStore(library);
+    // A restored selection (at startup, or state Obsidian applied to the
+    // open leaf) opens the note at that path, if there is one.
+    const current = Option.getOrNull(Option.map(owned.get().open, (open) => open.path));
+    if (restored !== null && restored !== current) {
+      const file = library.noteFile(restored);
+      owned.dispatch({ _tag: "Open", path: restored, file, title: restored });
+    }
+    return owned;
+  });
+  return store;
+}
+
+// The selection is the ledger's open note: its path follows the note through
+// renames and moves, and only an Open names a different note.
+function useSelection(store: LedgerStore, app: App) {
+  const ledger = useSyncExternalStore(store.subscribe, store.get);
+  const selected = Option.getOrNull(Option.map(ledger.open, (open) => open.path));
+  const select = useCallback(
+    (value: string | null): void => {
+      const current = Option.getOrNull(Option.map(store.get().open, (open) => open.path));
+      if (value === current) return;
+      if (value === null) {
+        store.dispatch({ _tag: "Close" });
+        return;
+      }
+      const found = app.vault.getAbstractFileByPath(value);
+      store.dispatch({
+        _tag: "Open",
+        path: value,
+        file: found instanceof TFile ? Option.some(found) : Option.none(),
+        title: found instanceof TFile ? found.basename : value,
+      });
+    },
+    [store, app],
+  );
+  // An update reads the selection at call time, after any rename that landed.
+  const updateSelected = useCallback(
+    (update: (current: string | null) => string | null): void =>
+      select(update(Option.getOrNull(Option.map(store.get().open, (open) => open.path)))),
+    [store, select],
+  );
+  return { selected, setSelected: select, updateSelected };
+}
+
+// An external rename or move of the open note, or of a folder above it, can
+// re-index its row a moment after the ledger moved the note. The note has not
+// gone: the last item shown stays on screen, under its new path, so the editor,
+// its draft and focus stay put. Only a removal clears the ledger's open note.
+// `noteKey` is the open session, so fields keyed by it are not remounted (and
+// do not lose focus) when only the note's path changed.
+function useOpenNote(
+  ledger: Ledger<TFile>,
   entries: Fragment[],
   selected: string | null,
   transitioning: RefObject<FragmentTransitions>,
 ) {
-  const shown = useRef<{ item: Fragment | undefined; path: string | null; key: string | null }>({
+  const shown = useRef<{ item: Fragment | undefined; session: number | null }>({
     item: undefined,
-    path: null,
-    key: null,
+    session: null,
   });
+  const opened = Option.getOrUndefined(ledger.open);
   const found = pickSelected(entries, selected, transitioning.current);
   const last = shown.current;
-  const moved = selected ? library.relocation(selected) : undefined;
   const kept =
     found ??
-    (last.item &&
-    selected !== null &&
-    last.item.path === selected &&
-    moved !== undefined &&
-    library.contains(moved) &&
-    library.fileAt(selected) !== undefined
-      ? last.item
+    (opened && Option.isSome(opened.file) && last.item && last.session === opened.session
+      ? { ...last.item, path: opened.path }
       : undefined);
-  const followed =
-    last.path !== null && selected !== null && library.relocation(last.path) === selected;
-  const noteKey = last.path === selected || followed ? last.key : selected;
+  const noteKey = opened ? String(opened.session) : null;
   useEffect(() => {
-    shown.current = { item: kept, path: selected, key: noteKey };
+    shown.current = { item: kept, session: opened?.session ?? null };
   });
   return { selectedItem: kept, noteKey };
 }
@@ -4186,7 +4004,9 @@ function EditorToolbar({
   // Keep the uncontrolled field in sync with the committed title unless the user
   // has typed into it: remounting the input on every title change would drop
   // the text typed but not yet committed. A focused field the user has not
-  // touched still follows (a rename remounts it with the old title first).
+  // touched still follows (a rename remounts it with the old title first). The
+  // same note under a new path keeps the field as it is: a rename re-indexes
+  // the note before its title write lands.
   const shownTitle = useRef<{ input: HTMLInputElement; title: string } | null>(null);
   useEffect(() => {
     const input = titleInput.current;
@@ -4198,7 +4018,7 @@ function EditorToolbar({
     const title = selectedItem?.title ?? "";
     if (input.value !== title) input.value = title;
     shownTitle.current = { input, title };
-  }, [selectedItem?.title, selectedItem?.path, creationRevision]);
+  }, [selectedItem?.title, noteKey, creationRevision]);
   return (
     <header className="fragments-editor-header">
       <button
@@ -4554,6 +4374,7 @@ function EditorPane() {
     narrow,
     filtered,
     noteKey,
+    session,
   } = useAppContext();
   useEditorFocusKept(view, {
     selectedItem,
@@ -4663,7 +4484,7 @@ function EditorPane() {
                     body={draft}
                     language={selectedItem.language}
                     readOnly={!draftReady || creating || titleSaving}
-                    onChange={(text) => edit(selectedItem.path, text)}
+                    onChange={(text) => edit(session, text)}
                   />
                 ) : (
                   <Preview
@@ -4766,21 +4587,28 @@ function EditorBanners() {
 // draft came from (its last known title) and, with more queued,
 // which one this is. The status text changes with each draft, so a screen
 // reader is told when the next one shows.
-function RecoveredDraft({
-  draft,
-  onDismiss,
-}: {
-  draft: Recovered & { title: string; queued: number };
-  onDismiss: () => void;
-}) {
+// Where a recovered draft came from, as the block says it.
+const recoveredFrom = (reason: KeptReason, title: React.ReactNode): React.ReactNode =>
+  Match.value(reason).pipe(
+    Match.when("deleted", () => <>The unsaved draft of the deleted snippet {title} was kept.</>),
+    Match.when("moved-out", () => (
+      <>The unsaved draft of {title}, which moved out of the library, was kept.</>
+    )),
+    Match.when("reloaded", () => (
+      <>The unsaved draft of {title} was kept from before Fragments reloaded.</>
+    )),
+    Match.exhaustive,
+  );
+
+function RecoveredDraft({ draft, onDismiss }: { draft: Recovered; onDismiss: () => void }) {
   const labelId = useLabelId();
   const { copyText } = useAppContext();
   const [copied, flagCopied] = useTransientFlag(1200);
-  const { text, title, queued } = draft;
+  const { text, title, queued, reason } = draft;
   return (
     <div className="fragments-recovered">
       <p role="status" aria-atomic="true">
-        The unsaved draft of the deleted snippet <strong dir="auto">“{title}”</strong> was kept.
+        {recoveredFrom(reason, <strong dir="auto">“{title}”</strong>)}
         {queued > 1 && ` Draft 1 of ${queued}.`}
       </p>
       <textarea

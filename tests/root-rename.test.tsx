@@ -8,7 +8,7 @@ const note = `---\ntitle: Note\ntags: []\nstarred: false\nlanguage: "plaintext"\
 describe("renaming the library root outside Fragments", () => {
   it("re-points the setting and keeps the library usable", async () => {
     document.body.replaceChildren();
-    const { app, files, addFile } = createTestVault();
+    const { app, files, addFile, moveFile } = createTestVault();
     addFile("Fragments/Note.md", note, 1_000);
 
     const handlers: Record<string, (file: unknown, oldPath?: string) => void> = {};
@@ -42,8 +42,7 @@ describe("renaming the library root outside Fragments", () => {
     expect(plugin.settings.folder).toBe("Fragments");
 
     // Another leaf renames the folder; Obsidian emits one folder-level event.
-    files.delete("Fragments/Note.md");
-    addFile("Snippets/Note.md", note, 2_000);
+    moveFile("Fragments/Note.md", "Snippets/Note.md");
     const folder = app.vault.getAbstractFileByPath("Snippets");
     expect(folder).not.toBeNull();
     await act(async () => {

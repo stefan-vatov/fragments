@@ -69,16 +69,10 @@ describe("tag edits across a selection change", () => {
 
     // External rename while the tag editor still holds focus: no blur fires.
     await act(async () => {
-      const entry = vault.files.get("Fragments/Alpha.md");
-      if (!entry) throw new Error("missing file");
-      const text = entry.text;
-      vault.files.delete("Fragments/Alpha.md");
-      // The plugin's rename handler evicts the old path, records the move and
-      // re-indexes the file under its new path.
-      library.remove("Fragments/Alpha.md");
-      const renamed = vault.addFile("Fragments/Renamed.md", text, entry.file.stat.mtime);
-      library.relocate("Fragments/Alpha.md", "Fragments/Renamed.md");
-      await library.refresh(renamed);
+      // Obsidian moves the same file object, then the plugin's rename handler
+      // re-keys it in the library.
+      await vault.app.fileManager.renameFile(file, "Fragments/Renamed.md");
+      library.renamed(file, "Fragments/Alpha.md");
       await tick(120);
     });
 

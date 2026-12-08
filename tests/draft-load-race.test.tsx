@@ -63,11 +63,11 @@ describe("draft load racing with typing", () => {
 
     // Hold the next body read so the user can type while it is in flight.
     let release: (() => void) | undefined;
-    const readBody = library.read.bind(library);
-    library.read = (path: string) =>
+    const readBody = library.readNote.bind(library);
+    library.readNote = (target) =>
       new Promise((resolve) => {
         release = () => {
-          void readBody(path).then(resolve);
+          void readBody(target).then(resolve);
         };
       });
 

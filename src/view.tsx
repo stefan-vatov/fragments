@@ -2,6 +2,7 @@ import { ItemView, type WorkspaceLeaf } from "obsidian";
 import { createRoot, type Root } from "react-dom/client";
 import { AppShell, type ShellHandle } from "./app";
 import { ErrorBoundary } from "./error-boundary";
+import { LedgerStore } from "./ledger-store";
 import type FragmentsPlugin from "./main";
 import type { SearchScope } from "./search";
 
@@ -91,11 +92,19 @@ export class FragmentsView extends ItemView {
     for (const item of queued) item.resolve();
   }
 
+  private store: LedgerStore | undefined;
+
   constructor(
     leaf: WorkspaceLeaf,
     private readonly plugin: FragmentsPlugin,
   ) {
     super(leaf);
+  }
+
+  /** This view's drafts and open note; it outlives every React mount of the view. */
+  get ledger(): LedgerStore {
+    this.store ??= new LedgerStore(this.plugin.library);
+    return this.store;
   }
   getViewType(): string {
     return FRAGMENTS_VIEW;
