@@ -22,6 +22,8 @@ validation:
   - tests/scratchpad-external.test.tsx
   - tests/scratchpad-reload.test.tsx
   - tests/scratchpad-reservation.test.tsx
+  - tests/draft-ledger.test.ts
+  - tests/stored-drafts.test.ts
 related:
   - ../standards.md
   - ./application-lifecycle.md
@@ -75,25 +77,49 @@ place, without timing out, until the user chooses. While the conflict stands,
 automatic saves stop, the save control does not offer a write, and operations
 that must persist the draft first (rename, move, trash) are refused instead of
 overwriting the file. Leaving the note and returning keeps both the draft and
-the conflict; returning never adopts the file silently. A draft whose save
-failed or conflicted, and whose file was then deleted and re-created at the
-same path, returns as such a conflict: it is neither dropped silently nor
-written over the new file. A delete without re-creation keeps the deleted
-fragment's draft in the recovery block, whether the note was open or another
-note was; kept drafts for several deleted notes are offered one after
-another. The block names the note each draft came from by its last known
-title and, while more than one is queued, says which of how many it is; its
-status text changes with each draft, so the next one is announced. A draft offered this way, including an unsaved draft whose note was open
-when its file was deleted, is still kept for its note until dismissed, so an
-external re-creation before dismissal returns it as the conflict above and the
-recovery block stops offering it. A note that Fragments itself
-creates at that path, or renames or moves onto it, is not a re-creation: it
-opens as it is, without a conflict, and the draft stays in the recovery block. Copying the
-draft out is offered beside an explicit "Load file version", which discards
-the draft and adopts the file as it is on disk once queued saves for that note
-have settled. Saves resume against the adopted file. Dismissing the recovery
-block or choosing "Load file version" discards every kept draft for that
-note, older ones included; a discarded draft never returns.
+the conflict; returning never adopts the file silently. Copying the draft out
+is offered beside an explicit "Load file version", which discards the note's
+draft and adopts the file as it is on disk once queued saves for that note
+have settled. Saves resume against the adopted file; a discarded draft never
+returns.
+
+A draft belongs to its note's file, not to a path. Obsidian keeps one file
+for a note through every rename or move it reports and makes a new one for
+each create; the open editor, its draft and its saves follow that file. A
+keystroke is saved only into the file being edited, at its current path: a
+save that runs after the note was renamed or moved writes at the new path,
+and a save whose file is gone, or has left the library, when the write runs
+writes nothing and keeps the draft. No event at a path (an intermediate
+indexing gap, a late vault event, a save completing after a rename, a file
+created where the note was) moves a draft or the open editor to another
+file. A draft is never dropped silently.
+
+A delete of a note, or of a folder above it, keeps the note's unsaved, failed
+or conflicted draft in the recovery block, whether the note was open or
+another note was. A move out of the library (an Obsidian rename or move to a
+path outside the library folder, or a change of the library folder that
+leaves the note outside) does the same and releases the open editor. Kept
+drafts for several notes are offered one after another. The block names the
+note each draft came from by its last known title and says why it was kept
+(the snippet was deleted, it moved out of the library, or the draft is from an
+earlier session); while more than one is queued it says which of how many it
+is. Its status text changes with each draft, so the next one is announced.
+Each draft can be copied out or dismissed; a dismissed draft never returns.
+
+A draft kept for a deleted note is claimable by its note's last path until it
+is dismissed or a note arrives at that path. The first note that then appears
+at that path from outside Fragments (an external create, or a rename or move
+that Obsidian reports, of an open or a not-open note) and has no draft of its
+own is that note re-created: the kept draft returns as its conflict as above, whatever state
+the draft was in, is never written over the new file, and the recovery block
+stops offering it at once. A note that Fragments itself creates at that path,
+or renames or moves onto it, is not a re-creation: it opens as it is, without
+a conflict. A note that arrives at that path with its own draft keeps that
+draft, with its conflict if it had one. In both cases the kept draft stays in
+the recovery block and no later note at that path claims it. A path a note
+was renamed or moved away from holds no claim, and a draft kept because its
+note moved out of the library, or from an earlier session, is never claimed
+by path.
 
 A local rename retains the selected file and typed title while metadata writes
 settle. A rename or move that Obsidian reports as a rename (one made through
@@ -103,31 +129,39 @@ it, retains the open editor and its draft, including keys typed while the move
 lands, even when that note is outside the current list filter. It is not a
 removal: keyboard focus stays where it was. Focus in the note's text, title or
 language field stays there. Focus on the note's list row returns to that row,
-under its new path, once the list shows it again; when the note settles outside
-the current list (moved out of its scope), focus moves to the list search, the
-note stays open and the scope stays unchanged. An open tag field stays open
-with its uncommitted text and focus; the move commits nothing, and the tags are
-written to the note's new path only when the user commits them. Neither an
-intermediate indexing gap nor a late vault event authorizes switching the
-editor to another note.
+under its new path, once the list shows it again; a rename or move of the note
+file itself keeps the row, so focus never leaves it. When the note settles
+outside the current list (moved out of its scope), focus moves to the list
+search, the note stays open and the scope stays unchanged. An open tag field
+stays open with its uncommitted text and focus; the move commits nothing, and
+the tags are written to the note's new path only when the user commits them.
 
 A rename or move made on disk outside Obsidian arrives as a delete of the old
 path and a create at the new one, and is handled as both: the old note is
-removed, its unsaved draft is kept in the recovery block as for a delete, and
-the file at the new path is a different note with the content on disk. Only a
+removed, its draft is kept in the recovery block as for a delete, and the
+file at the new path is a different note with the content on disk. Only a
 real removal of the open note (a delete, a rename or move made on disk outside
 Obsidian, or a move out of the library) may move focus or switch the editor.
 
-Drafts follow their note through a rename or move that Obsidian reports. A
-note whose save failed or conflicted keeps that draft when it is renamed or
-moved while another note is open; returning to it at its new path shows the
-draft, with its conflict if it had one, and never adopts the file silently. An
-external rename or move of a note onto the path of a kept draft is a
-re-creation at that path as above, whether that note was open or not: the
-draft returns as its conflict and the recovery block stops offering it. A note
-that appears at a path another note was renamed or moved away from is its own
-note: it shows and saves its own content and never reads or writes the moved
-note's file.
+Drafts follow their note through a rename or move that Obsidian reports
+within the library, whether the note is open or not and whatever the draft's
+state; returning to the note at its new path shows the draft, with its
+conflict if it had one, and never adopts the file silently. A note that
+appears at a path another note was renamed or moved away from, or passed
+through, is its own note: it shows and saves its own content, never receives
+the moved note's draft, and never reads or writes the moved note's file. A
+draft kept because its note left the library returns to that note, with its
+state, when Obsidian reports the same file renamed or moved back into the
+library; until then it stays in the recovery block.
+
+Kept drafts survive closing the view, a plugin reload and a restart. Drafts
+whose save failed or conflicted and drafts in the recovery block are written
+to the plugin's data shortly after they change; closing the view or unloading
+the plugin also writes every unsaved draft. When the view opens again they
+return in the recovery block as drafts from an earlier session, named by their
+note's last known title; they are not attached to any note, not claimed by
+path and not written to any file. One whose path already holds exactly its
+text is dropped. A failure to write them is reported.
 
 The scratchpad is shared across fragments and persists in
 `_fragments-scratchpad.md` inside the selected library folder. It survives
