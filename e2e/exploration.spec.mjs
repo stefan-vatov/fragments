@@ -1659,3 +1659,37 @@ test("a note at a renamed note's old path shows and saves its own content", asyn
   expect(await readNote(disk(session, "Second.md"))).toMatch(/newcomer body typed$/);
   expect(await readNote(disk(session, "Second moved.md"))).toMatch(/second body$/);
 });
+
+test("renaming the open note onto a kept draft's path returns that draft as a conflict", async ({
+  app,
+  session,
+}) => {
+  const at = (path) => `${libraryRoot}/${path}`;
+  await session.host.evaluate(
+    async ([kept, other]) => {
+      await app.vault.create(kept, '---\ntitle: "Playwright kept"\n---\n\nkept body');
+      await app.vault.create(other, '---\ntitle: "Playwright other"\n---\n\nother body');
+    },
+    [at("Kept.md"), at("Other.md")],
+  );
+  await choose(app, "Playwright kept");
+  await editor(app).press("End");
+  await app.keyboard.type(" keepme");
+  await session.host.evaluate(async (path) => {
+    await app.vault.delete(app.vault.getAbstractFileByPath(path));
+  }, at("Kept.md"));
+  await expect(app.getByText(/unsaved draft of the deleted snippet .* was kept/i)).toBeVisible();
+  await choose(app, "Playwright other");
+  // An external rename onto the kept draft's path re-creates that note: the
+  // draft returns as a conflict instead of the file opening silently.
+  await session.host.evaluate(
+    async ([from, to]) => {
+      await app.fileManager.renameFile(app.vault.getAbstractFileByPath(from), to);
+    },
+    [at("Other.md"), at("Kept.md")],
+  );
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
+  await expect(editor(app)).toHaveValue("kept body keepme");
+  await expect(app.getByText(/unsaved draft of the deleted snippet/i)).toHaveCount(0);
+  expect(await readNote(disk(session, "Kept.md"))).toMatch(/other body$/);
+});

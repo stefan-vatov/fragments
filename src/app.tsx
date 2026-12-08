@@ -612,18 +612,26 @@ function useRecoveries(
 // Returning to a path, or reusing an untitled filename, starts a new buffer.
 // An external rename or move of the open note is the same draft under a new
 // path: its owner follows the note, so the buffer, its pending save and the
-// keystrokes typed meanwhile are kept instead of re-read from the file.
+// keystrokes typed meanwhile are kept instead of re-read from the file. A move
+// onto the path of a kept draft is that note re-created: a new owner returns
+// the kept draft as a conflict (the moved note's own draft is flushed on leave).
 function useDraftOwner(
   library: FragmentLibrary,
   selected: string | null,
   creationRevision: number,
+  failedDrafts: RefObject<FailedDrafts>,
 ): DraftOwner {
   const current = useRef<{ owner: DraftOwner; revision: number } | null>(null);
   const previous = current.current;
   if (previous && previous.revision === creationRevision) {
     const { owner } = previous;
     if (owner.path === selected) return owner;
-    if (owner.path !== null && selected !== null && library.relocation(owner.path) === selected) {
+    if (
+      owner.path !== null &&
+      selected !== null &&
+      library.relocation(owner.path) === selected &&
+      !failedDrafts.current.has(selected)
+    ) {
       owner.path = selected;
       return owner;
     }
@@ -644,7 +652,10 @@ function useQueuedDraftFollows(pendingDraft: RefObject<PendingDraft | null>, own
 }
 
 function useDraft(library: FragmentLibrary, selected: string | null, creationRevision: number) {
-  const owner = useDraftOwner(library, selected, creationRevision);
+  // A draft whose save failed must survive the owner change that follows a
+  // switch; the path plus the file object identify the file it belongs to.
+  const failedDrafts = useRef<FailedDrafts>(new Map());
+  const owner = useDraftOwner(library, selected, creationRevision, failedDrafts);
   const [buffer, setBuffer] = useState<DraftBuffer | null>(null);
   // Failed autosaves belong to the draft that failed: another fragment's
   // first save must not inherit its backoff.
@@ -662,9 +673,6 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // The file's own stamp, not the row's "last edited" time: that time stays on
   // our last body save, so a later external edit would never reach the editor.
   const diskStamp = owner.path ? library.fileStamp(owner.path) : undefined;
-  // A draft whose save failed must survive the owner change that follows a
-  // switch; the path plus the file object identify the file it belongs to.
-  const failedDrafts = useRef<FailedDrafts>(new Map());
   const { recovered, keepDeleted, dropRecovered, dismissRecovered, forgetArrived } = useRecoveries(
     library,
     owner,
