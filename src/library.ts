@@ -9,6 +9,7 @@ import {
 } from "obsidian";
 import { plainPreview } from "./preview";
 import { collectionOf, movedCollection } from "./collection-scope";
+import type { LedgerEvent, Origin } from "./draft-ledger";
 
 export interface Fragment {
   path: string;
@@ -287,6 +288,13 @@ export class FragmentLibrary {
   private readonly listeners = new Set<() => void>();
   private readonly moveListeners = new Set<(from: string, to: string) => void>();
   private readonly renameListeners = new Set<(from: string, to: string) => void>();
+  private readonly ledgerListeners = new Set<(event: LedgerEvent<TFile>) => void>();
+  // Paths Fragments itself is creating, renaming or moving a note to: a vault
+  // event for one is Fragments' own arrival, not a re-creation.
+  private readonly localTargets = new Map<string, number>();
+  // The library folder's new path while a rename of it (or of a folder above
+  // it) is being applied: its notes stay inside the library.
+  private movedRoot: string | null = null;
   // Folder moves inside the library whose notes are still being re-keyed,
   // by vault path, as library-relative [from, to].
   private readonly pendingMoves = new Map<string, [string, string]>();
@@ -332,6 +340,46 @@ export class FragmentLibrary {
   };
 
   /**
+   * Listens for the vault changes that decide which note a draft belongs to,
+   * in the order the vault reported them (see `draft-ledger.ts`).
+   */
+  onLedgerEvent = (listener: (event: LedgerEvent<TFile>) => void): (() => void) => {
+    this.ledgerListeners.add(listener);
+    return () => this.ledgerListeners.delete(listener);
+  };
+
+  private announce(event: LedgerEvent<TFile>): void {
+    for (const listener of this.ledgerListeners) listener(event);
+  }
+
+  private origin(path: string): Origin {
+    return this.localTargets.has(path) ? "local" : "external";
+  }
+
+  // Marks `path` as Fragments' own destination while `operation` runs.
+  private async arriving<A>(path: string, operation: () => Promise<A>): Promise<A> {
+    this.localTargets.set(path, (this.localTargets.get(path) ?? 0) + 1);
+    return operation().finally(() => {
+      const count = (this.localTargets.get(path) ?? 1) - 1;
+      if (count > 0) this.localTargets.set(path, count);
+      else this.localTargets.delete(path);
+    });
+  }
+
+  // Whether a note at `path` belongs to the library, counting a library
+  // folder whose rename is still being applied.
+  private insideAfterMoves(path: string): boolean {
+    if (this.contains(path)) return true;
+    const root = this.movedRoot;
+    return (
+      root !== null &&
+      path.startsWith(`${root}/`) &&
+      path.endsWith(".md") &&
+      path.toLowerCase() !== `${root}/${SCRATCHPAD_NAME}`.toLowerCase()
+    );
+  }
+
+  /**
    * A vault folder was renamed or moved; its notes follow in later events. Only
    * a collection that stays inside the library is tracked: renaming the library
    * folder itself keeps every collection name, and a collection moved out of
@@ -339,6 +387,14 @@ export class FragmentLibrary {
    */
   folderMoved = (from: string, to: string): void => {
     const root = this.folder();
+    const rootMoved = root === from || root.startsWith(`${from}/`);
+    if (rootMoved) this.movedRoot = `${to}${root.slice(from.length)}`;
+    this.announce({
+      _tag: "FolderRenamed",
+      from,
+      to,
+      inside: rootMoved || to === root || to.startsWith(`${root}/`),
+    });
     Option.match(Option.all([collectionOf(root, from), collectionOf(root, to)]), {
       onNone: () => undefined,
       onSome: (move) => {
@@ -425,13 +481,35 @@ export class FragmentLibrary {
    * the writes still queued follow the note, so the open draft's next save is
    * not mistaken for a conflict with its own earlier save.
    */
-  renamed = (from: string, to: string): void => {
+  renamed = (file: TFile, from: string): void => {
+    const to = file.path;
     const written = this.written.get(from);
     const queued = this.pending.get(from);
-    this.remove(from);
+    const entry = this.fragments.get(from);
+    const body = this.bodyIndex.get(from);
+    const stamp = this.bodyStamps.get(from);
+    this.evict(from);
     this.relocate(from, to);
     if (written) this.written.set(to, written);
+    // The note keeps its row through the rename: it is re-keyed in the same
+    // tick, so the list never shows it gone.
+    if (entry && this.contains(to)) {
+      this.fragments.set(to, { ...entry, path: to });
+      if (body !== undefined) this.bodyIndex.set(to, body);
+      if (stamp !== undefined) this.bodyStamps.set(to, stamp);
+      this.updateMetadata(file);
+      void this.indexBody(file);
+    } else if (this.contains(to)) void this.refresh(file);
+    this.announce({
+      _tag: "Renamed",
+      file,
+      from,
+      to,
+      inside: this.insideAfterMoves(to),
+      origin: this.origin(to),
+    });
     for (const listener of this.renameListeners) listener(from, to);
+    this.emit();
     if (!queued || this.pending.has(to)) return;
     this.pending.set(to, queued);
     void queued
@@ -474,6 +552,7 @@ export class FragmentLibrary {
     // (an external folder rename) hands their new locations back in.
     this.relocations.clear();
     for (const [from, to] of carry ?? []) this.relocations.set(from, to);
+    this.movedRoot = null;
     // A saved setting may predate this canonicalisation (or the folder may
     // have been renamed with different case). Adopt the vault's casing when an
     // existing folder matches, so the library never silently empties.
@@ -518,7 +597,17 @@ export class FragmentLibrary {
       return;
     }
     this.occupied(file.path);
-    if (!this.contains(file.path)) return;
+    if (!this.contains(file.path)) {
+      this.announce({
+        _tag: "Arrived",
+        file,
+        path: file.path,
+        inside: this.insideAfterMoves(file.path),
+        origin: this.origin(file.path),
+        title: file.basename,
+      });
+      return;
+    }
     // A refresh means the file changed (create/modify/rename); the mtime check
     // in indexBody is only a reload optimisation, not a change signal.
     this.bodyStamps.delete(file.path);
@@ -526,11 +615,31 @@ export class FragmentLibrary {
     this.failedIndex.delete(file.path);
     this.retryCounts.delete(file.path);
     this.updateMetadata(file);
+    this.announce({
+      _tag: "Arrived",
+      file,
+      path: file.path,
+      inside: true,
+      origin: this.origin(file.path),
+      title: this.fragments.get(file.path)?.title ?? file.basename,
+    });
     await this.indexBody(file);
     this.emit();
   }
 
+  /** A file or folder was deleted: its notes leave the index, and their drafts are kept. */
   remove(path: string): void {
+    const changed = this.evict(path);
+    this.announce({ _tag: "Deleted", path });
+    if (changed) this.emit();
+  }
+
+  /** A moved folder's old path leaves the index; its notes are re-read under the new one. */
+  forgetMoved(path: string): void {
+    if (this.evict(path)) this.emit();
+  }
+
+  private evict(path: string): boolean {
     // Obsidian emits one event for a renamed or deleted folder, not one per
     // descendant file, so evict every indexed path at or below it.
     this.collectionsCache = null;
@@ -554,7 +663,7 @@ export class FragmentLibrary {
       if (from === path || from.startsWith(`${path}/`) || to === path || to.startsWith(`${path}/`))
         this.relocations.delete(from);
     }
-    if (changed) this.emit();
+    return changed;
   }
 
   async read(path: string): Promise<string> {
@@ -613,13 +722,15 @@ export class FragmentLibrary {
     await this.ensureFolder(folder);
     const path = named?.path ?? this.untitledPath(folder);
     const shown = named?.title ?? path.split("/").pop()?.slice(0, -3);
-    const file = await run(() =>
-      this.app.vault.create(
-        path,
-        `---\ntitle: ${JSON.stringify(shown)}\ntags: []\nstarred: false\nlanguage: plaintext\n---\n\n`,
-      ),
-    );
-    await this.refresh(file);
+    await this.arriving(path, async () => {
+      const file = await run(() =>
+        this.app.vault.create(
+          path,
+          `---\ntitle: ${JSON.stringify(shown)}\ntags: []\nstarred: false\nlanguage: plaintext\n---\n\n`,
+        ),
+      );
+      await this.refresh(file);
+    });
     return path;
   }
 
@@ -739,12 +850,14 @@ export class FragmentLibrary {
     const next = this.availablePath(parent, safe, file);
     await toPromise(renameDestination(next, this.scratchpadPath()));
     if (next !== path) {
-      await run(() => this.app.fileManager.renameFile(file, next));
-      // The file has moved, so re-index it before touching the frontmatter: a
-      // rejected frontmatter write must not leave a ghost entry for the old path
-      // while the renamed file stays invisible.
-      this.remove(path);
-      await this.refresh(file);
+      await this.arriving(next, async () => {
+        await run(() => this.app.fileManager.renameFile(file, next));
+        // The file has moved, so re-index it before touching the frontmatter: a
+        // rejected frontmatter write must not leave a ghost entry for the old
+        // path while the renamed file stays invisible.
+        this.evict(path);
+        await this.refresh(file);
+      });
     }
     const titleResult = await Effect.runPromise(
       Effect.result(
@@ -801,9 +914,11 @@ export class FragmentLibrary {
     const next = this.availablePath(folder, base, file);
     await toPromise(moveDestination(next, this.scratchpadPath()));
     if (next === path) return { path, title: current };
-    await run(() => this.app.fileManager.renameFile(file, next));
-    this.remove(path);
-    await this.refresh(file);
+    await this.arriving(next, async () => {
+      await run(() => this.app.fileManager.renameFile(file, next));
+      this.evict(path);
+      await this.refresh(file);
+    });
     if (unique !== current) {
       const titleResult = await Effect.runPromise(
         Effect.result(
@@ -897,6 +1012,7 @@ export class FragmentLibrary {
     if (existing === this.settings.folder) return;
     this.settings.folder = existing;
     await this.load();
+    this.announce({ _tag: "Rescoped", inside: (path) => this.contains(path) });
   }
 
   private existingFolder(folder: string): string | undefined {

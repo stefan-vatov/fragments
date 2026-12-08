@@ -103,7 +103,7 @@ export default class FragmentsPlugin extends Plugin {
         if (file instanceof TFile) {
           // The open draft still writes to the old path: point it at the new
           // file and persist before the list rebuild moves the selection away.
-          this.library.renamed(oldPath, file.path);
+          this.library.renamed(file, oldPath);
           void this.flushDrafts()
             .catch(() => undefined)
             .then(() => this.library.refresh(file));
@@ -175,7 +175,7 @@ export default class FragmentsPlugin extends Plugin {
   // Evict the whole old subtree and rebuild under the new path once every
   // moved note is reachable there.
   private applyFolderRename(path: string, oldPath: string, moved: Moves): void {
-    this.library.remove(oldPath);
+    this.library.forgetMoved(oldPath);
     // Pending drafts addressed to the old paths must land on the moved
     // files; record the moves before the reload clears them, then carry
     // them through load() so the selection follows too.
