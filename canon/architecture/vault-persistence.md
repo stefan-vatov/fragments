@@ -72,7 +72,11 @@ chose.
 
 A fragment save whose note changed on disk after the draft's baseline was
 read is a conflict: the write is refused and the file keeps the external
-version. The editor keeps the local draft visible and states the conflict in
+version. The change is detected in the file content Obsidian reads for the
+write. Obsidian does not lock the file between that read and its own write,
+so an external write that lands in between (a window under a millisecond) is
+not detected and is overwritten; the same limit applies to scratchpad saves.
+The editor keeps the local draft visible and states the conflict in
 place, without timing out, until the user chooses. While the conflict stands,
 automatic saves stop, the save control does not offer a write, and operations
 that must persist the draft first (rename, move, trash) are refused instead of
