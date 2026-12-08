@@ -1185,6 +1185,7 @@ function VirtualList({
   enter,
   resetKey,
   indexing,
+  rowKey,
 }: {
   items: Fragment[];
   /** The search the rows mark their matches for. */
@@ -1198,6 +1199,8 @@ function VirtualList({
   enter: (path: string) => void;
   resetKey: string;
   indexing: (path: string) => boolean;
+  /** A row's key: it follows the note's file, not its path. */
+  rowKey: (path: string) => string;
 }) {
   const labelId = useLabelId();
   const viewport = useRef<HTMLDivElement>(null);
@@ -1380,7 +1383,7 @@ function VirtualList({
           if (!item) return null;
           return (
             <ResultRow
-              key={item.path}
+              key={rowKey(item.path)}
               item={item}
               query={query}
               position={position}
@@ -3269,6 +3272,7 @@ function ListPane() {
             enter={enter}
             resetKey={listIdentity}
             indexing={library.indexing}
+            rowKey={library.rowKey}
           />
         ) : (
           <ListEmpty focusSearch={() => searchInput.current?.focus()} />

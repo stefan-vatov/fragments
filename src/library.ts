@@ -454,6 +454,24 @@ export class FragmentLibrary {
     return file instanceof TFile ? file.stat.mtime : undefined;
   };
   /** The note file at `path`, if one exists there now. */
+  private readonly rowKeys = new WeakMap<TFile, string>();
+  private rowCount = 0;
+  /**
+   * A key that stays with the note's file through a rename or move, so the
+   * list keeps the row (and its focus) instead of building a new one.
+   */
+  rowKey = (path: string): string =>
+    Option.match(this.noteFile(path), {
+      onNone: () => `path:${path}`,
+      onSome: (file) => {
+        const known = this.rowKeys.get(file);
+        if (known !== undefined) return known;
+        this.rowCount += 1;
+        const key = `file:${this.rowCount}`;
+        this.rowKeys.set(file, key);
+        return key;
+      },
+    });
   noteFile = (path: string): Option.Option<TFile> => {
     const file = this.app.vault.getAbstractFileByPath(path);
     return file instanceof TFile ? Option.some(file) : Option.none();
