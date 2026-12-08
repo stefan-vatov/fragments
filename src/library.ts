@@ -549,6 +549,8 @@ export class FragmentLibrary {
     }
     for (const file of files) this.updateMetadata(file);
     this.emit();
+    // Notes the folder no longer holds leave the library, drafts and all.
+    this.announce({ _tag: "Rescoped", inside: (path) => this.contains(path) });
     const batchSize = 16;
     for (
       let offset = 0;
@@ -1015,7 +1017,6 @@ export class FragmentLibrary {
     if (existing === this.settings.folder) return;
     this.settings.folder = existing;
     await this.load();
-    this.announce({ _tag: "Rescoped", inside: (path) => this.contains(path) });
   }
 
   private existingFolder(folder: string): string | undefined {
