@@ -82,4 +82,8 @@ if (typeof Element !== "undefined") {
   helpers.createDiv ??= function createDiv(this: Element, options?: CreateOptions): HTMLElement {
     return createEl.call(this, "div", options);
   };
+  // A jsdom element never moves to another window.
+  helpers.onWindowMigrated ??= function onWindowMigrated(): () => void {
+    return () => undefined;
+  };
 }

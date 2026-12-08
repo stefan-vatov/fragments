@@ -8,8 +8,33 @@ export class App {}
 
 export class Component {
   unloaded = false;
+  private readonly cleanups: Array<() => void> = [];
+  private readonly children = new Set<Component>();
+  register(cleanup: () => void): void {
+    this.cleanups.push(cleanup);
+  }
+  registerDomEvent(
+    target: EventTarget,
+    type: string,
+    listener: (event: Event) => void,
+    options?: boolean | AddEventListenerOptions,
+  ): void {
+    target.addEventListener(type, listener, options);
+    this.register(() => target.removeEventListener(type, listener, options));
+  }
+  addChild<T extends Component>(child: T): T {
+    this.children.add(child);
+    return child;
+  }
+  removeChild<T extends Component>(child: T): T {
+    if (this.children.delete(child)) child.unload();
+    return child;
+  }
   unload(): void {
     this.unloaded = true;
+    for (const child of this.children) child.unload();
+    this.children.clear();
+    for (const cleanup of this.cleanups.splice(0)) cleanup();
   }
 }
 
@@ -126,8 +151,10 @@ export class Plugin {
   async saveData(_data: unknown): Promise<void> {}
 }
 
-export class ItemView {
+export class ItemView extends Component {
   readonly containerEl: HTMLElement = document.body;
   readonly contentEl: HTMLElement = document.createElement("div");
-  constructor(readonly leaf: unknown) {}
+  constructor(readonly leaf: unknown) {
+    super();
+  }
 }

@@ -2020,3 +2020,33 @@ test("a conflicted draft keeps its note when renamed onto a kept draft's path, a
   await expect(editor(app)).toHaveValue("EXTERNAL");
   await dismissRecovered(app);
 });
+
+test("undo past the start of the note's text stays in the text and never reopens an old search", async ({
+  app,
+}) => {
+  // Chromium keeps one undo history per window: earlier typing in the list
+  // search sits below the note's edits in that history.
+  await search(app).click();
+  await app.keyboard.type("Playwright zzz", { delay: 10 });
+  await expect(row(app, "Playwright desk")).toHaveCount(0);
+  await app.keyboard.press("ControlOrMeta+a");
+  await app.keyboard.press("Backspace");
+  await expect(search(app)).toHaveValue("");
+  await row(app, "Playwright desk").click();
+  await app.getByRole("button", { name: /^Edit snippet/ }).click();
+  await expect(editor(app)).toBeEditable();
+  const body = await editor(app).inputValue();
+  await editor(app).click();
+  await app.keyboard.press("ControlOrMeta+End");
+  await app.keyboard.type(" undo one", { delay: 10 });
+  await expect(editor(app)).toHaveValue(`${body} undo one`);
+  for (let index = 0; index < 12; index++) await app.keyboard.press("ControlOrMeta+z");
+  await expect(editor(app)).toBeFocused();
+  await expect(editor(app)).toHaveValue(body);
+  await expect(search(app)).toHaveValue("");
+  for (let index = 0; index < 12; index++) await app.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(editor(app)).toBeFocused();
+  await expect(search(app)).toHaveValue("");
+  await expect(title(app)).toHaveValue("Playwright desk");
+  await expect(editor(app)).toHaveValue(`${body} undo one`);
+});

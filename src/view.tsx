@@ -1,6 +1,7 @@
-import { ItemView, type WorkspaceLeaf } from "obsidian";
+import { Component, ItemView, type WorkspaceLeaf } from "obsidian";
 import { createRoot, type Root } from "react-dom/client";
 import { AppShell, type ShellHandle } from "./app";
+import { strayHistoryEdit } from "./dom";
 import { ErrorBoundary } from "./error-boundary";
 import { LedgerStore } from "./ledger-store";
 import type FragmentsPlugin from "./main";
@@ -93,6 +94,8 @@ export class FragmentsView extends ItemView {
   }
 
   private store: LedgerStore | undefined;
+  private historyGuard: Component | undefined;
+  private stopFollowingWindow: (() => void) | undefined;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -198,13 +201,45 @@ export class FragmentsView extends ItemView {
     );
   }
 
+  // Undo past the start of the focused field must not edit another field of
+  // the same window (see `strayHistoryEdit`). The guard listens on the window
+  // the view lives in, follows the view to another window, and is removed with
+  // the view; it acts only on undo that touches Fragments.
+  private guardHistory(doc: Document): void {
+    this.releaseHistory();
+    const guard = new Component();
+    guard.registerDomEvent(
+      doc,
+      "beforeinput",
+      (event) => {
+        if (strayHistoryEdit(event.inputType, event.target, doc.activeElement, this.contentEl))
+          event.preventDefault();
+      },
+      { capture: true },
+    );
+    this.historyGuard = this.addChild(guard);
+  }
+
+  private releaseHistory(): void {
+    if (this.historyGuard) this.removeChild(this.historyGuard);
+    this.historyGuard = undefined;
+  }
+
   async onOpen(): Promise<void> {
     this.contentEl.empty();
     this.contentEl.addClass("fragments-host");
+    this.guardHistory(this.containerEl.ownerDocument);
+    this.stopFollowingWindow?.();
+    this.stopFollowingWindow = this.containerEl.onWindowMigrated((win) =>
+      this.guardHistory(win.document),
+    );
     this.mount();
   }
 
   async onClose(): Promise<void> {
+    this.stopFollowingWindow?.();
+    this.stopFollowingWindow = undefined;
+    this.releaseHistory();
     this.root?.unmount();
     this.root = undefined;
     this.install(null);
