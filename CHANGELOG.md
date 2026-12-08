@@ -1,3 +1,9 @@
+## [1.10.5](https://github.com/stefan-vatov/fragments/compare/1.10.4...1.10.5) (2026-12-08)
+
+### Bug Fixes
+
+- **view:** move focus to the list search when the open note leaves the list ([e97325d](https://github.com/stefan-vatov/fragments/commit/e97325d3d9f0d0e6d4a1579786c3faea7c1fc597))
+
 ## [1.10.4](https://github.com/stefan-vatov/fragments/compare/1.10.3...1.10.4) (2026-12-08)
 
 ### Bug Fixes
