@@ -633,6 +633,16 @@ function useDraftOwner(
   return owner;
 }
 
+// A draft queued before its note moved is written to the new path: the old
+// one may hold a different note by the time the write runs.
+function useQueuedDraftFollows(pendingDraft: RefObject<PendingDraft | null>, owner: DraftOwner) {
+  useEffect(() => {
+    const queued = pendingDraft.current;
+    if (queued?.owner === owner && owner.path !== null && queued.path !== owner.path)
+      queued.path = owner.path;
+  });
+}
+
 function useDraft(library: FragmentLibrary, selected: string | null, creationRevision: number) {
   const owner = useDraftOwner(library, selected, creationRevision);
   const [buffer, setBuffer] = useState<DraftBuffer | null>(null);
@@ -647,6 +657,7 @@ function useDraft(library: FragmentLibrary, selected: string | null, creationRev
   // Counts explicit saves that landed; the footer confirms each one.
   const [savedTick, setSavedTick] = useState(0);
   const pendingDraft = useRef<PendingDraft | null>(null);
+  useQueuedDraftFollows(pendingDraft, owner);
   const revision = useSyncExternalStore(library.subscribe, library.snapshot);
   // The file's own stamp, not the row's "last edited" time: that time stays on
   // our last body save, so a later external edit would never reach the editor.

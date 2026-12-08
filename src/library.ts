@@ -411,6 +411,7 @@ export class FragmentLibrary {
       this.relocations.delete(from);
       return;
     }
+    this.occupied(to);
     for (const [key, value] of this.relocations) {
       if (value === from) this.relocations.set(key, to);
     }
@@ -438,6 +439,11 @@ export class FragmentLibrary {
       });
   };
   relocation = (path: string): string | undefined => this.relocations.get(path);
+  // A file now exists at `path`: it is no longer a moved note's old path, so a
+  // redirect from it would read and write another note's file.
+  private occupied(path: string): void {
+    this.relocations.delete(path);
+  }
   contains = (path: string): boolean => {
     const folder = this.folder();
     return (
@@ -504,6 +510,7 @@ export class FragmentLibrary {
       this.scratchpadChanged();
       return;
     }
+    this.occupied(file.path);
     if (!this.contains(file.path)) return;
     // A refresh means the file changed (create/modify/rename); the mtime check
     // in indexBody is only a reload optimisation, not a change signal.

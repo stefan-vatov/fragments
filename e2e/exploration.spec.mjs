@@ -1611,3 +1611,51 @@ test("renaming the open note or a folder above it keeps the note open and focus 
   }
   await expect(app.getByRole("button", { name: "Load file version", exact: true })).toHaveCount(0);
 });
+
+test("a note at a renamed note's old path shows and saves its own content", async ({
+  app,
+  session,
+}) => {
+  const at = (path) => `${libraryRoot}/${path}`;
+  await session.host.evaluate(
+    async ([a, b]) => {
+      await app.vault.create(a, '---\ntitle: "Playwright first"\n---\n\nfirst body');
+      await app.vault.create(b, '---\ntitle: "Playwright second"\n---\n\nsecond body');
+    },
+    [at("First.md"), at("Second.md")],
+  );
+  await choose(app, "Playwright first");
+  const rename = (from, to) =>
+    session.host.evaluate(
+      async ([from, to]) => {
+        await app.fileManager.renameFile(app.vault.getAbstractFileByPath(from), to);
+      },
+      [at(from), at(to)],
+    );
+  await rename("First.md", "First moved.md");
+  await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute(
+    "title",
+    at("First moved.md"),
+  );
+  // A note created at the old path is its own note, not a way into the moved one.
+  await session.host.evaluate(async (path) => {
+    await app.vault.create(path, '---\ntitle: "Playwright newcomer"\n---\n\nnewcomer body');
+  }, at("First.md"));
+  await choose(app, "Playwright newcomer");
+  await expect(editor(app)).toHaveValue("newcomer body");
+  await editor(app).press("End");
+  await app.keyboard.type(" typed");
+  await expect.poll(() => readNote(disk(session, "First.md"))).toMatch(/newcomer body typed$/);
+  // So is a note renamed onto a path that another note left.
+  await rename("Second.md", "Second moved.md");
+  await rename("First.md", "Second.md");
+  await choose(app, "Playwright newcomer");
+  await expect(editor(app)).toHaveValue("newcomer body typed");
+  await choose(app, "Playwright first");
+  await expect(editor(app)).toHaveValue("first body");
+  await editor(app).press("End");
+  await app.keyboard.type(" kept");
+  await expect.poll(() => readNote(disk(session, "First moved.md"))).toMatch(/first body kept$/);
+  expect(await readNote(disk(session, "Second.md"))).toMatch(/newcomer body typed$/);
+  expect(await readNote(disk(session, "Second moved.md"))).toMatch(/second body$/);
+});
