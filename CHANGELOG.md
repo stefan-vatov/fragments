@@ -1,3 +1,10 @@
+## [1.10.7](https://github.com/stefan-vatov/fragments/compare/1.10.6...1.10.7) (2026-12-08)
+
+### Bug Fixes
+
+- **library:** claim kept drafts as soon as the library reloads ([c69277c](https://github.com/stefan-vatov/fragments/commit/c69277cd233c982a9d33c09acc7ff20a63fa3a4a))
+- **view:** keep undo and redo inside the focused fragments field ([340b4e2](https://github.com/stefan-vatov/fragments/commit/340b4e250fd8a5c61439e0afdb73b289f0a4760b))
+
 ## [1.10.6](https://github.com/stefan-vatov/fragments/compare/1.10.5...1.10.6) (2026-12-08)
 
 ### Bug Fixes
