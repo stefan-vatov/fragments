@@ -287,7 +287,6 @@ export class FragmentLibrary {
   private readonly bodyStamps = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private readonly moveListeners = new Set<(from: string, to: string) => void>();
-  private readonly renameListeners = new Set<(from: string, to: string) => void>();
   private readonly ledgerListeners = new Set<(event: LedgerEvent<TFile>) => void>();
   // Paths Fragments itself is creating, renaming or moving a note to: a vault
   // event for one is Fragments' own arrival, not a re-creation.
@@ -301,10 +300,12 @@ export class FragmentLibrary {
   private revision = 0;
   private generation = 0;
   private readonly pending = new Map<string, Promise<void>>();
-  // The body last written per path, tagged with the draft that wrote it. A
-  // second window's snapshot shares this library instance, so the body alone
-  // cannot distinguish our own queued write from a newer save elsewhere.
-  private readonly written = new Map<string, { body: string; owner?: DraftIdentity }>();
+  // The body last written per note file, tagged with the draft that wrote it.
+  // A second window's snapshot shares this library instance, so the body alone
+  // cannot distinguish our own queued write from a newer save elsewhere. The
+  // file object follows its note through renames; a re-created path is a new
+  // file with no record.
+  private readonly written = new WeakMap<TFile, { body: string; owner?: DraftIdentity }>();
   private collectionsCache: { revision: number; names: string[] } | null = null;
   private folderExistsCache: { revision: number; exists: boolean } | null = null;
   private readonly reads = new Map<string, number>();
@@ -312,7 +313,6 @@ export class FragmentLibrary {
   // file's mtime, which would otherwise make the note look newly edited.
   private readonly edited = new Map<string, number>();
   private readonly reading = new Set<string>();
-  private readonly relocations = new Map<string, string>();
   private readonly retryTimers = new Set<string>();
   private readonly retryCounts = new Map<string, number>();
   // Paths whose body read failed past the retry budget: the row must not claim
@@ -450,7 +450,7 @@ export class FragmentLibrary {
   // The raw file stamp lets callers tell the file a draft was written against
   // from a different file re-created at the same path.
   fileStamp = (path: string): number | undefined => {
-    const file = this.app.vault.getAbstractFileByPath(this.resolvePath(path));
+    const file = this.app.vault.getAbstractFileByPath(path);
     return file instanceof TFile ? file.stat.mtime : undefined;
   };
   /** The note file at `path`, if one exists there now. */
@@ -458,44 +458,18 @@ export class FragmentLibrary {
     const file = this.app.vault.getAbstractFileByPath(path);
     return file instanceof TFile ? Option.some(file) : Option.none();
   };
-  // The file object behind a path. Obsidian keeps it through edits and renames,
-  // so a different object means the path was deleted and re-created; the mtime
-  // cannot tell those apart, because any edit moves it.
-  fileAt = (path: string): TFile | undefined => {
-    const file = this.app.vault.getAbstractFileByPath(this.resolvePath(path));
-    return file instanceof TFile ? file : undefined;
-  };
-  // An external rename moves the file; in-flight drafts and mutations addressed
-  // to the old path must land on the file that now exists. Existing entries are
-  // rewritten so a chain (A->B->C) never leaves A pointing at a missing path.
-  relocate = (from: string, to: string): void => {
-    if (from === to) {
-      this.relocations.delete(from);
-      return;
-    }
-    this.occupied(to);
-    for (const [key, value] of this.relocations) {
-      if (value === from) this.relocations.set(key, to);
-    }
-    this.relocations.set(from, to);
-    for (const [key, value] of this.relocations) if (key === value) this.relocations.delete(key);
-  };
   /**
-   * An external rename moved a note: its old path leaves the index, writes
-   * addressed to it land on the new file, and the record of our last write and
-   * the writes still queued follow the note, so the open draft's next save is
-   * not mistaken for a conflict with its own earlier save.
+   * Obsidian renamed or moved a note: its index entry moves to the new path,
+   * and the writes still queued for it follow, so a read of the new path waits
+   * for them.
    */
   renamed = (file: TFile, from: string): void => {
     const to = file.path;
-    const written = this.written.get(from);
     const queued = this.pending.get(from);
     const entry = this.fragments.get(from);
     const body = this.bodyIndex.get(from);
     const stamp = this.bodyStamps.get(from);
     this.evict(from);
-    this.relocate(from, to);
-    if (written) this.written.set(to, written);
     // The note keeps its row through the rename: it is re-keyed in the same
     // tick, so the list never shows it gone.
     if (entry && this.contains(to)) {
@@ -513,7 +487,6 @@ export class FragmentLibrary {
       inside: this.insideAfterMoves(to),
       origin: this.origin(to),
     });
-    for (const listener of this.renameListeners) listener(from, to);
     this.emit();
     if (!queued || this.pending.has(to)) return;
     this.pending.set(to, queued);
@@ -523,17 +496,6 @@ export class FragmentLibrary {
         if (this.pending.get(to) === queued) this.pending.delete(to);
       });
   };
-  /** Listens for notes renamed or moved through Obsidian, by vault path. */
-  onNoteRenamed = (listener: (from: string, to: string) => void): (() => void) => {
-    this.renameListeners.add(listener);
-    return () => this.renameListeners.delete(listener);
-  };
-  relocation = (path: string): string | undefined => this.relocations.get(path);
-  // A file now exists at `path`: it is no longer a moved note's old path, so a
-  // redirect from it would read and write another note's file.
-  private occupied(path: string): void {
-    this.relocations.delete(path);
-  }
   contains = (path: string): boolean => {
     const folder = this.folder();
     return (
@@ -550,24 +512,14 @@ export class FragmentLibrary {
     this.generation += 1;
   };
 
-  async load(carry?: ReadonlyArray<readonly [string, string]>): Promise<void> {
+  async load(): Promise<void> {
     const generation = ++this.generation;
-    // Paths are rebuilt from scratch; stale moves from a previous folder or
-    // session must not redirect writes. A caller that knows the files moved
-    // (an external folder rename) hands their new locations back in.
-    this.relocations.clear();
-    for (const [from, to] of carry ?? []) this.relocations.set(from, to);
     this.movedRoot = null;
     // A saved setting may predate this canonicalisation (or the folder may
     // have been renamed with different case). Adopt the vault's casing when an
     // existing folder matches, so the library never silently empties.
     this.settings.folder = this.existingFolder(this.folder()) ?? this.folder();
     this.fragments.clear();
-    // A carried note is the same note under a new path: the body this library
-    // last wrote there is still its own, so a queued flush of the same draft
-    // must not read it back as an external edit.
-    const carried = new Set((carry ?? []).flat());
-    for (const key of this.written.keys()) if (!carried.has(key)) this.written.delete(key);
     const files = this.app.vault.getMarkdownFiles().filter((file) => this.contains(file.path));
     // Bodies survive a reload while their file is unchanged: switching folders
     // or renaming an unrelated folder must not re-read the whole corpus.
@@ -601,7 +553,6 @@ export class FragmentLibrary {
       this.scratchpadChanged();
       return;
     }
-    this.occupied(file.path);
     if (!this.contains(file.path)) {
       this.announce({
         _tag: "Arrived",
@@ -654,7 +605,6 @@ export class FragmentLibrary {
       if (key !== path && !key.startsWith(`${path}/`)) continue;
       this.bodyIndex.delete(key);
       this.bodyStamps.delete(key);
-      this.written.delete(key);
       this.failedIndex.delete(key);
       this.retryCounts.delete(key);
       // Keep the counter monotonic instead of deleting it: a read that started
@@ -663,10 +613,6 @@ export class FragmentLibrary {
       // the re-created one.
       this.reads.set(key, (this.reads.get(key) ?? 0) + 1);
       changed = this.fragments.delete(key) || changed;
-    }
-    for (const [from, to] of this.relocations) {
-      if (from === path || from.startsWith(`${path}/`) || to === path || to.startsWith(`${path}/`))
-        this.relocations.delete(from);
     }
     return changed;
   }
@@ -681,7 +627,7 @@ export class FragmentLibrary {
 
   async read(path: string): Promise<string> {
     // Switching back to a note must read after its queued draft saves finish.
-    await this.pending.get(this.resolvePath(path))?.catch(() => undefined);
+    await this.pending.get(path)?.catch(() => undefined);
     const fileResult = this.file(path);
     if (Result.isFailure(fileResult)) return Promise.reject(fileResult.failure);
     const file = fileResult.success;
@@ -810,7 +756,7 @@ export class FragmentLibrary {
           // ourselves as current, so our own write is not reported as an
           // external edit.
           const current = bodyOf(source);
-          const written = this.written.get(file.path);
+          const written = this.written.get(file);
           // Only the draft that wrote this body may treat it as current; a
           // different window's snapshot must see it as an external change.
           const ownWrite =
@@ -841,7 +787,7 @@ export class FragmentLibrary {
           return Result.getOrThrowWith(result, (error) => error);
         }),
       );
-      this.written.set(file.path, { body, owner });
+      this.written.set(file, { body, owner });
       this.edited.set(file.path, Date.now());
       await this.refresh(file);
     });
@@ -1188,20 +1134,6 @@ export class FragmentLibrary {
     });
   }
 
-  // Follow recorded moves to the file that exists now, with a visited set so a
-  // malformed pair can never loop.
-  private resolvePath(path: string): string {
-    let current = path;
-    const seen = new Set<string>();
-    while (!seen.has(current)) {
-      seen.add(current);
-      const next = this.relocations.get(current);
-      if (!next) return current;
-      current = next;
-    }
-    return current;
-  }
-
   private liveFile(file: TFile): Result.Result<TFile, Error> {
     return this.app.vault.getAbstractFileByPath(file.path) === file && this.contains(file.path)
       ? Result.succeed(file)
@@ -1209,7 +1141,7 @@ export class FragmentLibrary {
   }
 
   private file(path: string): Result.Result<TFile, Error> {
-    const file = this.app.vault.getAbstractFileByPath(this.resolvePath(path));
+    const file = this.app.vault.getAbstractFileByPath(path);
     return file instanceof TFile && this.contains(file.path)
       ? Result.succeed(file)
       : Result.fail(new Error("Snippet is no longer available."));
@@ -1228,9 +1160,7 @@ export class FragmentLibrary {
   }
 
   private async queue(path: string, operation: () => Promise<void>): Promise<void> {
-    // A draft addressed to a note's old path writes to the file that exists
-    // now: queue it behind the writes already addressed to that file.
-    const key = this.resolvePath(path);
+    const key = path;
     const previous = this.pending.get(key) ?? Promise.resolve();
     const current = previous.catch(() => undefined).then(operation);
     this.pending.set(key, current);

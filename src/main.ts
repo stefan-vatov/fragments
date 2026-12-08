@@ -101,12 +101,11 @@ export default class FragmentsPlugin extends Plugin {
           .filter((entry) => entry.path === oldPath || entry.path.startsWith(`${oldPath}/`))
           .map((entry) => [entry.path, `${file.path}${entry.path.slice(oldPath.length)}`] as const);
         if (file instanceof TFile) {
-          // The open draft still writes to the old path: point it at the new
-          // file and persist before the list rebuild moves the selection away.
+          // The note keeps its identity (the file object) and its drafts; the
+          // library re-keys it under the new path at once. The open draft is
+          // written straight away, to the note's own file.
           this.library.renamed(file, oldPath);
-          void this.flushDrafts()
-            .catch(() => undefined)
-            .then(() => this.library.refresh(file));
+          void this.flushDrafts().catch(() => undefined);
           this.settleFolderMoves();
           return;
         }
@@ -120,7 +119,7 @@ export default class FragmentsPlugin extends Plugin {
         // note to leave its old path (re-keyed, or deleted mid-move).
         this.folderMoves.push({
           moved,
-          apply: () => this.applyFolderRename(file.path, oldPath, moved),
+          apply: () => this.applyFolderRename(file.path, oldPath),
         });
         this.settleFolderMoves();
       }),
@@ -173,13 +172,10 @@ export default class FragmentsPlugin extends Plugin {
   }
 
   // Evict the whole old subtree and rebuild under the new path once every
-  // moved note is reachable there.
-  private applyFolderRename(path: string, oldPath: string, moved: Moves): void {
+  // moved note is reachable there. Drafts follow their notes' files, so no
+  // write needs redirecting.
+  private applyFolderRename(path: string, oldPath: string): void {
     this.library.forgetMoved(oldPath);
-    // Pending drafts addressed to the old paths must land on the moved
-    // files; record the moves before the reload clears them, then carry
-    // them through load() so the selection follows too.
-    for (const [from, to] of moved) this.library.relocate(from, to);
     const root = this.library.folder();
     if (oldPath === root || root.startsWith(`${oldPath}/`)) {
       this.settings.folder = `${path}${root.slice(oldPath.length)}`;
@@ -192,23 +188,19 @@ export default class FragmentsPlugin extends Plugin {
           saveFailed = true;
           new Notice(`Fragments could not save the new folder: ${errorText(error)}`);
         })
-        .then(() => this.library.load(moved))
+        .then(() => this.library.load())
         .then(() => (saveFailed ? this.saveSettings() : undefined))
         .catch((error: Error) => {
           new Notice(`Fragments could not save the new folder: ${errorText(error)}`);
         });
       return;
     }
-    void this.flushDrafts()
-      .catch(() => undefined)
-      .then(() => {
-        const loaded = this.library.load(moved);
-        // load() publishes the moved notes before it first waits, so a list
-        // scoped to the moved collection follows it in the same render and
-        // keeps its open note.
-        this.library.folderMoveApplied(oldPath);
-        return loaded;
-      });
+    const loaded = this.library.load();
+    // load() publishes the moved notes before it first waits, so a list
+    // scoped to the moved collection follows it in the same render and
+    // keeps its open note.
+    this.library.folderMoveApplied(oldPath);
+    void loaded.then(() => this.flushDrafts()).catch(() => undefined);
   }
 
   activateView(options: { reveal?: boolean } = {}): Promise<WorkspaceLeaf | undefined> {
