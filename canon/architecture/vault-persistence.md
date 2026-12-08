@@ -10,6 +10,7 @@ validation:
   - tests/rename-reject.test.tsx
   - tests/title-case.test.ts
   - tests/tags.test.ts
+  - tests/tag-draft-commit.test.tsx
   - tests/unreadable-tag-note.test.tsx
   - tests/stale-read.test.tsx
   - tests/external-rename-draft.test.tsx
@@ -95,13 +96,36 @@ block or choosing "Load file version" discards every kept draft for that
 note, older ones included; a discarded draft never returns.
 
 A local rename retains the selected file and typed title while metadata writes
-settle. External renames and moves within the configured library, of the open
-note or of a folder above it, retain the open editor and its draft, including
-keys typed while the move lands, even when that note is outside the current
-list filter. They are not removals: keyboard focus stays where it was. Only a
-real removal of the open note (a delete, or a move out of the library) may move
-focus. Neither an intermediate indexing gap nor a late vault event authorizes
-switching the editor to another note.
+settle. A rename or move that Obsidian reports as a rename (one made through
+Obsidian while the vault is open, such as from its file explorer or another
+plugin) within the configured library, of the open note or of a folder above
+it, retains the open editor and its draft, including keys typed while the move
+lands, even when that note is outside the current list filter. It is not a
+removal: keyboard focus stays where it was. Focus in the note's text, title or
+language field stays there. Focus on the note's list row returns to that row,
+under its new path, once the list shows it again. An open tag field stays open
+with its uncommitted text and focus; the move commits nothing, and the tags are
+written to the note's new path only when the user commits them. Neither an
+intermediate indexing gap nor a late vault event authorizes switching the
+editor to another note.
+
+A rename or move made on disk outside Obsidian arrives as a delete of the old
+path and a create at the new one, and is handled as both: the old note is
+removed, its unsaved draft is kept in the recovery block as for a delete, and
+the file at the new path is a different note with the content on disk. Only a
+real removal of the open note (a delete, a rename or move made on disk outside
+Obsidian, or a move out of the library) may move focus or switch the editor.
+
+Drafts follow their note through a rename or move that Obsidian reports. A
+note whose save failed or conflicted keeps that draft when it is renamed or
+moved while another note is open; returning to it at its new path shows the
+draft, with its conflict if it had one, and never adopts the file silently. An
+external rename or move of a note onto the path of a kept draft is a
+re-creation at that path as above, whether that note was open or not: the
+draft returns as its conflict and the recovery block stops offering it. A note
+that appears at a path another note was renamed or moved away from is its own
+note: it shows and saves its own content and never reads or writes the moved
+note's file.
 
 The scratchpad is shared across fragments and persists in
 `_fragments-scratchpad.md` inside the selected library folder. It survives
