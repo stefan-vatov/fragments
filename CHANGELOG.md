@@ -1,3 +1,12 @@
+## [1.10.4](https://github.com/stefan-vatov/fragments/compare/1.10.3...1.10.4) (2026-12-08)
+
+### Bug Fixes
+
+- **library:** drop a moved note's redirect once a file takes its old path ([efea1d3](https://github.com/stefan-vatov/fragments/commit/efea1d3dfc142b892f7c9e229a9bb7bd991ddc00))
+- **view:** carry a failed or conflicted draft through an external rename of its note ([cd72336](https://github.com/stefan-vatov/fragments/commit/cd72336d593a948b749b43df2f37b7e5f26e993f))
+- **view:** keep focus on the open note's row or tag field through an external rename ([a12fbda](https://github.com/stefan-vatov/fragments/commit/a12fbda8e6384776832676285af0f772ed1e1a38))
+- **view:** return a kept draft as a conflict when the open note is renamed onto its path ([9bc2d7c](https://github.com/stefan-vatov/fragments/commit/9bc2d7c16a6e891e31bc454cd4bb524029971319))
+
 ## [1.10.3](https://github.com/stefan-vatov/fragments/compare/1.10.2...1.10.3) (2026-12-07)
 
 ### Bug Fixes
