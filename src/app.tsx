@@ -551,6 +551,22 @@ function useRecoveries(
         );
   }, [library, owner, revision]);
 
+  // A note renamed or moved through Obsidian keeps its failed or conflicted
+  // draft: returning to it under the new path shows the draft and its state.
+  // A path that already holds a kept draft keeps that one.
+  useEffect(
+    () =>
+      library.onNoteRenamed((from, to) => {
+        const failed = failedDrafts.current.get(from);
+        const title = titles.current.get(from);
+        if (title !== undefined) titles.current.set(to, title);
+        if (!failed || failedDrafts.current.has(to)) return;
+        failedDrafts.current.delete(from);
+        failedDrafts.current.set(to, failed);
+      }),
+    [library, failedDrafts],
+  );
+
   // Dismissing discards the draft for good: nothing kept for that note returns.
   const dismissRecovered = useCallback((): void => {
     setRecoveries(([first, ...rest]) => {

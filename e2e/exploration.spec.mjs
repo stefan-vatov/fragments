@@ -1693,3 +1693,39 @@ test("renaming the open note onto a kept draft's path returns that draft as a co
   await expect(app.getByText(/unsaved draft of the deleted snippet/i)).toHaveCount(0);
   expect(await readNote(disk(session, "Kept.md"))).toMatch(/other body$/);
 });
+
+test("a conflicted draft follows its note through an external rename while another note is open", async ({
+  app,
+  session,
+}) => {
+  const at = (path) => `${libraryRoot}/${path}`;
+  await session.host.evaluate(async (path) => {
+    await app.vault.create(path, '---\ntitle: "Playwright away"\n---\n\naway body');
+  }, at("Away.md"));
+  await choose(app, "Playwright away");
+  await editor(app).press("End");
+  await app.keyboard.type(" local");
+  await session.host.evaluate(async (path) => {
+    await app.vault.modify(
+      app.vault.getAbstractFileByPath(path),
+      '---\ntitle: "Playwright away"\n---\n\nEXTERNAL',
+    );
+  }, at("Away.md"));
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
+  await choose(app, "Playwright desk");
+  await session.host.evaluate(
+    async ([from, to]) => {
+      await app.fileManager.renameFile(app.vault.getAbstractFileByPath(from), to);
+    },
+    [at("Away.md"), at("Away moved.md")],
+  );
+  // Returning to the note never adopts the file silently.
+  await choose(app, "Playwright away");
+  await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute(
+    "title",
+    at("Away moved.md"),
+  );
+  await expect(editor(app)).toHaveValue("away body local");
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
+  expect(await readNote(disk(session, "Away moved.md"))).toMatch(/EXTERNAL$/);
+});

@@ -286,6 +286,7 @@ export class FragmentLibrary {
   private readonly bodyStamps = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private readonly moveListeners = new Set<(from: string, to: string) => void>();
+  private readonly renameListeners = new Set<(from: string, to: string) => void>();
   // Folder moves inside the library whose notes are still being re-keyed,
   // by vault path, as library-relative [from, to].
   private readonly pendingMoves = new Map<string, [string, string]>();
@@ -430,6 +431,7 @@ export class FragmentLibrary {
     this.remove(from);
     this.relocate(from, to);
     if (written) this.written.set(to, written);
+    for (const listener of this.renameListeners) listener(from, to);
     if (!queued || this.pending.has(to)) return;
     this.pending.set(to, queued);
     void queued
@@ -437,6 +439,11 @@ export class FragmentLibrary {
       .then(() => {
         if (this.pending.get(to) === queued) this.pending.delete(to);
       });
+  };
+  /** Listens for notes renamed or moved through Obsidian, by vault path. */
+  onNoteRenamed = (listener: (from: string, to: string) => void): (() => void) => {
+    this.renameListeners.add(listener);
+    return () => this.renameListeners.delete(listener);
   };
   relocation = (path: string): string | undefined => this.relocations.get(path);
   // A file now exists at `path`: it is no longer a moved note's old path, so a
