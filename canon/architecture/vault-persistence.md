@@ -108,9 +108,10 @@ Each draft can be copied out or dismissed; a dismissed draft never returns.
 
 A draft kept for a deleted note is claimable by its note's last path until it
 is dismissed or a note arrives at that path. The first note that then appears
-at that path from outside Fragments (an external create, or a rename or move
-that Obsidian reports, of an open or a not-open note) and has no draft of its
-own is that note re-created: the kept draft returns as its conflict as above, whatever state
+at that path from outside Fragments (an external create; a rename or move
+that Obsidian reports, of an open or a not-open note; or a change of the
+library folder that brings a note already at that path into the library) and
+has no draft of its own is that note re-created: the kept draft returns as its conflict as above, whatever state
 the draft was in, is never written over the new file, and the recovery block
 stops offering it at once. A note that Fragments itself creates at that path,
 or renames or moves onto it, is not a re-creation: it opens as it is, without
@@ -152,7 +153,9 @@ through, is its own note: it shows and saves its own content, never receives
 the moved note's draft, and never reads or writes the moved note's file. A
 draft kept because its note left the library returns to that note, with its
 state, when Obsidian reports the same file renamed or moved back into the
-library; until then it stays in the recovery block.
+library, when a change of the library folder brings it back in, or when
+Fragments next sees that same file inside the library through a change to
+it; until then it stays in the recovery block.
 
 Kept drafts survive closing the view, a plugin reload and a restart. Drafts
 whose save failed or conflicted and drafts in the recovery block are written
