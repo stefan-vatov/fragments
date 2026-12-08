@@ -1839,3 +1839,184 @@ test("a conflicted draft follows its note through an external rename while anoth
   await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
   expect(await readNote(disk(session, "Away moved.md"))).toMatch(/EXTERNAL$/);
 });
+
+// Saves wait at the vault until released, so a rename or create lands while one
+// is in flight. The hold is lifted after every test, passed or failed.
+const holdSaves = (session) =>
+  session.host.evaluate(() => {
+    const vault = app.vault;
+    vault.__heldProcess = vault.process;
+    window.__heldSaves = 0;
+    window.__saveGate = new Promise((resolve) => {
+      window.__releaseSaves = resolve;
+    });
+    vault.process = async function (...args) {
+      window.__heldSaves += 1;
+      await window.__saveGate;
+      return vault.__heldProcess.apply(this, args);
+    };
+  });
+const savesHeld = (session) => session.host.evaluate(() => window.__heldSaves ?? 0);
+const releaseSaves = (session) =>
+  session.host.evaluate(() => {
+    window.__releaseSaves?.();
+    const vault = app.vault;
+    if (vault.__heldProcess) vault.process = vault.__heldProcess;
+    delete vault.__heldProcess;
+    delete window.__releaseSaves;
+  });
+
+test.afterEach(async ({ session }) => {
+  await releaseSaves(session);
+});
+
+const create = (session, path, title, body) =>
+  session.host.evaluate(
+    async ([path, text]) => {
+      await app.vault.create(path, text);
+    },
+    [path, `---\ntitle: ${JSON.stringify(title)}\n---\n\n${body}`],
+  );
+const dismissRecovered = async (page) => {
+  const dismiss = page.locator(".fragments-recovered-dismiss");
+  while ((await dismiss.count()) > 0) await dismiss.first().click();
+};
+
+for (const chain of [false, true]) {
+  test(`a note created at ${chain ? "a path the open note passed through" : "the open note's old path"} while its save is in flight stays its own note`, async ({
+    app,
+    session,
+  }) => {
+    const at = (path) => `${libraryRoot}/${path}`;
+    await create(session, at("Typing.md"), "Playwright typing", "typing body");
+    await choose(app, "Playwright typing");
+    await editor(app).press("End");
+    await holdSaves(session);
+    await app.keyboard.type(" X");
+    await expect.poll(() => savesHeld(session)).toBeGreaterThan(0);
+    // Back to back inside Obsidian, as a sync tool would: the open note moves
+    // away (and, in the chain, back), and a new note appears where it was.
+    await session.host.evaluate(
+      async ([a, b, chain, intruder]) => {
+        const move = (from, to) =>
+          app.fileManager.renameFile(app.vault.getAbstractFileByPath(from), to);
+        await move(a, b);
+        if (chain) await move(b, a);
+        await app.vault.create(chain ? b : a, intruder);
+      },
+      [
+        at("Typing.md"),
+        at("Typing moved.md"),
+        chain,
+        '---\ntitle: "Playwright intruder"\n---\n\nintruder body',
+      ],
+    );
+    await app.keyboard.type(" more");
+    await releaseSaves(session);
+    const home = chain ? "Typing.md" : "Typing moved.md";
+    await expect(title(app)).toHaveValue("Playwright typing");
+    await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute("title", at(home));
+    await expect(editor(app)).toHaveValue("typing body X more");
+    await expect(editor(app)).toBeFocused();
+    await expect.poll(() => readNote(disk(session, home))).toMatch(/typing body X more$/);
+    await expect(app.getByRole("button", { name: "Load file version", exact: true })).toHaveCount(
+      0,
+    );
+    const left = chain ? "Typing moved.md" : "Typing.md";
+    expect(await readNote(disk(session, left))).toMatch(/intruder body$/);
+    await choose(app, "Playwright intruder");
+    await expect(editor(app)).toHaveValue("intruder body");
+  });
+}
+
+test("a draft kept when its renamed note is deleted mid-save returns only to a note re-created at its last path", async ({
+  app,
+  session,
+}) => {
+  const at = (path) => `${libraryRoot}/${path}`;
+  await create(session, at("Gone.md"), "Playwright gone", "gone body");
+  await choose(app, "Playwright gone");
+  await editor(app).press("End");
+  await holdSaves(session);
+  await app.keyboard.type(" kept");
+  await expect.poll(() => savesHeld(session)).toBeGreaterThan(0);
+  await session.host.evaluate(
+    async ([a, b]) => {
+      await app.fileManager.renameFile(app.vault.getAbstractFileByPath(a), b);
+      await app.vault.delete(app.vault.getAbstractFileByPath(b));
+    },
+    [at("Gone.md"), at("Gone moved.md")],
+  );
+  await releaseSaves(session);
+  await expect(
+    app.getByText(/unsaved draft of the deleted snippet “Playwright gone” was kept/i),
+  ).toBeVisible();
+  await expect(app.locator(".fragments-recovered-text")).toHaveValue("gone body kept");
+  // The path the note left is not where it was deleted: a note there is its own.
+  await create(session, at("Gone.md"), "Playwright new old", "new old body");
+  await choose(app, "Playwright new old");
+  await expect(editor(app)).toHaveValue("new old body");
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toHaveCount(0);
+  await expect(app.locator(".fragments-recovered-text")).toHaveValue("gone body kept");
+  // A note re-created where it was deleted takes the draft back as a conflict.
+  await create(session, at("Gone moved.md"), "Playwright re-created", "re-created body");
+  await expect(app.locator(".fragments-recovered")).toHaveCount(0);
+  await choose(app, "Playwright re-created");
+  await expect(editor(app)).toHaveValue("gone body kept");
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
+  expect(await readNote(disk(session, "Gone moved.md"))).toMatch(/re-created body$/);
+  expect(await readNote(disk(session, "Gone.md"))).toMatch(/new old body$/);
+  await app.getByRole("button", { name: "Load file version", exact: true }).click();
+  await expect(editor(app)).toHaveValue("re-created body");
+});
+
+test("a conflicted draft keeps its note when renamed onto a kept draft's path, and its old path stays clean", async ({
+  app,
+  session,
+}) => {
+  const at = (path) => `${libraryRoot}/${path}`;
+  await create(session, at("One.md"), "Playwright one", "one body");
+  await create(session, at("Two.md"), "Playwright two", "two body");
+  await choose(app, "Playwright one");
+  await editor(app).press("End");
+  await app.keyboard.type(" d1");
+  await session.host.evaluate(async (path) => {
+    await app.vault.delete(app.vault.getAbstractFileByPath(path));
+  }, at("One.md"));
+  await expect(
+    app.getByText(/unsaved draft of the deleted snippet “Playwright one” was kept/i),
+  ).toBeVisible();
+  await choose(app, "Playwright two");
+  await editor(app).press("End");
+  await app.keyboard.type(" local");
+  await session.host.evaluate(async (path) => {
+    await app.vault.modify(
+      app.vault.getAbstractFileByPath(path),
+      '---\ntitle: "Playwright two"\n---\n\nEXTERNAL',
+    );
+  }, at("Two.md"));
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
+  await choose(app, "Playwright desk");
+  await session.host.evaluate(
+    async ([from, to]) => {
+      await app.fileManager.renameFile(app.vault.getAbstractFileByPath(from), to);
+    },
+    [at("Two.md"), at("One.md")],
+  );
+  // The moved note keeps its own conflicted draft; the kept draft stays offered.
+  await choose(app, "Playwright two");
+  await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute("title", at("One.md"));
+  await expect(editor(app)).toHaveValue("two body local");
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
+  await expect(app.locator(".fragments-recovered-text")).toHaveValue("one body d1");
+  expect(await readNote(disk(session, "One.md"))).toMatch(/EXTERNAL$/);
+  // A note created at the path it left is its own, with no draft.
+  await create(session, at("Two.md"), "Playwright fresh", "fresh body");
+  await choose(app, "Playwright fresh");
+  await expect(editor(app)).toHaveValue("fresh body");
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toHaveCount(0);
+  await choose(app, "Playwright two");
+  await app.getByRole("button", { name: "Load file version", exact: true }).click();
+  await expect(editor(app)).toHaveValue("EXTERNAL");
+  await dismissRecovered(app);
+});
