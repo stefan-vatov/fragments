@@ -2050,3 +2050,39 @@ test("undo past the start of the note's text stays in the text and never reopens
   await expect(title(app)).toHaveValue("Playwright desk");
   await expect(editor(app)).toHaveValue(`${body} undo one`);
 });
+
+test("a kept draft returns at once to a note created at its path while the library pointed elsewhere", async ({
+  app,
+  session,
+}) => {
+  const at = (path) => `${libraryRoot}/${path}`;
+  await create(session, at("Away gone.md"), "Playwright away gone", "away body");
+  await choose(app, "Playwright away gone");
+  await editor(app).press("End");
+  await app.keyboard.type(" kept");
+  await session.host.evaluate(async (path) => {
+    await app.vault.delete(app.vault.getAbstractFileByPath(path));
+  }, at("Away gone.md"));
+  await expect(
+    app.getByText(/unsaved draft of the deleted snippet “Playwright away gone” was kept/i),
+  ).toBeVisible();
+  await session.host.evaluate(async (folder) => {
+    await app.vault.createFolder(folder);
+    await app.plugins.plugins.fragments.library.changeFolder(folder);
+  }, at("Elsewhere"));
+  // A file appears at the kept draft's path, outside the library for now.
+  await create(session, at("Away gone.md"), "Playwright intruder", "intruder body");
+  await expect(app.locator(".fragments-recovered-text")).toHaveValue("away body kept");
+  await session.host.evaluate(async (folder) => {
+    await app.plugins.plugins.fragments.library.changeFolder(folder);
+  }, libraryRoot);
+  // The library holds that note again: it takes the draft at once, before
+  // any change to the file.
+  await expect(app.locator(".fragments-recovered")).toHaveCount(0);
+  await choose(app, "Playwright intruder");
+  await expect(editor(app)).toHaveValue("away body kept");
+  await expect(app.getByRole("button", { name: "Load file version", exact: true })).toBeVisible();
+  expect(await readNote(disk(session, "Away gone.md"))).toMatch(/intruder body$/);
+  await app.getByRole("button", { name: "Load file version", exact: true }).click();
+  await expect(editor(app)).toHaveValue("intruder body");
+});

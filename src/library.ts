@@ -9,7 +9,7 @@ import {
 } from "obsidian";
 import { plainPreview } from "./preview";
 import { collectionOf, movedCollection } from "./collection-scope";
-import type { LedgerEvent, Origin } from "./draft-ledger";
+import { libraryReloaded, type LedgerEvent, type Origin } from "./draft-ledger";
 
 export interface Fragment {
   path: string;
@@ -549,8 +549,16 @@ export class FragmentLibrary {
     }
     for (const file of files) this.updateMetadata(file);
     this.emit();
-    // Notes the folder no longer holds leave the library, drafts and all.
-    this.announce({ _tag: "Rescoped", inside: (path) => this.contains(path) });
+    // Notes the folder no longer holds leave the library, drafts and all; the
+    // notes it holds now arrive, so a kept draft is claimed or reattached at
+    // once instead of on the note's next change.
+    const held = files.map((file) => ({
+      file,
+      path: file.path,
+      title: this.fragments.get(file.path)?.title ?? file.basename,
+      origin: this.origin(file.path),
+    }));
+    for (const event of libraryReloaded((path) => this.contains(path), held)) this.announce(event);
     const batchSize = 16;
     for (
       let offset = 0;

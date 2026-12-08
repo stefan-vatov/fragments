@@ -2,6 +2,7 @@ import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   emptyLedger,
+  libraryReloaded,
   noteOf,
   openNote,
   reduce,
@@ -38,11 +39,16 @@ const Renamed = (
   origin: Origin = "external",
   inside = true,
 ): LedgerEvent<Token> => ({ _tag: "Renamed", file: token, from, to, inside, origin });
-const Arrived = (token: Token, path: string, origin: Origin = "external"): LedgerEvent<Token> => ({
+const Arrived = (
+  token: Token,
+  path: string,
+  origin: Origin = "external",
+  inside = true,
+): LedgerEvent<Token> => ({
   _tag: "Arrived",
   file: token,
   path,
-  inside: true,
+  inside,
   origin,
   title: path,
 });
@@ -343,6 +349,50 @@ describe("draft ledger: renames, creates and deletes (phase 15 findings)", () =>
     expect(Option.getOrUndefined(Option.map(ledger.open, (open) => open.path))).toBe("L/t/a.md");
   });
 
+  it("a library reload claims a kept draft for a note created at its path while the folder pointed elsewhere", () => {
+    const x = file(1);
+    const intruder = file(2);
+    const inL = (path: string) => path.startsWith("L/");
+    let ledger = typed(emptyLedger(), "L/x.md", x, " kr", "ex body\n");
+    ledger = reduce(ledger, Deleted("L/x.md"));
+    expect(ledger.recovery).toMatchObject([{ path: "L/x.md", claimable: true }]);
+    // The folder points elsewhere; a file is created at the kept path, outside it.
+    ledger = apply(
+      libraryReloaded((path) => path.startsWith("M/"), []),
+      ledger,
+    );
+    ledger = reduce(ledger, Arrived(intruder, "L/x.md", "external", false));
+    expect(ledger.recovery).toMatchObject([{ path: "L/x.md", claimable: true }]);
+    // Back to the folder: the note at that path claims the draft at once.
+    ledger = apply(
+      libraryReloaded(inL, [{ file: intruder, path: "L/x.md", title: "x", origin: "external" }]),
+      ledger,
+    );
+    expect(ledger.recovery).toEqual([]);
+    expect(draftOf(ledger, intruder)).toMatchObject({ text: "ex body\n kr", status: "conflicted" });
+    // A later change of that note claims nothing more.
+    expect(reduce(ledger, Arrived(intruder, "L/x.md"))).toBe(ledger);
+  });
+
+  it("a library reload returns a moved-out draft to its note when the folder holds it again", () => {
+    const a = file(1);
+    let ledger = typed(emptyLedger(), "L/a.md", a, " a");
+    ledger = apply(
+      libraryReloaded((path) => path.startsWith("M/"), []),
+      ledger,
+    );
+    expect(ledger.recovery).toMatchObject([{ reason: "moved-out", text: " a" }]);
+    ledger = apply(
+      libraryReloaded(
+        (path) => path.startsWith("L/"),
+        [{ file: a, path: "L/a.md", title: "a", origin: "external" }],
+      ),
+      ledger,
+    );
+    expect(ledger.recovery).toEqual([]);
+    expect(draftOf(ledger, a)).toMatchObject({ text: " a", status: "unsaved" });
+  });
+
   it("names a recovered draft by its note's last title, and dismisses one draft", () => {
     const a = file(1);
     let ledger = typed(emptyLedger(), "L/a.md", a, " x");
@@ -396,11 +446,13 @@ interface World {
   ledger: Ledger<Token>;
   next: number;
   chars: number;
+  /** The library folder: `L/`, or `M/` while it points elsewhere. */
+  root: string;
 }
 
 const INSIDE = ["L/a.md", "L/b.md", "L/s/c.md", "L/t/c.md"];
 const OUTSIDE = ["O/x.md"];
-const insideLibrary = (path: string): boolean => path.startsWith("L/");
+const insideLibrary = (world: World, path: string): boolean => path.startsWith(world.root);
 
 type Action = { readonly name: string; readonly run: (world: World) => LedgerEvent<Token>[] };
 
@@ -412,7 +464,7 @@ const actions = (world: World): Action[] => {
   const live = [...world.files];
   const free = [...INSIDE, ...OUTSIDE].filter((path) => fileAt(world, path) === undefined);
   for (const [token, path] of live) {
-    if (insideLibrary(path))
+    if (insideLibrary(world, path))
       result.push({ name: `open ${path}`, run: () => [Open(path, token, path)] });
     result.push({
       name: `delete ${path}`,
@@ -428,19 +480,23 @@ const actions = (world: World): Action[] => {
           name: `rename ${path} ${to} ${origin}`,
           run: (w) => {
             w.files.set(token, to);
-            return [Renamed(token, path, to, origin, insideLibrary(to))];
+            return [Renamed(token, path, to, origin, insideLibrary(w, to))];
           },
         });
   }
-  for (const path of free.filter(insideLibrary))
-    for (const origin of ["external", "local"] as const)
+  // Fragments creates only inside the library; a file appears at a library
+  // path from outside while the folder points elsewhere.
+  for (const path of free.filter((candidate) => INSIDE.includes(candidate)))
+    for (const origin of insideLibrary(world, path)
+      ? (["external", "local"] as const)
+      : (["external"] as const))
       result.push({
         name: `create ${path} ${origin}`,
         run: (w) => {
           const token = file(w.next++);
           w.files.set(token, path);
           w.disk.set(token, "");
-          return [Arrived(token, path, origin)];
+          return [Arrived(token, path, origin, insideLibrary(w, path))];
         },
       });
   if (fileAt(world, "L/t/c.md") === undefined && fileAt(world, "L/s/c.md") !== undefined)
@@ -451,12 +507,24 @@ const actions = (world: World): Action[] => {
         if (token === undefined) return [];
         w.files.set(token, "L/t/c.md");
         // Obsidian announces the folder, then each file under it.
+        const inside = insideLibrary(w, "L/t/c.md");
         return [
-          { _tag: "FolderRenamed", from: "L/s", to: "L/t", inside: true },
-          Renamed(token, "L/s/c.md", "L/t/c.md"),
+          { _tag: "FolderRenamed", from: "L/s", to: "L/t", inside },
+          Renamed(token, "L/s/c.md", "L/t/c.md", "external", inside),
         ];
       },
     });
+  // The library folder setting changes, and the library reloads.
+  result.push({
+    name: world.root === "L/" ? "library away" : "library back",
+    run: (w) => {
+      w.root = w.root === "L/" ? "M/" : "L/";
+      const held = [...w.files]
+        .filter(([, path]) => insideLibrary(w, path))
+        .map(([token, path]) => ({ file: token, path, title: path, origin: "external" as const }));
+      return libraryReloaded((path) => insideLibrary(w, path), held);
+    },
+  });
   result.push({
     name: "open unbound",
     run: () => [{ _tag: "Open", path: "L/a.md", file: Option.none(), title: "a" }],
@@ -556,6 +624,7 @@ const newWorld = (): World => {
     ledger: emptyLedger(),
     next: 3,
     chars: 0,
+    root: "L/",
   };
 };
 
@@ -607,9 +676,9 @@ const step = (world: World, action: Action): void => {
     check(world, before, event);
   }
   // Once the vault has announced every change, a kept draft that a note could
-  // still claim sits on a path that no file holds.
+  // still claim sits on a path that no file in the library holds.
   for (const entry of world.ledger.recovery.filter((item) => item.claimable))
-    expect(fileAt(world, entry.path)).toBeUndefined();
+    if (insideLibrary(world, entry.path)) expect(fileAt(world, entry.path)).toBeUndefined();
 };
 
 const clone = (world: World): World => ({
@@ -622,12 +691,12 @@ const clone = (world: World): World => ({
   ledger: world.ledger,
   next: world.next,
   chars: world.chars,
+  root: world.root,
 });
 
 describe("draft ledger: invariants under generated interleavings", () => {
-  it("hold for every sequence of three steps after opening, loading and typing", () => {
+  const exploreFrom = (prefix: ReadonlyArray<string>): number => {
     const start = newWorld();
-    const prefix = ["open L/a.md", "load", "type"];
     for (const name of prefix) {
       const action = actions(start).find((candidate) => candidate.name === name);
       expect(action?.name).toBe(name);
@@ -647,7 +716,16 @@ describe("draft ledger: invariants under generated interleavings", () => {
       }
     };
     explore(start, 3);
-    expect(count).toBeGreaterThan(10_000);
+    return count;
+  };
+
+  it("hold for every sequence of three steps after opening, loading and typing", () => {
+    expect(exploreFrom(["open L/a.md", "load", "type"])).toBeGreaterThan(10_000);
+  });
+
+  it("hold for every sequence of three steps after a typed note is deleted", () => {
+    // Reaches a library change around a file created at the kept draft's path.
+    expect(exploreFrom(["open L/a.md", "load", "type", "delete L/a.md"])).toBeGreaterThan(5_000);
   });
 
   it("hold for long random sequences", () => {

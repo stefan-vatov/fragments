@@ -117,6 +117,36 @@ export type LedgerEvent<F> =
   | { readonly _tag: "Restored"; readonly drafts: ReadonlyArray<PersistedDraft> }
   | { readonly _tag: "Settled"; readonly path: string; readonly body: string };
 
+/** A note file the library holds after it reloads its folder. */
+export interface PresentNote<F> {
+  readonly file: F;
+  readonly path: string;
+  readonly title: string;
+  readonly origin: Origin;
+}
+
+/**
+ * The events for a library that reloaded its folder: notes outside it leave,
+ * then every note inside it is seen. A note the reload brings into the library
+ * (a file created at a deleted note's path while the folder pointed elsewhere,
+ * or a note that moved out and is back inside) arrives at once, as it would
+ * through a create or a move.
+ */
+export const libraryReloaded = <F>(
+  inside: (path: string) => boolean,
+  present: ReadonlyArray<PresentNote<F>>,
+): LedgerEvent<F>[] => [
+  { _tag: "Rescoped", inside },
+  ...present.map((note): LedgerEvent<F> => ({
+    _tag: "Arrived",
+    file: note.file,
+    path: note.path,
+    inside: true,
+    origin: note.origin,
+    title: note.title,
+  })),
+];
+
 export const emptyLedger = <F>(): Ledger<F> => ({
   notes: [],
   open: Option.none(),
