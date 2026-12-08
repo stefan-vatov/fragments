@@ -1681,6 +1681,47 @@ test("renaming the open note or a folder above it keeps focus on its row or in i
     .toMatch(/tags:\n {2}- alpha\n {2}- zz/);
 });
 
+test("moving the open note out of the listed collection hands focus from its row to the list search", async ({
+  app,
+  session,
+}) => {
+  await session.host.evaluate(async (root) => {
+    await app.vault.createFolder(`${root}/Leaving`);
+    await app.vault.createFolder(`${root}/Elsewhere`);
+    await app.vault.create(
+      `${root}/Leaving/Leaver.md`,
+      '---\ntitle: "Playwright leaver"\n---\n\nleaver body',
+    );
+    await app.vault.create(
+      `${root}/Leaving/Stayer.md`,
+      '---\ntitle: "Playwright stayer"\n---\n\nstayer body',
+    );
+  }, libraryRoot);
+  const leaving = navigation(app).locator('button[data-collection="Leaving"]');
+  await leaving.click();
+  const leaver = row(app, "Playwright leaver");
+  await leaver.click();
+  await expect(leaver).toHaveAttribute("aria-selected", "true");
+  await expect(leaver).toBeFocused();
+  await session.host.evaluate(async (root) => {
+    await app.fileManager.renameFile(
+      app.vault.getAbstractFileByPath(`${root}/Leaving/Leaver.md`),
+      `${root}/Elsewhere/Leaver.md`,
+    );
+  }, libraryRoot);
+  // The row is gone from this list for good: focus lands on the search, the
+  // note stays open at its new path, and the scope stays put.
+  await expect(search(app)).toBeFocused();
+  await expect(app.locator(".fragments-title-wrap small")).toHaveAttribute(
+    "title",
+    `${libraryRoot}/Elsewhere/Leaver.md`,
+  );
+  await expect(title(app)).toHaveValue("Playwright leaver");
+  await expect(leaving).toHaveAttribute("aria-current", "page");
+  await expect(row(app, "Playwright stayer")).toBeVisible();
+  await expect(leaver).toHaveCount(0);
+});
+
 test("a note at a renamed note's old path shows and saves its own content", async ({
   app,
   session,

@@ -103,7 +103,9 @@ it, retains the open editor and its draft, including keys typed while the move
 lands, even when that note is outside the current list filter. It is not a
 removal: keyboard focus stays where it was. Focus in the note's text, title or
 language field stays there. Focus on the note's list row returns to that row,
-under its new path, once the list shows it again. An open tag field stays open
+under its new path, once the list shows it again; when the note settles outside
+the current list (moved out of its scope), focus moves to the list search, the
+note stays open and the scope stays unchanged. An open tag field stays open
 with its uncommitted text and focus; the move commits nothing, and the tags are
 written to the note's new path only when the user commits them. Neither an
 intermediate indexing gap nor a late vault event authorizes switching the

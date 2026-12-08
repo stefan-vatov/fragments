@@ -1374,8 +1374,16 @@ const openRow = '.fragments-result[aria-selected="true"]';
 // The open note's row leaves the list while a rename or move re-indexes it,
 // taking focus with it; a moved folder can empty the list on the way. Once its
 // row is back (under the new path, or in the scope that followed it), focus
-// returns to it, unless focus has gone elsewhere meanwhile.
-function useOpenRowFocusKept(pane: RefObject<HTMLElement | null>, rowBack: boolean) {
+// returns to it. A note that settled outside the list (moved out of the
+// scope) has no row to return to: focus goes to the list search, as when the
+// list has no row to land on. Either way only while focus has gone nowhere
+// else meanwhile.
+function useOpenRowFocusKept(
+  pane: RefObject<HTMLElement | null>,
+  rowBack: boolean,
+  rowGone: boolean,
+  search: FocusTarget,
+) {
   const held = useRef<Element | null>(null);
   useEffect(() => {
     const node = pane.current;
@@ -1387,6 +1395,9 @@ function useOpenRowFocusKept(pane: RefObject<HTMLElement | null>, rowBack: boole
       else if (rowBack) {
         held.current = null;
         focusFirst(() => node.querySelector<HTMLElement>(openRow));
+      } else if (rowGone) {
+        held.current = null;
+        focusFirst(search);
       }
       return;
     }
@@ -3322,14 +3333,19 @@ function ListPane() {
     library,
     narrow,
     view,
+    entries,
   } = useAppContext();
   const searchInput = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLElement>(null);
   const focusAfterRender = useFocusAfterRender();
-  const keepRowFocus = useOpenRowFocusKept(
-    results,
-    filtered.some((item) => item.path === selected),
-  );
+  const rowBack = filtered.some((item) => item.path === selected);
+  // Indexed under its path, yet not listed, and no collection move about to
+  // bring the scope after it: the open note now lives outside this list.
+  const rowGone =
+    !rowBack &&
+    entries.some((item) => item.path === selected) &&
+    !(scope.kind === "collection" && library.movePending(scope.value ?? ""));
+  const keepRowFocus = useOpenRowFocusKept(results, rowBack, rowGone, () => searchInput.current);
   // The list's tab stop: the selected row, else the first one shown.
   const listRow = (): HTMLElement | null | undefined =>
     results.current?.querySelector<HTMLElement>('.fragments-result[tabindex="0"]');
