@@ -36,7 +36,12 @@ await writeFile(
   note("Desk", "studio", "true", "plaintext", "Arrange the desk.\n"),
 );
 await writeFile(join(vault, ".obsidian/community-plugins.json"), '["fragments"]');
-await writeFile(join(vault, ".obsidian/app.json"), '{"safeMode":false}');
+// Trash into the vault's own .trash folder: Obsidian's default is the system
+// trash, which would move fixture notes into the user's desktop trash.
+await writeFile(
+  join(vault, ".obsidian/app.json"),
+  JSON.stringify({ safeMode: false, trashOption: "local" }),
+);
 
 await cp(join(root, "build/main.js"), join(plugin, "main.js"));
 await cp(join(process.cwd(), "manifest.json"), join(plugin, "manifest.json"));
