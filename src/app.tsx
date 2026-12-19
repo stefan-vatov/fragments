@@ -1,4 +1,4 @@
-import { Effect, Match, Result, Option } from "effect";
+import { Data, Effect, Match, Result, Option } from "effect";
 import {
   type CSSProperties,
   type Dispatch,
@@ -86,8 +86,15 @@ import { errorText, plainError } from "./errors";
 import { modKey, nextPane, viewShortcut } from "./shortcuts";
 import { isShortWindow, scratchpadShown } from "./scratchpad";
 
-const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
-  Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
+/** A view action that rejected; `cause` is what it rejected with. */
+class ActionError extends Data.TaggedError("ActionError")<{ readonly cause: unknown }> {}
+
+const attempt = <A,>(operation: () => Promise<A>): Promise<Result.Result<A, ActionError>> =>
+  Effect.runPromise(
+    Effect.result(
+      Effect.tryPromise({ try: operation, catch: (cause) => new ActionError({ cause }) }),
+    ),
+  );
 
 export interface ShellHandle {
   createFragment: () => Promise<void>;
@@ -1512,7 +1519,7 @@ function useFragmentMutations({
     });
     if (Result.isFailure(result)) {
       starIntent.current.delete(source);
-      errorNotice(result.failure as Error);
+      errorNotice(result.failure.cause as Error);
     }
   };
   const updateTags = async (value: string, path?: string): Promise<void> => {
@@ -1532,7 +1539,7 @@ function useFragmentMutations({
       });
       await enqueue(() => library.updateProperties(file.path, { tags }));
     });
-    if (Result.isFailure(result)) errorNotice(result.failure as Error);
+    if (Result.isFailure(result)) errorNotice(result.failure.cause as Error);
   };
   const rename = async (value: string): Promise<boolean> => {
     if (!selectedItem || value.trim() === selectedItem.title) return false;
@@ -1556,7 +1563,7 @@ function useFragmentMutations({
     });
     setTitleSaving(false);
     if (Result.isFailure(result)) {
-      const error = result.failure;
+      const error = result.failure.cause;
       refusalNotice(error as Error);
       // A failed title write still leaves the file at its new path; keep the
       // editor on it instead of clearing the selection and jumping elsewhere.
@@ -1605,7 +1612,7 @@ function useFragmentMutations({
       });
     });
     if (Result.isFailure(result)) {
-      const error = result.failure;
+      const error = result.failure.cause;
       refusalNotice(error as Error);
       if (error instanceof TitleWriteError) {
         const nextPath = error.nextPath;
@@ -1642,7 +1649,7 @@ function useFragmentMutations({
           ?.focus();
       });
     });
-    if (Result.isFailure(result)) refusalNotice(result.failure as Error);
+    if (Result.isFailure(result)) refusalNotice(result.failure.cause as Error);
   };
   const waitForMutations = useCallback((): Promise<void> => mutations.current, []);
   return { toggleStar, updateTags, rename, move, trash, waitForMutations };
@@ -1707,7 +1714,7 @@ function useCopyText(view: FragmentsView, announce: (message: string) => void) {
     async (text: string): Promise<boolean> => {
       const result = await attempt(() => windowOf(view).navigator.clipboard.writeText(text));
       if (Result.isFailure(result)) {
-        errorNotice(result.failure as Error);
+        errorNotice(result.failure.cause as Error);
         return false;
       }
       announce("Copied");
@@ -1971,7 +1978,7 @@ function useCreateFragment({
           setMobilePane("editor");
           setDialog(null);
         });
-        if (Result.isFailure(result)) errorNotice(result.failure as Error);
+        if (Result.isFailure(result)) errorNotice(result.failure.cause as Error);
       })().finally(() => {
         creationPending.current = false;
         setCreating(false);
@@ -2583,7 +2590,7 @@ function useCollectionCreate(
         setDialog(null);
       });
       if (Result.isFailure(result)) {
-        const error = result.failure;
+        const error = result.failure.cause;
         setCollectionError(errorText(error));
       }
     })().finally(() => {
