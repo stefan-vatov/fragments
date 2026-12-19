@@ -13,7 +13,11 @@ const port = Number(process.env.FRAGMENTS_CDP_PORT);
 const executable = process.env.FRAGMENTS_OBSIDIAN_EXECUTABLE;
 if (!executable || !Number.isInteger(port) || port < 1 || port > 65535)
   throw new Error("Set FRAGMENTS_OBSIDIAN_EXECUTABLE and FRAGMENTS_CDP_PORT");
+// Distribution packages that run Obsidian's app.asar under a system Electron
+// set the executable to that Electron and this to the app.asar path.
+const app = process.env.FRAGMENTS_OBSIDIAN_APP;
 const mode = process.env.FRAGMENTS_DISPLAY_MODE;
+const DISPLAY_VARIABLES = ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY"];
 for (const directory of ["Fragments Test", "profile"])
   assert.equal(
     await realpath(join(root, directory)),
@@ -21,8 +25,14 @@ for (const directory of ["Fragments Test", "profile"])
     "Fixture directories must not be symlinks",
   );
 if (process.platform === "linux") {
-  if (mode !== "xvfb" || !process.env.DISPLAY)
-    throw new Error("Run inside a test-owned Xvfb display with FRAGMENTS_DISPLAY_MODE=xvfb");
+  if (mode === "ozone-headless") {
+    const inherited = DISPLAY_VARIABLES.filter((name) => process.env[name] !== undefined);
+    if (inherited.length)
+      throw new Error(`Ozone headless runs with no display; unset ${inherited.join(", ")}`);
+  } else if (mode !== "xvfb" || !process.env.DISPLAY)
+    throw new Error(
+      "Run inside a test-owned Xvfb display with FRAGMENTS_DISPLAY_MODE=xvfb, or with no display and FRAGMENTS_DISPLAY_MODE=ozone-headless",
+    );
 } else if (process.platform === "darwin") {
   if (mode !== "dedicated-gui")
     throw new Error(
@@ -46,7 +56,10 @@ const log = await open(join(root, "obsidian.log"), "w");
 const child = spawn(
   executable,
   [
-    ...(process.platform === "linux" ? ["--ozone-platform=x11"] : []),
+    ...(app ? [app] : []),
+    ...(process.platform === "linux"
+      ? [`--ozone-platform=${mode === "ozone-headless" ? "headless" : "x11"}`]
+      : []),
     `--user-data-dir=${join(root, "profile")}`,
     "--remote-debugging-address=127.0.0.1",
     `--remote-debugging-port=${port}`,

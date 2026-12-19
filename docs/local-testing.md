@@ -11,7 +11,11 @@ iterating. This workflow applies to local testing, UI testing, and computer use.
 
 - Obsidian installed for the current platform. Use the packaged executable directly.
   Inspect Linux distribution launchers before using them; some invoke a separate
-  Electron runtime and `app.asar`. On macOS the native executable is
+  Electron runtime and `app.asar`, and some read the user's own flags file. For
+  those, set `FRAGMENTS_OBSIDIAN_EXECUTABLE` to the Electron binary and
+  `FRAGMENTS_OBSIDIAN_APP` to the `app.asar` path (on Arch Linux,
+  `/usr/bin/electron43` and `/usr/lib/obsidian/app.asar`; check the launcher
+  for the current Electron version). On macOS the native executable is
   `/Applications/Obsidian.app/Contents/MacOS/Obsidian`.
 - Linux: Xvfb, `xvfb-run`, and `xauth`. On Ubuntu these come from the `xvfb` and
   `xauth` packages. Clear inherited `DISPLAY`, `WAYLAND_DISPLAY`, `WAYLAND_SOCKET`,
@@ -93,8 +97,21 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u XAUTHORITY \
   env FRAGMENTS_DISPLAY_MODE=xvfb node scripts/run-e2e.mjs --serve
 ```
 
+Without Xvfb, use Ozone headless instead. The runner refuses this mode while any
+display variable is set, so start it with all of them unset:
+
+```bash
+env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u XAUTHORITY \
+  FRAGMENTS_DISPLAY_MODE=ozone-headless node scripts/run-e2e.mjs --serve
+```
+
+Under Ozone headless a second Obsidian popout closes as soon as it opens, so the
+scenarios that drive two Fragments windows fail there. Run those under Xvfb, and
+report them as not covered by a headless run.
+
 Keep this terminal running. The runner starts Electron with
-`--ozone-platform=x11`, the isolated profile, and the debugging endpoint. Keep the
+`--ozone-platform=x11` (or `headless`), the isolated profile, and the debugging
+endpoint. Keep the
 `DISPLAY` and `XAUTHORITY` supplied by `xvfb-run`; clearing them inside the wrapper
 would disconnect Obsidian from its isolated display. The `xvfb` marker records
 the caller's isolation responsibility; it does not prove that an arbitrary
