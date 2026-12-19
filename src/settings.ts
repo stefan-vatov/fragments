@@ -7,15 +7,27 @@ import {
   type FuzzyMatch,
   type TextComponent,
 } from "obsidian";
-import { Effect, Result, Option, Schema } from "effect";
+import { Data, Effect, Result, Option, Schema } from "effect";
 import { errorText } from "./errors";
 import { FolderSuggest } from "./folder-suggest";
 import type { LibrarySettings } from "./library";
 import type { PersistedDraft } from "./draft-ledger";
 import type FragmentsPlugin from "./main";
 
-const attempt = <A>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
-  Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
+/** A settings action that rejected; `cause` is what it rejected with. */
+class SettingsActionError extends Data.TaggedError("SettingsActionError")<{
+  readonly cause: unknown;
+}> {}
+
+const attempt = <A>(operation: () => Promise<A>): Promise<Result.Result<A, SettingsActionError>> =>
+  Effect.runPromise(
+    Effect.result(
+      Effect.tryPromise({
+        try: operation,
+        catch: (cause) => new SettingsActionError({ cause }),
+      }),
+    ),
+  );
 
 type SnippetFont = "monospace" | "text" | "interface" | "serif" | "custom";
 
@@ -221,7 +233,7 @@ export class FragmentsSettingTab extends PluginSettingTab {
       text.inputEl.disabled = false;
       text.setValue(previous);
       new Notice(
-        `Save the open draft before changing the Fragments folder: ${errorText(flushed.failure)}`,
+        `Save the open draft before changing the Fragments folder: ${errorText(flushed.failure.cause)}`,
       );
       return;
     }
@@ -234,10 +246,10 @@ export class FragmentsSettingTab extends PluginSettingTab {
       if (Result.isFailure(changed)) {
         const restored = await attempt(() => this.plugin.library.changeFolder(previous));
         if (Result.isFailure(restored)) {
-          new Notice(`Could not reload the previous library: ${errorText(restored.failure)}`);
+          new Notice(`Could not reload the previous library: ${errorText(restored.failure.cause)}`);
         }
         text.setValue(previous);
-        new Notice(`Could not change the Fragments folder: ${errorText(changed.failure)}`);
+        new Notice(`Could not change the Fragments folder: ${errorText(changed.failure.cause)}`);
       }
     })().finally(() => {
       text.inputEl.disabled = false;
@@ -257,7 +269,7 @@ export class FragmentsSettingTab extends PluginSettingTab {
           (a, b) => a.localeCompare(b),
         );
       } else {
-        new Notice(`Could not list installed fonts: ${errorText(result.failure)}`);
+        new Notice(`Could not list installed fonts: ${errorText(result.failure.cause)}`);
       }
     }
     const choices = [
@@ -280,7 +292,7 @@ export class FragmentsSettingTab extends PluginSettingTab {
     if (Result.isFailure(result)) {
       this.plugin.settings.snippetFont = previousFont;
       this.plugin.settings.customSnippetFont = previousFamily;
-      new Notice(`Could not save the snippet font: ${errorText(result.failure)}`);
+      new Notice(`Could not save the snippet font: ${errorText(result.failure.cause)}`);
     }
     this.display();
   }
