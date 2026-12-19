@@ -6,6 +6,8 @@ validation:
   - e2e/fragments.spec.mjs
   - tests/e2e-paths.test.ts
   - .github/workflows/e2e.yml
+  - .dependency-cruiser.json
+  - oxlint.config.mjs
 related:
   - ./architecture/vault-persistence.md
   - ./architecture/application-lifecycle.md
@@ -40,6 +42,11 @@ The user's normal Obsidian processes and vaults must remain untouched.
 Use an isolated build destination for automated validation, including
 `pnpm run check`, as required by the agent notes. The shared development
 workbench is not disposable. Operational commands belong in the testing guide.
+
+The repository designates a set of pure logic modules. At runtime they import
+only `effect` and one another; type-only imports are exempt. They touch no DOM,
+Obsidian, or other host globals. The dependency and lint checks hold the designated set, and
+`pnpm run check` fails when either is violated.
 
 The published release policy in the README's Releases section requires Conventional
 Commits on `main`: fixes produce patches, features produce minor releases,

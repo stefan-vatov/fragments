@@ -1,0 +1,56 @@
+{
+  "$schema": "./node_modules/dependency-cruiser/configuration-schema.json",
+  "forbidden": [
+    {
+      "name": "pure-core-stays-pure",
+      "comment": "canon/standards.md: the pure logic modules import only effect and each other at runtime. Type-only imports are allowed.",
+      "severity": "error",
+      "from": {
+        "path": "^src/(collection-scope|draft-ledger|errors|format|list-empty|list-keys|preview|reorder|scratchpad|search|shortcuts|tags)\\.ts$"
+      },
+      "to": {
+        "dependencyTypesNot": ["type-only"],
+        "pathNot": [
+          "^src/(collection-scope|draft-ledger|errors|format|list-empty|list-keys|preview|reorder|scratchpad|search|shortcuts|tags)\\.ts$",
+          "^node_modules/\\.pnpm/effect@",
+          "^node_modules/effect/"
+        ]
+      }
+    },
+    {
+      "name": "no-runtime-circular",
+      "comment": "Modules must not form a cycle of runtime imports; a cycle through a type-only import is allowed.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "circular": true,
+        "viaOnly": {
+          "dependencyTypesNot": ["type-only"]
+        }
+      }
+    },
+    {
+      "name": "not-to-unresolvable",
+      "comment": "Every import must resolve, except obsidian, which ships only types and is provided by the app at runtime.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "couldNotResolve": true,
+        "pathNot": "^obsidian$"
+      }
+    }
+  ],
+  "options": {
+    "doNotFollow": {
+      "path": "node_modules"
+    },
+    "tsPreCompilationDeps": true,
+    "tsConfig": {
+      "fileName": "tsconfig.json"
+    },
+    "enhancedResolveOptions": {
+      "exportsFields": ["exports"],
+      "conditionNames": ["import", "require", "node", "default", "types"]
+    }
+  }
+}
