@@ -51,6 +51,7 @@
     "enhancedResolveOptions": {
       "exportsFields": ["exports"],
       "conditionNames": ["import", "require", "node", "default", "types"]
-    }
+    },
+    "parser": "swc"
   }
 }

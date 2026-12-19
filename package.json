@@ -20,7 +20,7 @@
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "build": "effect-tsgo tsc --noEmit && node esbuild.config.mjs production",
     "check": "pnpm run build && pnpm run lint && pnpm run deps && pnpm run knip && pnpm run format:check && pnpm run test",
     "prepare": "node scripts/install-hooks.mjs",
     "release": "semantic-release",
@@ -32,7 +32,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "knip": "knip",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:coverage": "vitest run --coverage",
@@ -47,6 +47,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.78.0",
     "@hegeldev/hegel": "^0.6.7",
     "@j178/prek": "^0.6.1",
     "@playwright/test": "^1.65.1",
@@ -58,6 +59,7 @@
     "@semantic-release/release-notes-generator": "^14.1.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@swc/core": "^1.16.31",
     "@thethracian/oxlint-config": "^0.14.0",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
@@ -73,7 +75,7 @@
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2008",
     "semantic-release": "^25.0.9",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.0.5"
   },
   "engines": {
