@@ -8,6 +8,7 @@ import {
   type TAbstractFile,
 } from "obsidian";
 import { plainPreview } from "./preview";
+import { foldCase } from "./search";
 import { collectionOf, movedCollection } from "./collection-scope";
 import { libraryReloaded, type LedgerEvent, type Origin } from "./draft-ledger";
 
@@ -1106,8 +1107,9 @@ export class FragmentLibrary {
       language: matter.language,
       modified: this.edited.get(file.path) ?? file.stat.mtime,
       preview: previous?.preview ?? "",
-      searchText:
-        `${title} ${collection} ${matter.tags.join(" ")} ${this.bodyIndex.get(file.path) ?? ""}`.toLowerCase(),
+      searchText: foldCase(
+        `${title} ${collection} ${matter.tags.join(" ")} ${this.bodyIndex.get(file.path) ?? ""}`,
+      ),
     };
   }
 
@@ -1121,8 +1123,7 @@ export class FragmentLibrary {
       if (!item) return;
       const body = this.bodyIndex.get(path) ?? "";
       item.preview = plainPreview(body, item.language);
-      item.searchText =
-        `${item.title} ${item.collection} ${item.tags.join(" ")} ${body}`.toLowerCase();
+      item.searchText = foldCase(`${item.title} ${item.collection} ${item.tags.join(" ")} ${body}`);
       return;
     }
     const sequence = (this.reads.get(path) ?? 0) + 1;
@@ -1144,8 +1145,9 @@ export class FragmentLibrary {
               this.failedIndex.delete(path);
               this.retryCounts.delete(path);
               item.preview = plainPreview(body, item.language);
-              item.searchText =
-                `${item.title} ${item.collection} ${item.tags.join(" ")} ${body}`.toLowerCase();
+              item.searchText = foldCase(
+                `${item.title} ${item.collection} ${item.tags.join(" ")} ${body}`,
+              );
             },
             catch: (cause) => new BodyReadError({ cause }),
           }),

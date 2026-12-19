@@ -28,12 +28,21 @@ interface SearchOptions {
   now?: number;
 }
 
+/**
+ * Text as search compares it, ignoring case: lower-cased, with the final
+ * sigma "ς" folded to "σ". JavaScript lower-cases "Σ" to "ς" at the end of a
+ * word but to "σ" elsewhere, so a query "Σ" would otherwise miss "ΑΣ". The
+ * result has the same length as `text` whenever its lower-case form does, so
+ * highlight offsets stay aligned.
+ */
+export const foldCase = (text: string): string => text.toLowerCase().replaceAll("ς", "σ");
+
 export function indexFragments(fragments: Fragment[]): SearchEntry[] {
   return fragments.map((fragment) => ({
     fragment,
-    title: fragment.title.toLowerCase(),
-    collection: fragment.collection.toLowerCase(),
-    tags: fragment.tags.map((tag) => tag.toLowerCase()),
+    title: foldCase(fragment.title),
+    collection: foldCase(fragment.collection),
+    tags: fragment.tags.map(foldCase),
   }));
 }
 
@@ -69,10 +78,9 @@ export function countTags(fragments: readonly Fragment[]): [string, number][] {
   return [...counts].sort((a, b) => b[1] - a[1] || compareNames(a[0], b[0]));
 }
 
-/** A query's terms: lower-cased, split on whitespace, a leading "#" dropped. */
+/** A query's terms: case-folded, split on whitespace, a leading "#" dropped. */
 const searchTerms = (query: string): string[] =>
-  query
-    .toLowerCase()
+  foldCase(query)
     .split(/\s+/)
     .map((term) => term.replace(/^#/, ""))
     .filter(Boolean);
@@ -102,7 +110,7 @@ function fieldScore(text: string, term: string): number {
 export function matchScore(text: string, query: string): number {
   const terms = searchTerms(query);
   if (terms.length === 0) return 0;
-  const haystack = text.toLowerCase();
+  const haystack = foldCase(text);
   let total = 0;
   for (const term of terms) {
     const score = fieldScore(haystack, term);
@@ -188,7 +196,7 @@ const PREVIEW_LEAD = 12;
  * gets none, since its offsets would not line up.
  */
 export function matchRanges(text: string, query: string): Array<[number, number]> {
-  const lower = text.toLowerCase();
+  const lower = foldCase(text);
   if (lower.length !== text.length) return [];
   const found: Array<[number, number]> = [];
   for (const term of searchTerms(query))
@@ -229,7 +237,7 @@ export function rowPreview(
   fragment: Pick<Fragment, "title" | "tags" | "preview">,
   query: string,
 ): string {
-  const shown = `${fragment.title} ${fragment.tags.join(" ")}`.toLowerCase();
+  const shown = foldCase(`${fragment.title} ${fragment.tags.join(" ")}`);
   const hidden = searchTerms(query).filter((term) => !shown.includes(term));
   return previewWindow(fragment.preview, hidden.join(" "));
 }
@@ -237,13 +245,13 @@ export function rowPreview(
 /** The tag a palette row shows: the first containing a query term, else the first. */
 export function matchingTag(tags: readonly string[], query: string): string | undefined {
   const terms = searchTerms(query);
-  return tags.find((tag) => terms.some((term) => tag.toLowerCase().includes(term))) ?? tags[0];
+  return tags.find((tag) => terms.some((term) => foldCase(tag).includes(term))) ?? tags[0];
 }
 
 // Whether a fragment's title and tags contain every term as typed, rather
 // than only its scattered letters.
 const containsTerms = (item: Fragment, terms: readonly string[]): boolean => {
-  const lower = `${item.title} ${item.tags.join(" ")}`.toLowerCase();
+  const lower = foldCase(`${item.title} ${item.tags.join(" ")}`);
   return terms.every((term) => lower.includes(term));
 };
 
@@ -263,14 +271,14 @@ export function paletteStart(
 ): number {
   const terms = searchTerms(query);
   const typed = terms.join(" ");
-  const label = command.toLowerCase();
+  const label = foldCase(command);
   // The command creates a snippet titled after the query: it outranks snippets
   // that match only by scattered letters.
   if (namesSnippet && typed)
     return items.some((item) => containsTerms(item, terms)) ? 0 : items.length;
   if (!typed || !label.startsWith(typed)) return 0;
   if (typed === label) {
-    const titled = items.findIndex((item) => item.title.toLowerCase() === label);
+    const titled = items.findIndex((item) => foldCase(item.title) === label);
     return titled >= 0 ? titled : items.length;
   }
   return items.some((item) => containsTerms(item, terms)) ? 0 : items.length;
@@ -313,9 +321,9 @@ export function paletteNewTitle(
   const title = query.trim().replace(/\.md$/i, "").trim();
   if (!title) return Option.none();
   const typed = searchTerms(query).join(" ");
-  if (command.toLowerCase().startsWith(typed)) return Option.none();
-  const lower = title.toLowerCase();
-  return entries.some((item) => item.title.trim().toLowerCase() === lower)
+  if (foldCase(command).startsWith(typed)) return Option.none();
+  const lower = foldCase(title);
+  return entries.some((item) => foldCase(item.title.trim()) === lower)
     ? Option.none()
     : Option.some(title);
 }

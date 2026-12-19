@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import type { Fragment } from "../src/library";
 import {
   compareNames,
+  foldCase,
   indexFragments,
   matchRanges,
   matchScore,
@@ -14,7 +15,11 @@ import {
   searchFragments,
 } from "../src/search";
 
-const texts = gs.text({ maxSize: 80 });
+// Greek words in either case, so a capital sigma lands at the end of a word
+// (where JavaScript lower-cases it to "ς") as well as inside one ("σ").
+const greek = gs.text({ alphabet: "ΑαΒβΣσς ·'", maxSize: 24 });
+
+const texts = gs.oneOf(gs.text({ maxSize: 80 }), greek);
 
 /** A query term cut from `text`: a non-blank slice without whitespace or a leading "#". */
 const termFrom = (tc: hegel.TestCase, text: string): string => {
@@ -22,10 +27,6 @@ const termFrom = (tc: hegel.TestCase, text: string): string => {
   const end = tc.draw(gs.integers({ minValue: start, maxValue: text.length }));
   const term = text.slice(start, end);
   tc.assume(term !== "" && !/\s/u.test(term) && !term.startsWith("#"));
-  // Known gap: a word-final capital sigma lowercases to "ς" in a text but to "σ"
-  // in a query cut from it, so "Σ" does not match "ΑΣ". Drop this assumption
-  // once search folds the two sigmas together.
-  tc.assume(!text.includes("Σ"));
   return term;
 };
 
@@ -33,6 +34,16 @@ test("a query cut from a text always matches it", () =>
   hegel.test((tc) => {
     const text = tc.draw(texts);
     expect(matchScore(text, termFrom(tc, text))).toBeGreaterThan(0);
+  }));
+
+test("a Greek query matches its text in either case", () =>
+  hegel.test((tc) => {
+    const text = tc.draw(greek);
+    const term = termFrom(tc, text);
+    for (const query of [term.toUpperCase(), term.toLowerCase()]) {
+      expect(matchScore(text, query)).toBeGreaterThan(0);
+      expect(matchRanges(text, query)).not.toEqual([]);
+    }
   }));
 
 test("highlight ranges are sorted, separate, and inside the text", () =>
@@ -50,8 +61,8 @@ test("a highlighted term covers its occurrence", () =>
   hegel.test((tc) => {
     const text = tc.draw(texts);
     const term = termFrom(tc, text);
-    tc.assume(text.toLowerCase().length === text.length);
-    const at = text.toLowerCase().indexOf(term.toLowerCase());
+    tc.assume(foldCase(text).length === text.length);
+    const at = foldCase(text).indexOf(foldCase(term));
     tc.assume(at >= 0);
     const covered = matchRanges(text, term).some(
       ([start, end]) => start <= at && at + term.length <= end,
