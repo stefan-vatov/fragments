@@ -12,9 +12,9 @@ import { Match, Option } from "effect";
 export type Origin = "external" | "local";
 
 /** An unsaved draft retries; a failed save retries with backoff; a conflict waits for the user. */
-export type DraftStatus = "unsaved" | "failed" | "conflicted";
+type DraftStatus = "unsaved" | "failed" | "conflicted";
 
-export interface Draft {
+interface Draft {
   readonly text: string;
   /** The file body the draft was based on; a save expects to find it. */
   readonly base: string;
@@ -34,7 +34,7 @@ export interface Note<F> {
 /** Why a draft is in the recovery block. */
 export type KeptReason = "deleted" | "moved-out" | "reloaded";
 
-export interface Kept<F> {
+interface Kept<F> {
   readonly id: number;
   readonly path: string;
   readonly title: string;
@@ -48,7 +48,7 @@ export interface Kept<F> {
   readonly note: Option.Option<F>;
 }
 
-export interface Opened<F> {
+interface Opened<F> {
   readonly session: number;
   readonly path: string;
   /** None while no file exists at the selected path. */

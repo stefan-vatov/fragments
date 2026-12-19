@@ -11,7 +11,7 @@ export interface TestVault {
   moveFile: (from: string, to: string) => TFile;
 }
 
-export interface TestVaultApi {
+interface TestVaultApi {
   getName: () => string;
   getMarkdownFiles: () => TFile[];
   getAbstractFileByPath: (path: string) => TFile | TFolder | null;

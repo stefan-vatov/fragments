@@ -1,5 +1,5 @@
 /** Windows shorter than this start with the scratchpad collapsed. */
-export const SHORT_WINDOW_HEIGHT = 520;
+const SHORT_WINDOW_HEIGHT = 520;
 
 /** Whether a window of this inner height counts as short (0 means not measured yet). */
 export const isShortWindow = (height: number): boolean =>

@@ -17,7 +17,7 @@ import type FragmentsPlugin from "./main";
 const attempt = <A>(operation: () => Promise<A>): Promise<Result.Result<A, unknown>> =>
   Effect.runPromise(Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })));
 
-export type SnippetFont = "monospace" | "text" | "interface" | "serif" | "custom";
+type SnippetFont = "monospace" | "text" | "interface" | "serif" | "custom";
 
 export interface FragmentsSettings extends LibrarySettings {
   snippetFont: SnippetFont;

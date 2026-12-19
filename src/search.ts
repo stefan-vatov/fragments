@@ -70,7 +70,7 @@ export function countTags(fragments: readonly Fragment[]): [string, number][] {
 }
 
 /** A query's terms: lower-cased, split on whitespace, a leading "#" dropped. */
-export const searchTerms = (query: string): string[] =>
+const searchTerms = (query: string): string[] =>
   query
     .toLowerCase()
     .split(/\s+/)

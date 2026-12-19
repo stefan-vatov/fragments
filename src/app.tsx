@@ -429,7 +429,7 @@ function useWithdrawnOnConflict(conflicted: boolean): void {
 }
 
 /** A draft in the recovery block, as the block shows it. */
-export interface Recovered {
+interface Recovered {
   id: number;
   path: string;
   text: string;
