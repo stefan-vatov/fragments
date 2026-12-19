@@ -313,6 +313,8 @@ export class FragmentLibrary {
   private revision = 0;
   private generation = 0;
   private readonly pending = new Map<string, Promise<void>>();
+  // The last name-claiming write (create, rename, move); see `claimingName`.
+  private naming: Promise<unknown> = Promise.resolve();
   // The body last written per note file, tagged with the draft that wrote it.
   // A second window's snapshot shares this library instance, so the body alone
   // cannot distinguish our own queued write from a newer save elsewhere. The
@@ -716,7 +718,11 @@ export class FragmentLibrary {
    * an "Untitled snippet"; a title is read and checked the way a rename reads
    * it, and a taken one gets a number.
    */
-  async create(collection = "", title?: string): Promise<string> {
+  create(collection = "", title?: string): Promise<string> {
+    return this.claimingName(() => this.createNow(collection, title));
+  }
+
+  private async createNow(collection: string, title?: string): Promise<string> {
     const folder = collection ? `${this.folder()}/${collection}` : this.folder();
     const named = title === undefined ? undefined : await this.newTitle(folder, title);
     await this.ensureFolder(folder);
@@ -861,7 +867,14 @@ export class FragmentLibrary {
   }
 
   /** Renames like `rename`, and also reports the title chosen (a taken one gets a number). */
-  async renameTitled(path: string, title: string): Promise<{ path: string; title: string }> {
+  renameTitled(path: string, title: string): Promise<{ path: string; title: string }> {
+    return this.claimingName(() => this.renameTitledNow(path, title));
+  }
+
+  private async renameTitledNow(
+    path: string,
+    title: string,
+  ): Promise<{ path: string; title: string }> {
     const fileResult = this.file(path);
     if (Result.isFailure(fileResult)) return Promise.reject(fileResult.failure);
     const file = fileResult.success;
@@ -921,7 +934,15 @@ export class FragmentLibrary {
    * current title when the caller knows it better than the index, which can
    * still hold the title from before a rename that just finished.
    */
-  async moveTitled(
+  moveTitled(
+    path: string,
+    collection: string,
+    title?: string,
+  ): Promise<{ path: string; title: string }> {
+    return this.claimingName(() => this.moveTitledNow(path, collection, title));
+  }
+
+  private async moveTitledNow(
     path: string,
     collection: string,
     title?: string,
@@ -1208,6 +1229,18 @@ export class FragmentLibrary {
     await current.finally(() => {
       if (this.pending.get(key) === current) this.pending.delete(key);
     });
+  }
+
+  /**
+   * Runs `operation` after every earlier name-claiming write has settled. Each
+   * picks a free name from the index and then waits on the vault before it
+   * writes; two that overlapped would both find the same name free and could
+   * take it twice, in different case.
+   */
+  private claimingName<A>(operation: () => Promise<A>): Promise<A> {
+    const current = this.naming.catch(() => undefined).then(operation);
+    this.naming = current;
+    return current;
   }
 
   private emit(): void {

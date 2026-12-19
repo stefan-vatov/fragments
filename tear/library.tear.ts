@@ -9,16 +9,9 @@
  * - no two notes in a folder share a name, comparing without regard to case
  *   (a rename or move that would duplicate one takes a suffix instead).
  *
- * Known bug: a create and a rename that overlap can both take one name in
- * different case ("Alpha.md" and "alpha.md"), because each checks the names
- * taken before the other has written. Run sequentially, the check never fails.
- * Until it is fixed, a duplicate from overlapping actions ends the trial as
- * known-bug:case-duplicate-from-overlapping-writes; one from a single action
- * still fails.
- *
  *   pnpm run test:tear      # random actions for TEAR_TIME (10s unless set)
  */
-import { assert, type Choice, choice, expect, host, knownBug, test } from "@anomaly/tear/mbt";
+import { assert, type Choice, choice, expect, host, test } from "@anomaly/tear/mbt";
 import { Match } from "effect";
 import { FragmentLibrary } from "../src/library";
 import { createTestVault } from "../tests/vault";
@@ -35,12 +28,6 @@ type Act =
 
 /** What one action came to: the path it produced, or the refusal's message. */
 type Reply = Readonly<{ ok: string }> | Readonly<{ refused: string }>;
-
-/** How many actions the current step sent: more than one means they overlapped. */
-interface State {
-  step: number;
-  sent: number;
-}
 
 interface Snap {
   /** The library's notes, by path. */
@@ -116,12 +103,11 @@ const library = host<
   }),
 });
 
-export default test<Act, State, { library: typeof library }>({
+export default test<Act, undefined, { library: typeof library }>({
   id: "library-writes",
   maxSteps: 10,
   concurrency: 2,
   hosts: { library },
-  state: () => ({ step: 0, sent: 0 }),
   choices(w): Choice<Act>[] {
     const notes = w.snapshots.library?.notes ?? [];
     return [
@@ -134,19 +120,14 @@ export default test<Act, State, { library: typeof library }>({
     ];
   },
   act(w, action) {
-    w.state.sent = w.state.step === w.step ? w.state.sent + 1 : 1;
-    w.state.step = w.step;
     w.hosts.library.send(action);
   },
   check(w) {
     const { notes, files } = w.snapshots.library;
     expect(notes, "index-matches-vault").toEqual(files);
     const names = files.map((path) => path.toLowerCase());
-    const duplicated = new Set(names).size !== names.length;
-    if (duplicated && w.state.step === w.step && w.state.sent > 1)
-      knownBug("case-duplicate-from-overlapping-writes");
     assert(
-      !duplicated,
+      new Set(names).size === names.length,
       "names-unique-ignoring-case",
       `two notes share a name: ${files.join(", ")}`,
     );
