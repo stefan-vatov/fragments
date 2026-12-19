@@ -47,6 +47,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@hegeldev/hegel": "^0.6.7",
     "@j178/prek": "^0.6.1",
     "@playwright/test": "^1.65.1",
     "@semantic-release/changelog": "^7.0.0",

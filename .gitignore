@@ -693,3 +693,6 @@ $RECYCLE.BIN/
 .stryker-tmp/
 reports/
 canon/scratch/
+
+# Hegel property-test example database
+.hegel/

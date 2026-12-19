@@ -1,0 +1,11 @@
+# Hegel property tests (https://hegel.dev), the tests/*.property.test.ts files.
+# `pnpm run test` and the pre-push hook run the default profile;
+# `HEGEL_DEFAULT_PROFILE=thorough pnpm run test` digs further before a risky change.
+[profiles.development]
+test_cases = 100
+
+[profiles.ci]
+test_cases = 100
+
+[profiles.thorough]
+test_cases = 5000
