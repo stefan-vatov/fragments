@@ -1,3 +1,12 @@
+## [1.10.8](https://github.com/stefan-vatov/fragments/compare/1.10.7...1.10.8) (2026-12-19)
+
+### Bug Fixes
+
+- **e2e:** authenticate and retry the obsidian runtime fetch ([a5524c5](https://github.com/stefan-vatov/fragments/commit/a5524c5474888acf893e174ae844da10d852dbc1))
+- **e2e:** keep fixture trash inside the test vault ([2c61cba](https://github.com/stefan-vatov/fragments/commit/2c61cba856ad1263e445f8fb8066d76366b32aa5))
+- **library:** claim note names one at a time so overlapping writes cannot share one ([a333395](https://github.com/stefan-vatov/fragments/commit/a333395175f283ee1a6557a74a5f19b8164547ff))
+- **search:** fold final sigma so a capital sigma query matches word-final sigma ([cbc6f86](https://github.com/stefan-vatov/fragments/commit/cbc6f862df6608976aa38cab7627c813bc4ff417))
+
 ## [1.10.7](https://github.com/stefan-vatov/fragments/compare/1.10.6...1.10.7) (2026-12-08)
 
 ### Bug Fixes
