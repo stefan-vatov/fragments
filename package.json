@@ -35,6 +35,7 @@
     "typecheck": "effect-tsgo tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:tear": "tear test tear/library.tear.ts --runs 1000000 --time ${TEAR_TIME:-10s}",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "mutation": "stryker run"
@@ -47,6 +48,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@anomaly/tear": "^0.4.0",
     "@effect/tsgo": "0.78.0",
     "@hegeldev/hegel": "^0.6.7",
     "@j178/prek": "^0.6.1",

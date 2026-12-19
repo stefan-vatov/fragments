@@ -48,4 +48,8 @@ hooks = [
   { id = "check", name = "pnpm run check", entry = "bash scripts/pre-push-check.sh", language = "system", pass_filenames = false, always_run = true, stages = [
     "pre-push",
   ] },
+  # tear races the library's writes for TEAR_TIME (10s unless set); it needs Bun on PATH.
+  { id = "tear", name = "pnpm run test:tear", entry = "pnpm run test:tear", language = "system", pass_filenames = false, always_run = true, stages = [
+    "pre-push",
+  ] },
 ]

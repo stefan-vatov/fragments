@@ -1,7 +1,19 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.mjs", "scripts/*.d.mts", "e2e/*.spec.mjs"],
-  "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}", "scripts/**/*.{mjs,mts}", "e2e/**/*.mjs"],
+  "entry": [
+    "scripts/*.mjs",
+    "scripts/*.d.mts",
+    "e2e/*.spec.mjs",
+    "tear/*.tear.ts",
+    "tear/preload.mjs"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "tests/**/*.{ts,tsx}",
+    "scripts/**/*.{mjs,mts}",
+    "e2e/**/*.mjs",
+    "tear/**/*.{ts,mjs}"
+  ],
   "playwright": false,
   "ignoreDependencies": [
     "@semantic-release/commit-analyzer",

@@ -1,0 +1,2 @@
+# tear runs a model test with Bun from the test's folder, which reads this file.
+preload = ["./preload.mjs"]
