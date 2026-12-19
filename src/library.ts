@@ -1,4 +1,4 @@
-import { Effect, Result, Option, Schema } from "effect";
+import { Data, Effect, Result, Option, Schema } from "effect";
 import {
   getFrontMatterInfo,
   normalizePath,
@@ -61,6 +61,17 @@ export class FragmentConflictError extends Error {
   }
 }
 
+/** A vault or file manager call rejected; `cause` is what it rejected with. */
+class VaultCallError extends Data.TaggedError("VaultCallError")<{ readonly cause: unknown }> {}
+
+/** A renamed or moved note's new title was not written to its frontmatter. */
+class TitleFrontmatterError extends Data.TaggedError("TitleFrontmatterError")<{
+  readonly cause: unknown;
+}> {}
+
+/** Reading a note's body for the search index failed. */
+class BodyReadError extends Data.TaggedError("BodyReadError")<{ readonly cause: unknown }> {}
+
 const SCRATCHPAD_NAME = "_fragments-scratchpad.md";
 
 const cleanFolder = (folder: string): string =>
@@ -72,12 +83,13 @@ const bodyOf = (source: string): string => {
 const utf8Length = (value: string): number => new TextEncoder().encode(value).length;
 const run = async <A>(operation: () => Promise<A>): Promise<A> => {
   const result = await Effect.runPromise(
-    Effect.result(Effect.tryPromise({ try: operation, catch: (error) => error })),
+    Effect.result(
+      Effect.tryPromise({ try: operation, catch: (cause) => new VaultCallError({ cause }) }),
+    ),
   );
   if (Result.isSuccess(result)) return result.success;
-  return Promise.reject(
-    result.failure instanceof Error ? result.failure : new Error(String(result.failure)),
-  );
+  const cause = result.failure.cause;
+  return Promise.reject(cause instanceof Error ? cause : new Error(String(cause)));
 };
 const toPromise = <A>(result: Result.Result<A, Error>): Promise<A> =>
   Result.match(result, {
@@ -880,12 +892,12 @@ export class FragmentLibrary {
               const frontmatter = matter as { title?: string };
               frontmatter.title = unique;
             }),
-          catch: (error) => error,
+          catch: (cause) => new TitleFrontmatterError({ cause }),
         }),
       ),
     );
     if (Result.isFailure(titleResult)) {
-      const error = titleResult.failure;
+      const error = titleResult.failure.cause;
       const reason = error instanceof Error ? error.message : String(error);
       return Promise.reject(
         new TitleWriteError(
@@ -941,12 +953,12 @@ export class FragmentLibrary {
                 const frontmatter = matter as { title?: string };
                 frontmatter.title = unique;
               }),
-            catch: (error) => error,
+            catch: (cause) => new TitleFrontmatterError({ cause }),
           }),
         ),
       );
       if (Result.isFailure(titleResult)) {
-        const error = titleResult.failure;
+        const error = titleResult.failure.cause;
         const reason = error instanceof Error ? error.message : String(error);
         return Promise.reject(
           new TitleWriteError(
@@ -1135,7 +1147,7 @@ export class FragmentLibrary {
               item.searchText =
                 `${item.title} ${item.collection} ${item.tags.join(" ")} ${body}`.toLowerCase();
             },
-            catch: (error) => error,
+            catch: (cause) => new BodyReadError({ cause }),
           }),
         ),
       );
