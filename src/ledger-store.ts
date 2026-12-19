@@ -1,4 +1,4 @@
-import { Effect, Option, Result } from "effect";
+import { Data, Effect, Option, Result } from "effect";
 import type { TFile } from "obsidian";
 import {
   emptyLedger,
@@ -9,6 +9,9 @@ import {
   type LedgerEvent,
 } from "./draft-ledger";
 import { FragmentConflictError, type DraftIdentity, type FragmentLibrary } from "./library";
+
+/** A draft write that failed; `cause` is the write's error. */
+class NoteSaveError extends Data.TaggedError("NoteSaveError")<{ readonly cause: Error }> {}
 
 /**
  * One view's draft ledger: the reducer's state, fed by the library's vault
@@ -59,7 +62,7 @@ export class LedgerStore {
    * Writes a note's own draft to that note's file and records the outcome.
    * Resolves with the write's result; nothing to write is a success.
    */
-  persist(file: TFile): Promise<Result.Result<void, Error>> {
+  persist(file: TFile): Promise<Result.Result<void, NoteSaveError>> {
     return Option.match(saveTarget(this.state, file), {
       onNone: () => Promise.resolve(Result.succeed(undefined)),
       onSome: (target) => {
@@ -68,7 +71,10 @@ export class LedgerStore {
           Effect.result(
             Effect.tryPromise({
               try: () => this.library.saveNote(file, target.text, target.base, this.owner(file)),
-              catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+              catch: (error) =>
+                new NoteSaveError({
+                  cause: error instanceof Error ? error : new Error(String(error)),
+                }),
             }),
           ),
         ).then((result) => {
@@ -79,7 +85,7 @@ export class LedgerStore {
                   _tag: "SaveFailed",
                   file,
                   text: target.text,
-                  conflict: result.failure instanceof FragmentConflictError,
+                  conflict: result.failure.cause instanceof FragmentConflictError,
                 },
           );
           return result;

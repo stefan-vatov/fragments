@@ -511,7 +511,13 @@ const persistOpen = async (
   let result = await store.persist(file);
   while (Result.isSuccess(result) && Option.isSome(saveTarget(store.get(), file)))
     result = await store.persist(file);
-  return { file, result: Result.map(result, () => "saved" as const) };
+  return {
+    file,
+    result: Result.map(
+      Result.mapError(result, (failure) => failure.cause),
+      () => "saved" as const,
+    ),
+  };
 };
 
 // The open note's text, baseline and save state, all read from the draft
@@ -599,8 +605,8 @@ function useDraft(library: FragmentLibrary, store: LedgerStore) {
           setFailures(null);
           return;
         }
-        if (result.failure instanceof FragmentConflictError || !store.tracks(file)) return;
-        reportSaveFailure(store, file, result.failure);
+        if (result.failure.cause instanceof FragmentConflictError || !store.tracks(file)) return;
+        reportSaveFailure(store, file, result.failure.cause);
         // Capped so a persistent failure does not loop forever.
         setFailures((current) => {
           const count = current?.session === session ? current.count : 0;
@@ -617,7 +623,7 @@ function useDraft(library: FragmentLibrary, store: LedgerStore) {
     () => () => {
       if (!file) return;
       void store.persist(file).then((result) => {
-        if (Result.isFailure(result)) reportSaveFailure(store, file, result.failure);
+        if (Result.isFailure(result)) reportSaveFailure(store, file, result.failure.cause);
       });
     },
     [file, session, store],
