@@ -11,12 +11,7 @@
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "types": ["node"],
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "ignoreEffectWarningsInTscExitCode": true
-      }
-    ]
+    "plugins": [{ "name": "@effect/language-service" }]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "tear/**/*.ts"]
 }
