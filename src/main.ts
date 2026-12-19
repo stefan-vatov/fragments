@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect";
+import { Data, Effect, Result } from "effect";
 import { Notice, Platform, Plugin, type WorkspaceLeaf, TFile, TFolder } from "obsidian";
 import { errorText } from "./errors";
 import { FragmentLibrary } from "./library";
@@ -14,6 +14,9 @@ import {
 import { FRAGMENTS_VIEW, FragmentsView } from "./view";
 
 const WINDOW_MARKER = "data-fragments-app-window";
+
+/** Opening or revealing the Fragments view failed; `cause` is the workspace's error. */
+class ViewOpenError extends Data.TaggedError("ViewOpenError")<{ readonly cause: unknown }> {}
 
 type Moves = ReadonlyArray<readonly [string, string]>;
 
@@ -303,7 +306,7 @@ export default class FragmentsPlugin extends Plugin {
             }
             return leaf;
           },
-          catch: (error) => error,
+          catch: (cause) => new ViewOpenError({ cause }),
         }),
       ),
     );
