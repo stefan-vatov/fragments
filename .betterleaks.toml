@@ -1,0 +1,4 @@
+# Betterleaks (https://github.com/betterleaks/betterleaks) scans the commits being
+# pushed for secrets (the pre-push hook in prek.toml). Default rules only.
+[extend]
+useDefault = true

@@ -1,0 +1,51 @@
+# Git hooks, run by prek (https://prek.j178.dev). `pnpm install` installs them
+# through `prepare`, except in CI (scripts/install-hooks.mjs).
+minimum_prek_version = "0.6.0"
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-merge-conflict" },
+  # CI builds on Windows and macOS, whose default filesystems ignore case.
+  { id = "check-case-conflict" },
+  { id = "check-added-large-files", args = ["--maxkb=1000"] },
+  { id = "check-json" },
+  { id = "detect-private-key" },
+]
+
+# A commit with unformatted files stops here; `pnpm run format` fixes them.
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "oxfmt", name = "oxfmt --check", entry = "node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern", language = "system", types_or = [
+    "ts",
+    "tsx",
+    "javascript",
+    "json",
+    "markdown",
+    "css",
+    "yaml",
+    "toml",
+  ] },
+]
+
+# Betterleaks scans the commits being pushed for secrets (rules in .betterleaks.toml).
+# prek builds it from the pinned tag, so nothing needs installing by hand.
+[[repos]]
+repo = "https://github.com/betterleaks/betterleaks"
+rev = "v1.10.1"
+hooks = [
+  { id = "betterleaks", name = "betterleaks (pushed commits)", entry = "bash -o pipefail -c 'betterleaks git --redact --verbose --no-banner --config .betterleaks.toml --log-opts=\"${PRE_COMMIT_FROM_REF:+$PRE_COMMIT_FROM_REF..}${PRE_COMMIT_TO_REF:-HEAD}\" .' --", pass_filenames = false, always_run = true, stages = [
+    "pre-push",
+  ] },
+]
+
+# The full repository check before anything leaves the machine: typecheck, build,
+# type-aware lint, formatting and unit tests, building into a throwaway directory.
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "check", name = "pnpm run check", entry = "bash scripts/pre-push-check.sh", language = "system", pass_filenames = false, always_run = true, stages = [
+    "pre-push",
+  ] },
+]

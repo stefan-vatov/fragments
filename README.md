@@ -35,6 +35,8 @@ every save; run `FRAGMENTS_BUILD_OUTFILE=main.js pnpm run dev` to hot-reload the
 
 Run automated checks with an isolated build destination as shown in [the local testing guide](docs/local-testing.md#verify-it-works). Automated Obsidian tests use a disposable vault and profile: Linux runs on an isolated Xvfb display, and macOS uses a dedicated GUI test runner or login session. Tests must not open windows on your normal desktop. Build into that session with `FRAGMENTS_BUILD_OUTFILE` so testing cannot hot-reload a plugin linked into your normal vault. Playwright attaches to the real Obsidian renderer over CDP; no Playwright browser download is needed. Use `node scripts/run-e2e.mjs --serve` inside the isolated display to keep an exploratory session open, then `pnpm run test:e2e` to attach the scenarios. The E2E workflow runs them on Linux and macOS. For setup, semantic locators, traces, and cleanup, follow [the local testing guide](docs/local-testing.md).
 
+`pnpm install` also installs git hooks with [prek](https://prek.j178.dev) (`prek.toml`); CI skips this step. A commit checks merge markers, case conflicts, large files, JSON, private keys, and Oxfmt formatting. A push scans the pushed commits for secrets with Betterleaks (`.betterleaks.toml`) and runs `pnpm run check` with the bundle built in a temporary directory, so the root `main.js` stays untouched.
+
 No note content leaves the vault. Fragments has no telemetry or network calls.
 
 ## License
